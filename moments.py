@@ -216,7 +216,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     df.loc[len(df)] = ['Paa',(pmoi[1]+pmoi[2]-pmoi[0])/2,'amu A^2','PAM Second Moment']
     df.loc[len(df)] = ['Pbb',(pmoi[2]+pmoi[0]-pmoi[1])/2,'amu A^2','PAM Second Moment']
     df.loc[len(df)] = ['Pcc',(pmoi[0]+pmoi[1]-pmoi[2])/2,'amu A^2','PAM Second Moment']
-    df.loc[len(df)] = ['Delta',pmoi[2]-pmoi[1]-pmoi[0],'amu A^2','PAM Intertial Defect']
+    df.loc[len(df)] = ['Delta',pmoi[2]-pmoi[1]-pmoi[0],'amu A^2','PAM Inertial Defect']
 
 
     if not quiet:
@@ -514,7 +514,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
             df.loc[len(df)] = [f'b{rep}',beta,'rad',f'CAM beta angle ({rep} representation)']
             df.loc[len(df)] = [f'g{rep}',gamma,'rad',f'CAM gamma angle ({rep} representation)']
             df.loc[len(df)] = [f'BJ{rep}',BJ/29979.2458,'cm-1',f'XIAM (Bx+By)/2 ({rep} representation)']
-            df.loc[len(df)] = [f'BK{rep}',BK/29979.2458,'cm-1',f'XIAM Bz+(Bx+By)/2 ({rep} representation)']
+            df.loc[len(df)] = [f'BK{rep}',BK/29979.2458,'cm-1',f'XIAM Bz-(Bx+By)/2 ({rep} representation)']
             df.loc[len(df)] = [f'B-{rep}',Bm/29979.2458,'cm-1',f'XIAM (Bx-By)/2 ({rep} representation)']
             df.loc[len(df)] = [f'd{rep}',delta*180/np.pi,'deg',f'CAM delta angle ({rep} representation)']
             df.loc[len(df)] = [f'e{rep}',epsilon*180/np.pi,'deg',f'CAM epsilon angle ({rep} representation)']
@@ -633,7 +633,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
                     ax.plot([xmin,xmax],[mslope*(xmin-mx0)+my0,mslope*(xmax-mx0)+my0],color='blue',zorder=mins[i3]+99.9,label='Rotor axis')
                     ax.set_xlim(xmin,xmax)
                     ax.set_ylim(ymin,ymax)
-                    ax.legend(frameon=False)
+                    ax.legend(frameon=False,loc='upper left',bbox_to_anchor=(1.0,1.0))
             else:
                 for j,ax in enumerate(axes):
                     sf = max(xmax,max(ymax,zmax))
@@ -654,7 +654,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
                     zz = np.linspace(-10*sf*rotor_r[2]+rotor_com[2],10*sf*rotor_r[2]+rotor_com[2],100)
                     ax.plot(xx,yy,zz,color='blue',zorder=-1000,label=r'Rotor axis')
 
-                    ax.legend(frameon=False)
+                    ax.legend(frameon=False,loc='upper left',bbox_to_anchor=(1.0,1.0))
 
 
 
@@ -4784,6 +4784,7 @@ if __name__ == '__main__':
                      outfile=of,
                      quiet=True,
                      noplots=noplots,
+                     plot3d=args.plot3d,
                      nooutfile = nocsv,
                      plotfile=pf,
                      bohr=args.bohr,
