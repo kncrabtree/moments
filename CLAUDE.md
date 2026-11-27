@@ -46,9 +46,11 @@ moments.py -h                                                       # full optio
 - Units are MHz internally. cm⁻¹ values divide by 29979.2458. XIAM values are reported in GHz.
 - When adding output parameters, add them both to `df` (so the CSV and batch tables pick them up) and to the `if not quiet:` print block.
 
-## In-progress work
+## Rotor axis definitions
 
-`PROMPT-rotor-axis.md` (untracked) is a task brief for making the rotor-axis definition selectable (`com-frame`, the current default, plus `principal` and `bond`). It also plans a mode that takes effective parameters from a relaxed torsion scan. Its constraints:
-- Default output must stay identical: `examples/` and `run_examples.sh` must not change.
-- Don't edit the research data folders it references.
-- Discuss with the PI before changing any default.
+`-ra/--rotor-axis` (`rotor_axis_def=` in `moments_calc`) selects the internal-rotation axis; `rotor_axis_definitions()` builds all candidates:
+- `com-frame` (default): through the rotor center of mass and the frame atom nearest the first rotor atom.
+- `principal`: the rotor's unique principal axis through its center of mass. Needs 3 or more rotor atoms.
+- `bond`: from the first rotor atom to the nearest frame atom.
+
+Non-default choices add the angles to the other definitions to the printed output and the CSV. The default output must stay byte-identical, so check it against `git show HEAD:moments.py` as described above.
