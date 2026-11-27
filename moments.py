@@ -673,7 +673,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         fig1.savefig(plotfile+"-ac.png",bbox_inches='tight')
         fig2.savefig(plotfile+"-bc.png",bbox_inches='tight')
         
-    df.to_csv(outfile,index=False)
+    if not nooutfile:
+        df.to_csv(outfile,index=False)
     if not noplots:
         return df,[fig0,fig1,fig2],[ax0,ax1,ax2]
     else:
@@ -4753,6 +4754,8 @@ if __name__ == '__main__':
                 pfbase = str(p / basename)
             
         # Strip extension and add numbering using Path for consistent behavior
+        of = None
+        pf = None
         if ofbase:
             of = str(p / f'{Path(ofbase).stem}1.csv')
         if pfbase:

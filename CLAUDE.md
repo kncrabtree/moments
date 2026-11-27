@@ -1,0 +1,54 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+`moments.py` is a single self-contained script (no package, no build, no test suite). It computes rotational constants from an xyz geometry (JMOL format), handles nonstandard isotopologues, and optionally computes internal-rotation parameters (PAM/RAM/XIAM/CAM) for **one** internal rotor. It runs as a CLI and can be imported (`from moments import moments_calc`; see `moments-example.ipynb`).
+
+Dependencies: numpy, scipy, matplotlib, pandas.
+
+## Commands
+
+```bash
+moments.py examples/acetaldehyde/acetaldehyde.xyz -r 1,4,5,6      # single calc with a rotor (0-indexed atoms)
+moments.py file.xyz -i 0-13,2-18                                    # nonstandard isotopes
+moments.py file.xyz -a H,C,O -bf outdir                             # batch: all single subs, per-calc files in outdir
+moments.py -h                                                       # full option list
+./run_examples.sh                                                   # regenerate everything under examples/
+```
+
+**Regression check:** there are no unit tests. `examples/` holds committed reference outputs (`*-output.txt`, `*-moments.csv`, plots), and `./run_examples.sh` (run from the repo root; it calls `moments` from PATH) regenerates them. Several of those outputs predate recent physics fixes, though, so they are **not** a clean baseline. To check that a change preserves behavior, run `git show HEAD:moments.py` and the working copy on the same inputs in a scratch directory, then `diff -r` the results. PNGs may differ byte-wise even when nothing changed.
+
+## Layout of `moments.py`
+
+- **Lines ~1–115:** helpers.
+  - `Atom`: looks up mass, abundance, color and vdW radius in the `elements` dict.
+  - `readjmol`: parses xyz. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
+  - `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`.
+- **`moments_calc()` (~115–680):** all the physics and output in one function. It returns `(df, figs, axes)`. `df` is a long-format DataFrame with columns `param, value, unit, comment`, and the CSV and the batch tables are built from it.
+  - **Principal axes.** Axes are forced right-handed, columns are sorted to (a,b,c), and signs are fixed so that atom 0 has positive a and b.
+  - **Bonds.** Bonds for plotting come from a vdW-radius distance cutoff.
+  - **Rotor block (~404–520).**
+    - Axis: from the rotor's center of mass to the frame atom nearest `rotor_atoms[0]`.
+    - I_α: about that axis.
+    - ρ = λ·I_α/I_g, r = 1 − Σλ²I_α/I_g, F = F0/r.
+    - RAM constants: the rotational-constant tensor rotated so ρ lies along x.
+    - XIAM/CAM quantities (BJ, BK, B−, δ, ε, β, γ): for all six Ir…IIIl representations.
+    - The older "rotor principal (C₃) axis" definition is still there, commented out.
+  - **Plots.** ab/ac/bc projections, or 3D with `-3d`, saved as `{base}-ab.png` etc.
+- **`elements` dict (~685–4598):** a large isotope-mass and abundance table. It is data, so don't read it in full.
+- **`__main__` (~4599–end):** argparse. In batch modes (`-t/-a/-m/-e/-c`), the isotope dict list is built, `moments_calc` runs once per isotopologue with `quiet=True`, and the per-run DataFrames are merged into `{name}-all.csv`. Per-calc files are written only when `-bf` is given, numbered `{base}1.csv`, `{base}2.csv`, ….
+
+## Conventions
+
+- Atom indices are 0-based everywhere: CLI, isotope specs and rotor lists. The first rotor atom must be the one bonded to the frame.
+- Units are MHz internally. cm⁻¹ values divide by 29979.2458. XIAM values are reported in GHz.
+- When adding output parameters, add them both to `df` (so the CSV and batch tables pick them up) and to the `if not quiet:` print block.
+
+## In-progress work
+
+`PROMPT-rotor-axis.md` (untracked) is a task brief for making the rotor-axis definition selectable (`com-frame`, the current default, plus `principal` and `bond`). It also plans a mode that takes effective parameters from a relaxed torsion scan. Its constraints:
+- Default output must stay identical: `examples/` and `run_examples.sh` must not change.
+- Don't edit the research data folders it references.
+- Discuss with the PI before changing any default.

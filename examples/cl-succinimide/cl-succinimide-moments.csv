@@ -1,11 +1,11 @@
 param,value,unit,comment
 ,cl-succinimide,,
-A,2204.024408273643,MHz,PAM Rotational Constant
-B,1930.7327173360832,MHz,PAM Rotational Constant
-C,1043.9484872081284,MHz,PAM Rotational Constant
-A,0.07351834075404402,cm-1,PAM Rotational Constant
-B,0.064402311192768,cm-1,PAM Rotational Constant
-C,0.034822373256905896,cm-1,PAM Rotational Constant
+A,2204.0244051943196,MHz,PAM Rotational Constant
+B,1930.7327146385855,MHz,PAM Rotational Constant
+C,1043.9484857495895,MHz,PAM Rotational Constant
+A,0.07351834065132884,cm-1,PAM Rotational Constant
+B,0.06440231110278917,cm-1,PAM Rotational Constant
+C,0.03482237320825427,cm-1,PAM Rotational Constant
 Paa,258.2800751321766,amu A^2,PAM Second Moment
 Pbb,225.82332205075414,amu A^2,PAM Second Moment
 Pcc,3.474959422129757,amu A^2,PAM Second Moment
