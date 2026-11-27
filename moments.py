@@ -172,8 +172,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     if la.det(pax) < 0.0:
         pax[:,2]*= -1.0
     
-    r_mat = R.from_matrix(pax)
-    pcoords = r_mat.apply(c)
+    #columns of pax are the principal axes, so PAS coordinates are c @ pax
+    pcoords = (c - com(c,m)) @ pax
 
     #ensure pcoords is in order a,b,c
     pi = []
@@ -414,8 +414,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
 
         #define rotor axis: center of mass of rotor to the atom closest to first rotor atom
         #convention: rho points from closest atom to COM of rotor
-        other_atoms = [pcoords[x] for x in range(len(pcoords)) if x not in rotor_atoms]
-        nearest = np.argmin((np.sum((pcoords[rotor_atoms[0]]-other_atoms)**2,axis=1)))
+        other_idx = [x for x in range(len(pcoords)) if x not in rotor_atoms]
+        nearest = other_idx[np.argmin(np.sum((pcoords[rotor_atoms[0]]-pcoords[other_idx])**2,axis=1))]
         
         rotor_axis = (pcoords[nearest]-ch_com)
         rotor_axis/=la.norm(rotor_axis)
