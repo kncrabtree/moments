@@ -206,6 +206,21 @@ def test_rotor_axis_not_available():
         calc(DATA / 'phenol_rs_larsen1979.xyz', rotor_atoms=[6, 12], rotor_axis_def='principal')
 
 
+def test_rotor_repeated_index_error():
+    with pytest.raises(ValueError, match=r'must be unique; repeated: \[4\]'):
+        calc(DATA / 'acetaldehyde.xyz', rotor_atoms=[1, 4, 4, 5, 6])
+
+
+def test_rotor_index_too_large_error():
+    with pytest.raises(ValueError, match='out of range: 7 '):
+        calc(DATA / 'acetaldehyde.xyz', rotor_atoms=[1, 4, 5, 7])
+
+
+def test_rotor_negative_index_error():
+    with pytest.raises(ValueError, match='out of range: -1 '):
+        calc(DATA / 'acetaldehyde.xyz', rotor_atoms=[1, 4, 5, -1])
+
+
 def water_argon(tmp_path, second_ar=False):
     atoms = ['Ar', 'O', 'H', 'H']
     coords = [[-3.5, 0, 0], [0, 0, 0], [0.586, 0.757, 0], [0.586, -0.757, 0]]
