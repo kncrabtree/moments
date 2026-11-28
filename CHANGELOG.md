@@ -4,7 +4,7 @@ User-visible changes by release. Version numbers follow the git tags.
 
 ## 5.0.0 (unreleased)
 
-Rotational constants of every isotopologue are unchanged from v4.2.1 and from the Unreleased section below, apart from the abundance row (see Changed). The output files, figure names and the Python return value change in format, so scripts that read moments 4.x output need updating. Internal-rotation values also change where the Unreleased section says so; recompute any rotor result from 4.x.
+Rotational constants agree with v4.2.1 at the printed precision (physical constants are CODATA 2022 and masses AME2020); the abundance row changes (see Changed). The output files, figure names and the Python return value change in format, so scripts that read moments 4.x output need updating. Internal-rotation values also change where the Unreleased section says so; recompute any rotor result from 4.x.
 
 ### Breaking changes
 
