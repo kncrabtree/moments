@@ -54,7 +54,6 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 - **Supplementary tables:** Markdown and LaTeX tables, with sensible significant figures per unit.
 - **Unit options:** an output option that rescales the MHz keys to cm⁻¹ on write.
 - **Fitting-program parameter blocks** (the parameter section only, never a complete input file): SPFIT/SPCAT `.par` stubs and PGOPHER and RAM36 starting values. Program conventions follow Kisiel's PROSPE (http://info.ifpan.edu.pl/~kisiel/prospe.htm).
-- **BELGI Cs/C1 tolerance:** `BELGI_CS_TOL` = 1 MHz bounds the level error at low J only; a dropped 1 MHz D_bc shifts J = 20 levels by 0.4 MHz (acetaldehyde) to 29 MHz (TAPE5). Decide whether to lower it or scale it with the rotational constants or J. A degenerate top (B = C or A = B) that is really Cs is classed C1 (still exact).
 - **File handling:** an output directory option, consistent naming, no silent overwrites, and verbosity levels instead of only `-q`.
 
 ## Internal rotors
