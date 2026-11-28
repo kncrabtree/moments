@@ -18,7 +18,13 @@ moments.py -h                                                       # full optio
 ./run_examples.sh                                                   # regenerate everything under examples/
 ```
 
-**Regression check:** there are no unit tests yet. `examples/` holds committed reference outputs (`*-output.txt`, `*-moments.csv`, plots). They were regenerated with the current physics on 2026-11-27, so they are a valid baseline. `./run_examples.sh` regenerates them; run it from the repo root, with a `moments` command on PATH that runs this working tree. To check that a change preserves behavior, either regenerate and `git diff examples/`, or run `git show HEAD:moments.py` and the working copy on the same inputs and `diff -r`. PNGs may differ byte-wise even when nothing changed. A useful property test: outputs must be invariant to rigid rotation and translation of the input (relative difference below 1e-8).
+**Tests:** `python -m pytest tests` (about 20 s). `tests/test_invariance.py`, `test_physics.py` and `test_isotopologues.py` hold the property tests: invariance, limits, textbook rotor kinetics and the batch modes. `tests/test_golden.py` is the regression check:
+- It reruns the `run_examples.sh` commands with `-s` and compares them against `examples/`.
+- It also reruns the literature cases in `tests/golden/` (`cases.py`).
+- Printed output must be byte-identical; CSVs must match to rtol 1e-12. PNGs are not compared.
+- The goldens were frozen on 2026-11-27 with the PI's approval. Regenerate them (`./run_examples.sh`, `python tests/golden/regen.py`) only for an intended output change, and `git diff` the result.
+
+`run_examples.sh` must run from the repo root with a `moments` command on PATH that runs this working tree. A useful extra check is to run `git show HEAD:moments.py` and the working copy on the same inputs and `diff -r`.
 
 ## Layout of `moments.py`
 
