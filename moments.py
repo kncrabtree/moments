@@ -537,6 +537,9 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
                 raise ValueError(f'Rotor atom index out of range: {int(r)} (the molecule has {len(pcoords)} atoms, '
                                  f'indexed from 0)')
 
+        if len(rotor_atoms) < 2:
+            raise ValueError(f'A rotor needs at least 2 atoms; got {[ x.symbol+str(int(i)) for x,i in zip(a[rotor_atoms],rotor_atoms)]}')
+
         if not quiet:
             print(f'\nRotor atoms: {[ x.symbol+str(i) for x,i in zip(a[rotor_atoms],rotor_atoms)]}')
 
@@ -577,6 +580,14 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
             raise ValueError(f'Rotor atoms {loose} are not bonded to the rest of the rotor.')
         if not conn[rotor_atoms[0],nearest]:
             raise ValueError(f'The first rotor atom ({a[rotor_atoms[0]].symbol}{rotor_atoms[0]}) is not bonded to the frame.')
+        #exactly one bond may join the rotor to the frame: a rotor missing atoms,
+        #closed into a ring, or attached twice has no single torsional axis
+        frame_bonds = [(int(r),int(f)) for r in rotor_atoms for f in other_idx if conn[r,f]]
+        if len(frame_bonds) != 1:
+            pairs = ', '.join(f'{a[r].symbol}{r}-{a[f].symbol}{f}' for r,f in frame_bonds)
+            raise ValueError(f'The rotor must be bonded to the frame by exactly one bond, from the first rotor atom; '
+                             f'found {len(frame_bonds)} (rotor atom-frame atom): {pairs}. '
+                             f'Check that the rotor atom list is complete and not part of a ring.')
 
         #candidate rotor axes, each a (unit direction, point on axis) pair.
         #convention: the axis direction points from the frame toward the rotor.
@@ -607,6 +618,10 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         F0 = amuMHz/i_alpha
         r = i_red/i_alpha
         F = amuMHz/i_red
+        if r < 1e-3:
+            raise ValueError(f'Degenerate rotor kinetics: I_red/I_alpha = {r:.3e} < 1e-3 for rotor atoms '
+                             f'{[ x.symbol+str(int(i)) for x,i in zip(a[rotor_atoms],rotor_atoms)]}; '
+                             f'the rotor lies along the molecular axis, so the torsion is not defined.')
 
         #symmetric-top (XIAM) model: rho parallel to lambda_g*I_alpha/I_g.
         #Report how far the exact rho is from it.
