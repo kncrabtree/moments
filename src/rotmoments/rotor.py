@@ -20,6 +20,10 @@ MIN_I_ALPHA = 1e-3
 MIN_AXIS_OFFSET = 0.15
 
 
+class DependentTorsionsError(ValueError):
+    """The torsions of several rotors are not independent (singular kinetic matrix)."""
+
+
 def vec_angle(u,v):
     """Angle between vectors u and v (rad), accurate over the full range 0 to pi."""
     return np.arctan2(la.norm(np.cross(u,v)),np.dot(u,v))
@@ -161,7 +165,7 @@ def torsion_coupling(coords,masses,tops,kinetics):
     sum_tt' F_tt' (p_t - rho_t.J)(p_t' - rho_t'.J) with rho_t = I^-1 L_t. F_tt
     exceeds the one-top F of top t (the others frozen); F_12 is XIAM's F12,
     and BELGI-2tops' f12 is 2 F_12. The diagonals of K and S are taken from
-    `kinetics` unchanged. ValueError if the smallest eigenvalue of
+    `kinetics` unchanged. DependentTorsionsError (a ValueError) if the smallest eigenvalue of
     D^-1/2 S D^-1/2, D = diag(K), is below 1e-3 (e.g. two tops on one line with
     no frame inertia about it, where only the relative torsion exists).
     """
@@ -178,7 +182,7 @@ def torsion_coupling(coords,masses,tops,kinetics):
     d = 1/np.sqrt(np.diag(K))
     lam_min = la.eigvalsh(S*np.outer(d,d))[0]
     if not lam_min >= MIN_NORMALIZED_I_RED:
-        raise ValueError('The torsional kinetic matrix of the rotors is singular: its smallest normalized '
+        raise DependentTorsionsError('The torsional kinetic matrix of the rotors is singular: its smallest normalized '
                          f'eigenvalue is {lam_min:.3g} (below {MIN_NORMALIZED_I_RED:g}), so the torsions are not '
                          'independent, e.g. two rotors on one line with no frame inertia about it. Treat the '
                          'relative torsion as a single rotor.')

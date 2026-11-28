@@ -271,3 +271,31 @@ def test_geometry_object_and_path_agree():
     assert find_rotors(g).candidates == find_rotors(rot('toluene.xyz')).candidates
     with pytest.raises(ValueError, match='frame and input_format'):
         find_rotors(g, frame=0)
+
+
+def test_dependent_torsions_have_their_own_exception_type(tmp_path):
+    from rotmoments.rotor import DependentTorsionsError
+    with pytest.raises(DependentTorsionsError):
+        compute(rot('2-butyne.xyz'), rotor_atoms=[[0, 4, 5, 6], [3, 7, 8, 9]])
+    assert issubclass(DependentTorsionsError, ValueError)
+
+
+def test_search_is_json_serializable():
+    import dataclasses
+    import json
+    for name in ('toluene.xyz', 'propyne.xyz', '2-butyne.xyz', 'dimethylsulfone.xyz'):
+        s = find_rotors(rot(name), folds=None)
+        text = json.dumps(dataclasses.asdict(s))
+        assert json.loads(text)['symbols'] == list(s.symbols)
+
+
+def test_equivalent_sides_tie_whatever_the_round_off():
+    # moments about the bond that differ by round-off straddle a rounding boundary; the tie goes
+    # to fewer atoms, then the lower attached-atom index
+    below, above = 2.5000005-1e-13, 2.5000005+1e-13
+    a = dict(i_bond=below, atoms=set(range(4)), attach=7)
+    b = dict(i_bond=above, atoms=set(range(4)), attach=3)
+    assert not detect._top_first(a, b) and detect._top_first(b, a)
+    c = dict(i_bond=above, atoms=set(range(3)), attach=9)
+    assert detect._top_first(c, a) and not detect._top_first(a, c)
+    assert detect._top_first(dict(i_bond=1.0, atoms={1}, attach=9), dict(i_bond=1.1, atoms={1}, attach=0))

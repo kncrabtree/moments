@@ -16,11 +16,14 @@ from .elements import Atom
 from .geometry import Geometry, read_geometry
 from .inertia import calc_I
 from .results import compute, covalent_bonds
-from .rotor import rotor_axis_definitions
+from .rotor import DependentTorsionsError, rotor_axis_definitions
 from .symmetry import ANGULAR_TOL, AXIS_FLOOR, SYM_TOL, symmetry_number
 
 #heavy (non-H) atoms in a top; a larger group across one bond almost always has torsions of its own
 MAX_TOP_HEAVY = 6
+#two moments about a bond that agree to this relative precision are tied, which keeps the choice of the
+#top of two equivalent sides (biphenyl, 2-butyne) independent of the round-off of a rigid motion
+TIE_TOL = 1e-6
 #two principal moments equal to this relative precision make a symmetric top
 SYMMETRIC_TOP_TOL = 1e-6
 #allowed valences, lowest first; an atom takes the lowest one >= its degree
@@ -211,6 +214,17 @@ class BondOrders:
         return 'single'
 
 
+def _top_first(a, b):
+    """True when side a is the top rather than b: the smaller moment about the bond, with moments
+    equal to TIE_TOL (relative) tied, then fewer atoms, then the lower attached-atom index."""
+    ia, ib = a['i_bond'], b['i_bond']
+    if abs(ia-ib) > TIE_TOL*max(ia, ib):
+        return ia < ib
+    if len(a['atoms']) != len(b['atoms']):
+        return len(a['atoms']) < len(b['atoms'])
+    return a['attach'] < b['attach']
+
+
 def _i_about_line(coords, masses, atoms, direction, point):
     idx = list(atoms)
     r = coords[idx]-point
@@ -356,7 +370,7 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
     vdw = np.asarray([a.vdw for a in res.atoms])
     conn = covalent_bonds(la.norm(X[:, None]-X[None], axis=2), vdw)
     np.fill_diagonal(conn, False)
-    adj = [list(np.flatnonzero(conn[i])) for i in range(n)]
+    adj = [[int(j) for j in np.flatnonzero(conn[i])] for i in range(n)]
     orders = BondOrders(syms, adj)
     heavy = lambda atoms: sum(1 for a in atoms if syms[a] != 'H')
 
@@ -384,8 +398,7 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
         if (a['sigma'] >= 3) != (b['sigma'] >= 3):
             top, other = (a, b) if a['sigma'] >= 3 else (b, a)
         else:
-            key = lambda s: (round(s['i_bond'], 6), len(s['atoms']), s['attach'])
-            top, other = (a, b) if key(a) <= key(b) else (b, a)
+            top, other = (a, b) if _top_first(a, b) else (b, a)
         found.append((top, other, orders.classify(u, v, su)))
 
     rejected = []
@@ -465,7 +478,7 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
             equivalent = tuple(eq)
         return RotorCandidate(atoms=tuple(top['order']), frame_atom=top['frame_atom'],
                               group=group_formula(syms, top['order'], top['attach']), symmetry_number=sigma,
-                              symmetry_deviation=top['deviation'], frame_symmetry=sf, local_frame_symmetry=sl,
+                              symmetry_deviation=float(top['deviation']), frame_symmetry=sf, local_frame_symmetry=sl,
                               periodicity=math.lcm(sigma, sf), local_periodicity=math.lcm(sigma, sl), bond=cls,
                               axis_definition=r.axis_definition, axis_bond_angle=float(ang), i_alpha=float(r.i_alpha),
                               F0=float(r.F0), F=float(r.F), contains=contains, within=within, equivalent=equivalent,
@@ -488,17 +501,19 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
                 warnings.simplefilter('ignore', UserWarning)
                 compute(geometry, rotor_atoms=[list(cands[j].atoms) for j in trial], isotopes=isotopes)
             chosen = trial
-        except ValueError as e:
-            if 'not independent' in str(e):
-                for j in chosen:
-                    try:
-                        with warnings.catch_warnings():
-                            warnings.simplefilter('ignore', UserWarning)
-                            compute(geometry, rotor_atoms=[list(cands[j].atoms), list(c.atoms)], isotopes=isotopes)
-                    except ValueError as e2:
-                        if 'not independent' in str(e2):
-                            same[k] = j
-                            break
+        except DependentTorsionsError:
+            for j in chosen:
+                try:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter('ignore', UserWarning)
+                        compute(geometry, rotor_atoms=[list(cands[j].atoms), list(c.atoms)], isotopes=isotopes)
+                except DependentTorsionsError:
+                    same[k] = j
+                    break
+                except ValueError:
+                    pass
+        except ValueError:
+            pass
     cands = [dataclasses.replace(c, same_torsion_as=same.get(k),
                                  notes=c.notes+((f'same torsion as [{same[k]+1}]',) if k in same else ()))
              for k, c in enumerate(cands)]
