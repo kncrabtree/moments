@@ -56,14 +56,41 @@ def print_result(result):
 
     print(f'\nNatural Abundance: {result.abundance: 13.6g}')
 
-    if result.rotor is not None:
-        _print_rotor(result)
+    rotors = result.rotors
+    for n,rot in enumerate(rotors):
+        _print_rotor(result,rot,n+1 if len(rotors) > 1 else None)
+    if result.coupling is not None:
+        _print_coupling(result)
 
 
-def _print_rotor(result):
-    rot = result.rotor
+def _matrix_rows(label,m,fmt):
+    print(f'  {label}')
+    for row in m:
+        print('    '+' '.join(f'{x+0.0: {fmt}}' for x in row))
+
+
+def _print_coupling(result):
+    c = result.coupling
+    print(f'\nTorsional coupling ({len(result.rotors)} tops; F with the other tops frozen is in each rotor block)')
+    _matrix_rows('I_alpha matrix (amu A^2)',c.i_alpha,'14.6f')
+    _matrix_rows('I_red matrix (amu A^2)',c.i_red,'14.6f')
+    _matrix_rows('F matrix (MHz)',c.F,'16.4f')
+    _matrix_rows('F matrix (cm-1)',c.F/CM1,'16.9f')
+    _matrix_rows('XIAM-model F matrix (MHz)',c.F_xiam_model,'16.4f')
+    _matrix_rows('XIAM-model F matrix (cm-1)',c.F_xiam_model/CM1,'16.9f')
+    print(f'  max deviation of the XIAM-model F {np.max(np.abs(c.F_xiam_model-c.F)): .4f} MHz')
+
+
+def _print_rotor(result,rot,number=None):
+    """Print one rotor's section. number is the 1-based rotor number when the
+    Result has several rotors (the BJ, BK and B- rows are then printed only
+    for rotor 1, being molecular), else None."""
     a = result.atoms
-    print(f'\nRotor atoms: {[ a[i].symbol+str(i) for i in rot.rotor_atoms]}')
+    atoms = [a[i].symbol+str(i) for i in rot.rotor_atoms]
+    if number is None:
+        print(f'\nRotor atoms: {atoms}')
+    else:
+        print(f'\nRotor {number}: atoms {atoms}  (frame atom {a[rot.frame_atom].symbol}{rot.frame_atom}, axis {rot.axis_definition})')
 
     F0,F = rot.F0,rot.F
     axis,rho = rot.axis,rot.rho
@@ -125,6 +152,7 @@ def _print_rotor(result):
         print(f'        {reps[0]: ^14} {reps[1]: ^14} {reps[2]: ^14} unit')
         strs = ['BJ      ','BK      ','B-      ','delta   ','epsilon ','beta    ','gamma   ']
         strs += strs
+        molecular = number in (None,1)
         for rep in reps:
             x = rot.xiam[rep]
             vals = [x.BJ,x.BK,x.B_minus,x.delta,x.epsilon,x.beta,x.gamma]
@@ -135,14 +163,14 @@ def _print_rotor(result):
                 else:
                     strs[i] += f'{v: >14.7f} '
                     strs[len(vals)+i] += f'{v*180/np.pi: >14.5f} '
-        for s in strs[0:3]:
+        for s in strs[0:3] if molecular else []:
             s +='GHz'
             print(s)
         for s in strs[3:7]:
             s +='rad'
             print(s)
         print('------------------------')
-        for s in strs[7:10]:
+        for s in strs[7:10] if molecular else []:
             s +='cm-1'
             print(s)
         for s in strs[10:]:

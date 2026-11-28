@@ -508,8 +508,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         Dictionary containing nonstandard isotope mass numbers.
         Keys are atom indices, values are desired mass numbers.
     quiet : bool
-        If true, text output is not printed. The report supports one rotor:
-        with two or more rotors quiet=False raises ValueError.
+        If true, text output is not printed.
     noplots : bool
         If true, no figures are generated
     plot3d : bool
@@ -569,8 +568,6 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     csv_path,json_file = output_paths(outfile_default,formats)
     result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def)
     if not quiet:
-        if len(result.rotors) > 1:
-            raise ValueError('the printed report supports one rotor; pass quiet=True')
         print_result(result)
     figs,axes = [],[]
     if not noplots:

@@ -163,8 +163,21 @@ def plot_molecule(a,pcoords,bond_matrix,distance_matrix,plot3d=False):
     return [fig0,fig1,fig2],[ax0,ax1,ax2],state
 
 
-def plot_rotor(axes,state,rho_norm,rotor_axis,axis_point,plot3d=False):
-    """Add the rho and rotor axes to the axes made by plot_molecule."""
+#line colors of rotors 1, 2, ... when there are several (cycled)
+ROTOR_COLORS = ['#d62728','#1f77b4','#2ca02c','#9467bd','#ff7f0e','#8c564b']
+
+
+def plot_rotor(axes,state,rho_norm,rotor_axis,axis_point,plot3d=False,number=None):
+    """Add the rho and rotor axes to the axes made by plot_molecule. With a
+    1-based rotor number the lines share the rotor's color (axis solid, rho
+    dashed) and are labeled with it; without, rho is red and the axis blue."""
+    if number is None:
+        rho_kw = dict(color='red',label=r'$\rho$')
+        axis_kw = dict(color='blue',label='Rotor axis')
+    else:
+        color = ROTOR_COLORS[(number-1) % len(ROTOR_COLORS)]
+        rho_kw = dict(color=color,ls='--',label=rf'$\rho_{number}$')
+        axis_kw = dict(color=color,label=f'Rotor {number} axis')
     mins = state['mins']
     if plot3d:
         xmax,ymax,zmax = state['lims']
@@ -173,11 +186,11 @@ def plot_rotor(axes,state,rho_norm,rotor_axis,axis_point,plot3d=False):
             xmin,xmax = ax.get_xlim()
             ymin,ymax = ax.get_ylim()
             mm = rho_norm[i2]/rho_norm[i1]
-            ax.plot([xmin,xmax],[mm*xmin,mm*xmax],color='red',label=r'$\rho$',zorder=mins[i3]+99.9)
+            ax.plot([xmin,xmax],[mm*xmin,mm*xmax],zorder=mins[i3]+99.9,**rho_kw)
             mx0 = axis_point[i1]
             my0 = axis_point[i2]
             mslope = (rotor_axis[i2]/rotor_axis[i1])
-            ax.plot([xmin,xmax],[mslope*(xmin-mx0)+my0,mslope*(xmax-mx0)+my0],color='blue',zorder=mins[i3]+99.9,label='Rotor axis')
+            ax.plot([xmin,xmax],[mslope*(xmin-mx0)+my0,mslope*(xmax-mx0)+my0],zorder=mins[i3]+99.9,**axis_kw)
             ax.set_xlim(xmin,xmax)
             ax.set_ylim(ymin,ymax)
             ax.legend(frameon=False,loc='upper left',bbox_to_anchor=(1.0,1.0))
@@ -191,11 +204,11 @@ def plot_rotor(axes,state,rho_norm,rotor_axis,axis_point,plot3d=False):
             xx = np.linspace(-10*sf*rho_r[0],10*sf*rho_r[0],100)
             yy = np.linspace(-10*sf*rho_r[1],10*sf*rho_r[1],100)
             zz = np.linspace(-10*sf*rho_r[2],10*sf*rho_r[2],100)
-            ax.plot(xx,yy,zz,color='red',zorder=-1000,label=r'$\rho$')
+            ax.plot(xx,yy,zz,zorder=-1000,**rho_kw)
             xx = np.linspace(-10*sf*rotor_r[0]+rotor_com[0],10*sf*rotor_r[0]+rotor_com[0],100)
             yy = np.linspace(-10*sf*rotor_r[1]+rotor_com[1],10*sf*rotor_r[1]+rotor_com[1],100)
             zz = np.linspace(-10*sf*rotor_r[2]+rotor_com[2],10*sf*rotor_r[2]+rotor_com[2],100)
-            ax.plot(xx,yy,zz,color='blue',zorder=-1000,label=r'Rotor axis')
+            ax.plot(xx,yy,zz,zorder=-1000,**axis_kw)
 
             ax.legend(frameon=False,loc='upper left',bbox_to_anchor=(1.0,1.0))
 
@@ -214,8 +227,9 @@ def plot_result(result,plot3d=False):
     figs,axes,state = plot_molecule(result.atoms,result.pas_coords,
                                     bond_matrix(result.atoms,distance_matrix),
                                     distance_matrix,plot3d)
-    for rot in result.rotors:
-        plot_rotor(axes,state,rot.rho_direction,rot.axis,rot.axis_point,plot3d)
+    several = len(result.rotors) > 1
+    for n,rot in enumerate(result.rotors):
+        plot_rotor(axes,state,rot.rho_direction,rot.axis,rot.axis_point,plot3d,n+1 if several else None)
     return figs,axes
 
 

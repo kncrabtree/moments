@@ -54,8 +54,8 @@ def main(argv=None):
     opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not write data files (csv, json)')
     opt_group.add_argument('-f','--format',dest='formats',default='csv,json',help='Comma-separated data file formats to write: csv, json, or csv,json (default)')
     opt_group.add_argument('-n','--name',dest='molname',help='Molecule name (optional, if omitted it is read from line 2 of the input file or the input filename)')
-    opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,help='Indices of atoms in rotor. Atoms are indexed from 0. (optional, example -r 0,2,3,4). First atom must be the rotor atom closest to the rest of the molecular frame.')
-    opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',default='auto',choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): principal for rotors with 4 or more atoms, com-frame otherwise. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported.')
+    opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,action='append',help='Indices of atoms in rotor. Atoms are indexed from 0. (optional, example -r 0,2,3,4). First atom must be the rotor atom closest to the rest of the molecular frame. Repeat the option for several rotors, e.g. -r 1,2,3,4 -r 5,6,7,8 (rotor n is the nth -r); the rotors must not share atoms, and the torsional coupling between them is reported.')
+    opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',action='append',default=None,choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): principal for rotors with 4 or more atoms, com-frame otherwise. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported. Give the option once to use one definition for every rotor, or once per rotor, in the order of the -r options (e.g. -ra principal -ra bond); any other count is an error. Default: auto.')
     opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of the csv output file; the json file is written beside it (.csv replaced by .json, .json appended, or the name itself if it ends in .json). If not specified, will use {input_filebase}-moments.csv')
     opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordindate plots. If not specified, will use {input_filebase}-ab.png, etc')
     opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of the csv output file for a batch calculation; the json file is written beside it. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
@@ -106,7 +106,18 @@ def main(argv=None):
     #construct rotor_atoms and isotopes if needed
     rotor_atoms = args.rotor_atoms
     if rotor_atoms is not None:
-        rotor_atoms = np.asarray(rotor_atoms.split(','),dtype=np.int64)
+        rotor_atoms = [np.asarray(r.split(','),dtype=np.int64) for r in rotor_atoms]
+        if len(rotor_atoms) == 1:
+            rotor_atoms = rotor_atoms[0]
+    nrotors = 0 if args.rotor_atoms is None else len(args.rotor_atoms)
+    axis_defs = args.rotor_axis_def
+    if axis_defs is None:
+        axis_defs = 'auto'
+    elif len(axis_defs) == 1:
+        axis_defs = axis_defs[0]
+    elif len(axis_defs) != nrotors:
+        parser.error(f'-ra was given {len(axis_defs)} times for {nrotors} rotor{"s" if nrotors != 1 else ""}: '
+                     'give it once for all rotors, or once per rotor')
 
     batch_mode = args.autosubs is not None or args.manualsubs is not None or args.explicitsubs is not None or args.combosubs is not None or args.thresholdsubs is not None
 
@@ -122,7 +133,7 @@ def main(argv=None):
 
         df,figs,_ = moments_calc(args.filename,
                      rotor_atoms=rotor_atoms,
-                     rotor_axis_def=args.rotor_axis_def,
+                     rotor_axis_def=axis_defs,
                      isotopes=isotopes,
                      outfile=args.outfile,
                      nooutfile=args.nocsv,
@@ -189,7 +200,7 @@ def main(argv=None):
 
         df,figs,_ = moments_calc(args.filename,
                      rotor_atoms=rotor_atoms,
-                     rotor_axis_def=args.rotor_axis_def,
+                     rotor_axis_def=axis_defs,
                      isotopes=None,
                      outfile=of,
                      quiet=True,
@@ -207,7 +218,7 @@ def main(argv=None):
             pf = str(p / f'{pfname}{n+2}') if pfbase else None
             df,figs,_ = moments_calc(args.filename,
                      rotor_atoms=rotor_atoms,
-                     rotor_axis_def=args.rotor_axis_def,
+                     rotor_axis_def=axis_defs,
                      isotopes=i,
                      outfile=of,
                      quiet=True,

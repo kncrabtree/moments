@@ -454,14 +454,6 @@ def test_any_ordered_sequence_is_accepted():
     assert to_record(compute(str(DMSE), rotor_atoms=range(1, 5))) == one
 
 
-def test_printed_report_with_two_rotors_raises_before_output(tmp_path, capsys):
-    out = tmp_path / 'x.csv'
-    with pytest.raises(ValueError, match='printed report supports one rotor; pass quiet=True'):
-        moments_calc(str(DMSE), rotor_atoms=TOPS, noplots=True, outfile=str(out))
-    assert capsys.readouterr().out == ''
-    assert not out.exists()
-
-
 def test_wrong_length_axis_definition_raises():
     with pytest.raises(ValueError, match='3 entries for 2 rotors'):
         compute(str(DMSE), rotor_atoms=TOPS, rotor_axis_def=['bond', 'bond', 'bond'])
