@@ -7,6 +7,7 @@ import scipy.constants as spc
 import numpy.linalg as la
 from scipy.spatial.transform import Rotation as R
 import argparse
+import itertools
 from pathlib import Path
 
 
@@ -4767,7 +4768,7 @@ if __name__ == '__main__':
     isogroup.add_argument('-a','--auto-single-subs',dest='autosubs',help='Perform calculation for parent and all singly-subsituted isotopologues involving the listed elements (case sensitive). The substitution will be the second-most naturally abundant isotopologue. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, to generate all D and ^13C singly-substituted isotopologues, use -a H,C.')
     isogroup.add_argument('-m','--manual-single-subs',dest='manualsubs',help='Perform calculation for parent and the specified single isotope substitutions. The format is the same as for --isotopes, with the exception that the same atom may apper multiple times. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atom 10 is S; to compute the parent (32S) as well as 33S and 34S, use -m 10-33,10-34.')
     isogroup.add_argument('-e','--explicit-subs',dest='explicitsubs',help='Perform calculation for parent and the specified substitutions. The format is similar to --isotopes, with each set of substitutions separated by semicolons. The list must be contained in quotes. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atoms 1 and 3 are C and atom 2 is O. Passing -e "1-13;3-13;1-13,3-13;2-18;1-13,2-18" would perform the following sets of calculations: 12-16-12, 13-16-12, 13-16-13, 12-16-13, 12-18-12, and 13-18-12.')
-    isogroup.add_argument('-c','--combo-subs',dest='combosubs',help='Perform calculation for parent and every combination of the indicated substitutions. The format is the same as for --isotopes, with the exception that the same atom may apper multiple times. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atom 0 is C, atom 1 is D, and atom 2 is S. Passing -c 0-13,1-2,2-33,2-34 will perform the calculations 12-1-32, 13-1-32, 12-2-32, 12-1-33, 12-1-34, 13-2-32, 13-1-33, 13-1-34, 13-2-33, and 13-2-34.')
+    isogroup.add_argument('-c','--combo-subs',dest='combosubs',help='Perform calculation for parent and every combination of the indicated substitutions. The format is the same as for --isotopes, with the exception that the same atom may apper multiple times. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atom 0 is C, atom 1 is D, and atom 2 is S. Passing -c 0-13,1-2,2-33,2-34 will perform the calculations 12-1-32 (parent), 13-1-32, 12-2-32, 12-1-33, 12-1-34, 13-2-32, 13-1-33, 13-1-34, 12-2-33, 12-2-34, 13-2-33, and 13-2-34.')
 
     
     args = parser.parse_args()
@@ -4832,19 +4833,17 @@ if __name__ == '__main__':
                     idict[int(i[0])]=int(i[1])
                 isotopes.append(idict)
         elif args.combosubs is not None:
-            ll = args.combosubs.split(',')
-            while len(ll)>0:
-                this_sub = ll.pop(0).split('-')
-                this_iso = { int(this_sub[0]) : int(this_sub[1]) }
-                i = this_iso.copy()
-                if i not in isotopes:
-                    isotopes.append(i)
-                for sub in ll:
-                    this_sub = sub.split('-')
-                    this_iso[int(this_sub[0])] = int(this_sub[1])
-                    i = this_iso.copy()
-                    if i not in isotopes:
-                        isotopes.append(i)
+            #every combination with at most one substitution per atom,
+            #ordered by number of substitutions
+            per_atom = {}
+            for l in args.combosubs.split(','):
+                idx,mn = (int(x) for x in l.split('-'))
+                if mn not in per_atom.setdefault(idx,[]):
+                    per_atom[idx].append(mn)
+            for nsub in range(1,len(per_atom)+1):
+                for idxs in itertools.combinations(per_atom,nsub):
+                    for mns in itertools.product(*(per_atom[x] for x in idxs)):
+                        isotopes.append(dict(zip(idxs,mns)))
         elif args.thresholdsubs is not None:
             for i,a in enumerate(atoms):
                 k = a.element_dict['isotopes'].keys()
