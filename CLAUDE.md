@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-`moments.py` is a single self-contained script (no package, no build, no test suite). It computes rotational constants from an xyz geometry (JMOL format), handles nonstandard isotopologues, and optionally computes internal-rotation parameters (PAM/RAM/XIAM/CAM) for **one** internal rotor. It runs as a CLI and can be imported (`from moments import moments_calc`; see `moments-example.ipynb`).
+`rotmoments` (repo `moments`) computes rotational constants from an xyz geometry (JMOL format), handles nonstandard isotopologues, and optionally computes internal-rotation parameters (PAM/RAM/XIAM/CAM) for **one** internal rotor. The code is the package in `src/rotmoments/`; `moments.py` at the repo root is a compatibility shim, so `moments.py file.xyz` and `from moments import moments_calc` keep working from a checkout (see `moments-example.ipynb`). Installed entry points are `rotmoments` and `moments`.
 
-Dependencies: numpy, scipy, matplotlib, pandas.
+Dependencies: numpy and pandas, plus matplotlib for plots (the `[plot]` extra); scipy is not used.
 
 ## Commands
 
@@ -18,22 +18,21 @@ moments.py -h                                                       # full optio
 ./run_examples.sh                                                   # regenerate everything under examples/
 ```
 
-**Tests:** `python -m pytest tests` (about 20 s). `tests/test_invariance.py`, `test_physics.py` and `test_isotopologues.py` hold the property tests: invariance, limits, textbook rotor kinetics and the batch modes. `tests/test_golden.py` is the regression check:
-- It reruns the `run_examples.sh` commands with `-s` and compares them against `examples/`.
+**Tests:** `python -m pytest tests` (about 5 s). `tests/test_invariance.py`, `test_physics.py` and `test_isotopologues.py` hold the property tests: invariance, limits, textbook rotor kinetics and the batch modes. `tests/test_golden.py` is the regression check:
+- It reruns the `run_examples.sh` commands with `-s` and compares the CSVs against `examples/`.
 - It also reruns the literature cases in `tests/golden/` (`cases.py`).
 - **Golden comparison is numeric, not byte-for-byte (PI decision, 2026-11-27).** Values are matched by key, (param, unit[, isotopologue column]), at rtol 1e-10 with small absolute floors. Printed text, row order and PNGs are free to change; a missing key or a changed number fails.
-- The goldens were frozen on 2026-11-27 with the PI's approval. Regenerate them (`./run_examples.sh`, `python tests/golden/regen.py`) only for an intended change in the numbers, and `git diff` the result.
+- The goldens were frozen on 2026-11-27 with the PI's approval. Regenerate them (`./run_examples.sh`, `python tests/golden/regen.py`) only for an intended change in the numbers.
 
-`run_examples.sh` must run from the repo root with a `moments` command on PATH that runs this working tree. A useful extra check is to run `git show HEAD:moments.py` and the working copy on the same inputs and `diff -r`.
+`run_examples.sh` must run from the repo root with a `moments` command on PATH that runs this working tree.
 
-## Layout of `moments.py`
+## Layout of `src/rotmoments/`
 
-- **Lines ~1–115:** helpers.
-  - `Atom`: looks up mass, abundance, color and vdW radius in the `elements` dict.
-  - `readjmol`: parses xyz. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
-  - `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`.
-- **Rotor helpers:** `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red).
-- **`moments_calc()`:** all the physics and output in one function. It returns `(df, figs, axes)`. `df` is a long-format DataFrame with columns `param, value, unit, comment`, and the CSV and the batch tables are built from it.
+- `elements.py`: the isotope table `elements` (mass, abundance, color, vdW radius per element) and `Atom`. The table is a dump of mendeleev 0.12–0.14: AME2020 masses, CIAAW abundances (range midpoints), CRC vdW radii and Jmol colors. It is large data, so don't read it in full. It is due to be replaced by our own data file.
+- `io.py`: `readjmol`. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
+- `inertia.py`: CODATA 2022 constants (`amuMHz`, `bohr`), `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`, `rx/ry/rz`.
+- `rotor.py`: `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red).
+- `results.py`: `moments_calc()` holds all the physics plus the printed single-calculation report, returning `(df, figs, axes)`. `df` is a long-format DataFrame with columns `param, value, unit, comment`, and the CSV and the batch tables are built from it.
   - **Principal axes.** Axes are forced right-handed and columns are ordered (a,b,c). The signs of +a and +b come from the first atom whose a (b) coordinate exceeds 1e-6 Å.
   - **Bonds.** Bonds for plotting come from a vdW-radius cutoff. The rotor connectivity check uses its own looser criterion.
   - **Rotor block.** It runs, in order:
@@ -43,9 +42,12 @@ moments.py -h                                                       # full optio
     4. Compute the RAM constants: the rotational-constant tensor rotated so the ρ line lies along x, with ρ_a ≥ 0.
     5. Compute the XIAM/CAM quantities (BJ, BK, B−, δ, ε, β, γ) for all six Ir…IIIl representations, using the symmetric-top ρ.
 
-  - **Plots.** ab/ac/bc projections, or 3D with `-3d`, saved as `{base}-ab.png` etc.
-- **`elements` dict (~685–4598):** a large isotope-mass and abundance table. It is data, so don't read it in full.
-- **`__main__` (~4599–end):** argparse. In batch modes (`-t/-a/-m/-e/-c`), the isotope dict list is built, `moments_calc` runs once per isotopologue with `quiet=True`, and the per-run DataFrames are merged into `{name}-all.csv`. Per-calc files are written only when `-bf` is given, numbered `{base}1.csv`, `{base}2.csv`, ….
+- `plot.py`: `plot_molecule` (ab/ac/bc projections, or 3D with `-3d`), `plot_rotor` (adds the ρ and rotor axes) and `save_figures` (`{base}-ab.png` etc). matplotlib is imported lazily.
+- `isotopologues.py`: the isotopologue lists for the batch modes `-a/-m/-e/-c/-t`.
+- `report.py`: the printed batch table.
+- `cli.py`: argparse `main()`. In batch modes, `moments_calc` runs once per isotopologue with `quiet=True`, and the per-run DataFrames are merged into `{name}-all.csv`. Per-calc files are written only when `-bf` is given, numbered `{base}1.csv`, `{base}2.csv`, ….
+
+Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI is `.github/workflows/tests.yml` (Python 3.10–3.13); `release.yml` publishes to PyPI by trusted publishing when a GitHub release is published.
 
 ## Conventions
 

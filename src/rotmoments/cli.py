@@ -1,0 +1,186 @@
+"""Command-line interface (rotmoments / moments)."""
+import argparse
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .io import readjmol
+from .isotopologues import batch_isotopes
+from .report import print_batch_table
+from .results import moments_calc
+
+
+def close_figures(figs):
+    if figs:
+        from matplotlib import pyplot as plt
+        for f in figs:
+            plt.close(f)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog='Moments Calculator',description='Computes rotational constants and optionally internal rotation constants from xyz coordinates.',epilog='For additional documentation, see https://github.com/kncrabtree/moments.\nAuthor: Kyle N. Crabtree, kncrabtree@ucdavis.edu')
+
+    parser.add_argument('filename',help='Name of xyz file (JMOLplot format)')
+
+    opt_group = parser.add_argument_group('Input/output options')
+    opt_group.add_argument('-b','--bohr',dest='bohr',action='store_true',help='Atomic coordinates in the input file are in Bohr')
+    opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files')
+    opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Generate 3D plots instead of 2D. WARNING: 3D plotting is very slow!')
+    opt_group.add_argument('-s','--no-plots',dest='noplots',action='store_true',help='Do not generate atomic coordinate plots')
+    opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not generate output csv file')
+    opt_group.add_argument('-n','--name',dest='molname',help='Molecule name (optional, if omitted it is read from line 2 of the input file or the input filename)')
+    opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,help='Indices of atoms in rotor. Atoms are indexed from 0. (optional, example -r 0,2,3,4). First atom must be the rotor atom closest to the rest of the molecular frame.')
+    opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',default='auto',choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): principal for rotors with 4 or more atoms, com-frame otherwise. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported.')
+    opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of output file. If not specified, will use {input_filebase}-moments.csv')
+    opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordindate plots. If not specified, will use {input_filebase}-ab.png, etc')
+    opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of output file for a batch calculation. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
+    opt_group.add_argument('-bf','--batch-folder',dest='boutfolder',help='If provided, output files for each individual calculation in a batch will be generated and stored in the indidated folder. The folder will be created if it does not exist')
+
+    isogroup = parser.add_mutually_exclusive_group()
+    isogroup.add_argument('-i','--isotopes',dest='isotopes',help='Use nonstandard isotopes. Specify as list of index-massnumber (example: -i 0-18,1-2,2-2,3-13 for ^18O,D,D,^13C, if those are the first 4 atoms in the file). Alternatively, add the mass number to the end of the respective line in the input file. Isotopes specified on the command line will supersede those specified in the input file. An atom may only appear once (if the same atom is indicated multiple times, only the last entry will be used).')
+    isogroup.add_argument('-t','--threshold-subs',type=float,dest='thresholdsubs',help='Perform calculation for parent and every isotopologue whose natural abundance is above the indicated threshold. The threshold may be entered in either floating point or scientific notation. Note that the fractional abundance calculation is for the whole molecule, not the individual nucleus. For instance, for a hydrocarbon, a threshold of 0.01 will include all single-13C substitutions, while for a Cl-containing molecule it would not include any 13-C substitutions owing to the abundances of the two primary Cl isotopes. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile).')
+    isogroup.add_argument('-a','--auto-single-subs',dest='autosubs',help='Perform calculation for parent and all singly-subsituted isotopologues involving the listed elements (case sensitive). The substitution will be the second-most naturally abundant isotopologue. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, to generate all D and ^13C singly-substituted isotopologues, use -a H,C.')
+    isogroup.add_argument('-m','--manual-single-subs',dest='manualsubs',help='Perform calculation for parent and the specified single isotope substitutions. The format is the same as for --isotopes, with the exception that the same atom may apper multiple times. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atom 10 is S; to compute the parent (32S) as well as 33S and 34S, use -m 10-33,10-34.')
+    isogroup.add_argument('-e','--explicit-subs',dest='explicitsubs',help='Perform calculation for parent and the specified substitutions. The format is similar to --isotopes, with each set of substitutions separated by semicolons. The list must be contained in quotes. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atoms 1 and 3 are C and atom 2 is O. Passing -e "1-13;3-13;1-13,3-13;2-18;1-13,2-18" would perform the following sets of calculations: 12-16-12, 13-16-12, 13-16-13, 12-16-13, 12-18-12, and 13-18-12.')
+    isogroup.add_argument('-c','--combo-subs',dest='combosubs',help='Perform calculation for parent and every combination of the indicated substitutions. The format is the same as for --isotopes, with the exception that the same atom may apper multiple times. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atom 0 is C, atom 1 is D, and atom 2 is S. Passing -c 0-13,1-2,2-33,2-34 will perform the calculations 12-1-32 (parent), 13-1-32, 12-2-32, 12-1-33, 12-1-34, 13-2-32, 13-1-33, 13-1-34, 12-2-33, 12-2-34, 13-2-33, and 13-2-34.')
+
+
+    args = parser.parse_args(argv)
+
+    #construct rotor_atoms and isotopes if needed
+    rotor_atoms = args.rotor_atoms
+    if rotor_atoms is not None:
+        rotor_atoms = np.asarray(rotor_atoms.split(','),dtype=np.int64)
+
+    batch_mode = args.autosubs is not None or args.manualsubs is not None or args.explicitsubs is not None or args.combosubs is not None or args.thresholdsubs is not None
+
+    if not batch_mode:
+        isotopes = None
+        if args.isotopes is not None:
+            isotopes = {}
+            ll = args.isotopes.split(',')
+            for l in ll:
+                #isotope should be specifed as index-massnum
+                i = l.split('-')
+                isotopes[int(i[0])]=int(i[1])
+
+        moments_calc(args.filename,
+                     rotor_atoms=rotor_atoms,
+                     rotor_axis_def=args.rotor_axis_def,
+                     isotopes=isotopes,
+                     outfile=args.outfile,
+                     nooutfile=args.nocsv,
+                     quiet=args.quiet,
+                     plot3d=args.plot3d,
+                     noplots=args.noplots,
+                     plotfile=args.plotfile,
+                     bohr=args.bohr,
+                     molname=args.molname)
+
+    else:
+        #generate a list of isotopes, perform calculation for each; collecting output.
+        name,atoms,_,_ = readjmol(args.filename)
+        isotopes = batch_isotopes(atoms,
+                                  autosubs=args.autosubs,
+                                  manualsubs=args.manualsubs,
+                                  explicitsubs=args.explicitsubs,
+                                  combosubs=args.combosubs,
+                                  thresholdsubs=args.thresholdsubs)
+
+        if args.molname:
+            basename = args.molname
+        else:
+            basename = name
+
+        # Ensure basename has no file extension when used for batch folder output
+        if args.boutfolder and '.' in basename and basename.rsplit('.', 1)[-1].lower() not in ['xyz', '']:
+            basename = basename.rsplit('.', 1)[0]
+
+        if args.boutfile is None:
+            boutfile = basename+'-all.csv'
+        else:
+            boutfile = args.boutfile
+
+        nocsv = args.nocsv
+        noplots = args.noplots
+
+        if args.boutfolder is None:
+            nocsv = True
+            noplots = True
+            ofbase = None
+            pfbase = None
+        else:
+            p = Path(args.boutfolder)
+            p.mkdir(parents=True, exist_ok=True)
+            if args.outfile:
+                ofbase = str(p / args.outfile)
+            else:
+                ofbase = str(p / basename)
+            if args.plotfile:
+                pfbase = str(p / args.plotfile)
+            else:
+                pfbase = str(p / basename)
+
+        # Strip extension and add numbering using Path for consistent behavior
+        of = None
+        pf = None
+        if ofbase:
+            of = str(p / f'{Path(ofbase).stem}1.csv')
+        if pfbase:
+            pf = str(p / f'{Path(pfbase).stem}1')
+
+        df,figs,_ = moments_calc(args.filename,
+                     rotor_atoms=rotor_atoms,
+                     rotor_axis_def=args.rotor_axis_def,
+                     isotopes=None,
+                     outfile=of,
+                     quiet=True,
+                     noplots=noplots,
+                     plot3d=args.plot3d,
+                     nooutfile = nocsv,
+                     plotfile=pf,
+                     bohr=args.bohr,
+                     molname=args.molname)
+        out_dfs = [df]
+        close_figures(figs)
+        for n,i in enumerate(isotopes):
+            of = str(p / f'{Path(ofbase).stem}{n+2}.csv') if ofbase else None
+            pf = str(p / f'{Path(pfbase).stem}{n+2}') if pfbase else None
+            df,figs,_ = moments_calc(args.filename,
+                     rotor_atoms=rotor_atoms,
+                     rotor_axis_def=args.rotor_axis_def,
+                     isotopes=i,
+                     outfile=of,
+                     quiet=True,
+                     noplots=noplots,
+                     plot3d=args.plot3d,
+                     nooutfile = nocsv,
+                     plotfile=pf,
+                     bohr=args.bohr,
+                     molname=args.molname)
+            out_dfs.append(df)
+            close_figures(figs)
+
+        isotope_labels = ["Parent"]
+        for i in isotopes:
+            thisl = []
+            for key,val in i.items():
+                thisl.append(f'{atoms[key].symbol}{key}-{val}')
+            isotope_labels.append(str.join(",",thisl))
+
+        total_df = pd.DataFrame()
+        total_df.insert(0,'param',out_dfs[0].param[1:])
+        for il,df in zip(isotope_labels,out_dfs):
+            total_df.insert(len(total_df.columns),il,df.value[1:])
+        total_df.insert(len(total_df.columns),'unit',out_dfs[0].unit[1:])
+
+        if not args.nocsv:
+            total_df.to_csv(boutfile,index=False)
+
+        if not args.quiet:
+            print_batch_table(total_df,isotope_labels)
+
+
+if __name__ == '__main__':
+    main()

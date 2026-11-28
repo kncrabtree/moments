@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling>=1.21", "hatch-vcs>=0.4"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rotmoments"
+dynamic = ["version"]
+description = "Rotational constants and internal-rotation (PAM/RAM/XIAM) parameters from molecular geometries"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Kyle N. Crabtree" }]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.23", "pandas>=1.5"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.6"]
+dev = ["pytest>=7", "matplotlib>=3.6"]
+
+[project.scripts]
+rotmoments = "rotmoments.cli:main"
+moments = "rotmoments.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/kncrabtree/moments"
+
+[tool.hatch.version]
+source = "vcs"
+fallback-version = "0.0.0"
+
+[tool.hatch.build.hooks.vcs]
+version-file = "src/rotmoments/_version.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["src/rotmoments", "tests", "README.md", "LICENSE", "moments.py"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rotmoments"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -6,3 +6,4 @@ dist/
 .pytest_cache/
 .ipynb_checkpoints/
 .venv/
+src/rotmoments/_version.py
