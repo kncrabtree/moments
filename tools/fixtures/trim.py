@@ -34,10 +34,11 @@ For `--format gaussian` the output holds:
 - the isotope rows (`Atom`, `IAtWgt=`, `AtmWgt=`, `NucSpn=`, `AtZEff=`,
   `NQMom=`, `NMagM=`, `AtZNuc=` and the blank lines between chunks) of every
   run that holds an `IAtWgt=` row;
-- the `-- Stationary point found.`, `Optimization completed.`,
-  `Optimization stopped.`, `Number of steps exceeded`, `Normal termination of
-  Gaussian` and `Error termination` lines, and the `Step number` and
-  `Rotational constants (GHZ)` lines of the kept steps.
+- the `Optimization completed.`, `Optimization stopped.`, `Number of steps
+  exceeded`, `Normal termination of Gaussian` and `Error termination` lines;
+- the `Step number`, `Rotational constants (GHZ)` and `-- Stationary point
+  found.` lines inside the kept steps (a step runs to the start of the next
+  one), so a marker of a dropped step cannot become the converged frame.
 
 `--blocks` indexes the steps, an Input or Z-Matrix table together with the
 Standard table that follows it.
@@ -171,8 +172,7 @@ def trim_cfour(lines, blocks=None):
 
 
 GAUSS_ORIENT = re.compile(r'^\s*(Input|Standard|Z-Matrix) orientation:\s*$')
-GAUSS_LINES = ('-- Stationary point found', 'Optimization completed',
-               'Optimization stopped', 'Number of steps exceeded', 'Normal termination of Gaussian',
+GAUSS_LINES = ('Optimization completed', 'Optimization stopped', 'Number of steps exceeded', 'Normal termination of Gaussian',
                'Error termination')
 GAUSS_ISOTOPE_ROWS = ('Atom', 'IAtWgt=', 'AtmWgt=', 'NucSpn=', 'AtZEff=', 'NQMom=', 'NMagM=',
                       'AtZNuc=')
@@ -228,7 +228,8 @@ def trim_gaussian(lines, blocks=None):
         elif s.startswith(GAUSS_LINES + ('Entering Gaussian System',)) or \
                 'Gaussian, Inc.  All Rights Reserved' in lines[i]:
             keep.add(i)
-        elif s.startswith(('Rotational constants (GHZ)', 'Step number')) and any(a <= i < b for a, b in windows):
+        elif s.startswith(('Rotational constants (GHZ)', 'Step number',
+                           '-- Stationary point found')) and any(a <= i < b for a, b in windows):
             keep.add(i)
         i += 1
     out = []

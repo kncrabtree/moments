@@ -105,10 +105,21 @@ def test_input_only_tables():
 
 def test_scan_counts_every_step_and_defaults_to_the_last():
     frames, msgs = caught(read_frames, SCAN)
-    assert len(frames) == 12 and msgs == []
+    assert len(frames) == 11 and msgs == []
     g, msgs = caught(read_geometry, SCAN)
-    assert msgs == [] and g.frame == 11 and g.converged_frame == 11
-    assert not np.allclose(frames[0].coords, frames[11].coords, atol=1e-3)
+    assert msgs == [] and g.frame == 10 and g.converged_frame == 10
+    assert not np.allclose(frames[0].coords, frames[10].coords, atol=1e-3)
+
+
+def test_scan_markers_belong_to_kept_steps_only():
+    # One marker per converged scan point, none from a step the trim dropped; the last
+    # step is the last converged one, so the default frame is the converged frame.
+    lines = SCAN.read_text().splitlines()
+    marks = [i for i, ln in enumerate(lines) if 'Stationary point found' in ln]
+    heads = [i for i, ln in enumerate(lines) if 'orientation:' in ln]
+    assert len(marks) == 3 and marks[-1] > heads[-1]
+    assert read_geometry(SCAN).converged_frame == read_geometry(SCAN).nframes - 1
+    assert read_frames(SCAN)[0].converged_frame == 10
 
 
 def test_selected_frame():
@@ -512,3 +523,16 @@ def test_trim_keeps_the_isotope_rows_with_their_chunks(tmp_path):
     assert lines[first:first + 11] == chunk + chunk[:-1]
     assert 'junk line' not in lines and 'Leave Link  101 at Wed' not in lines
     assert not any('is not a row' in ln for ln in lines)
+
+
+def test_trim_drops_the_markers_of_dropped_steps(tmp_path):
+    trim = load_trim()
+    src = tmp_path / 'src.log'
+    step = [*table('Input', WATER), *table('Standard', WATER), ' -- Stationary point found.']
+    src.write_text('\n'.join([' Entering Gaussian System', ' #p hf/sto-3g', *step, *step, *step,
+                              TAIL]) + '\n')
+    dst = tmp_path / 'dst.log'
+    assert trim.main([str(src), str(dst), '--format', 'gaussian', '--blocks', '0,1']) == 0
+    assert dst.read_text().count('Stationary point found') == 2
+    frames = read_frames(dst)
+    assert len(frames) == 2 and frames[0].converged_frame == 1
