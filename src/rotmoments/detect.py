@@ -31,7 +31,7 @@ TIE_TOL = 1e-6
 SYMMETRIC_TOP_TOL = 1e-6
 #allowed valences, lowest first; an atom takes the lowest one >= its degree
 VALENCES = {'H': (1,), 'B': (3,), 'C': (4,), 'Si': (4,), 'Ge': (4,), 'N': (3,), 'P': (3, 5), 'As': (3, 5),
-            'O': (2,), 'S': (2, 4, 6), 'Se': (2, 4, 6), 'F': (1,), 'Cl': (1, 3, 5, 7), 'Br': (1, 3, 5, 7),
+            'O': (2,), 'S': (2, 4, 6), 'Se': (2, 4, 6), 'Te': (2, 4, 6), 'F': (1,), 'Cl': (1, 3, 5, 7), 'Br': (1, 3, 5, 7),
             'I': (1, 3, 5, 7)}
 
 
@@ -48,7 +48,7 @@ class RotorCandidate:
     frame_symmetry: sigma of the frame about its own principal axis when that axis is the top axis
         (see `frame_symmetry`), else 1
     periodicity: lcm(sigma, frame_symmetry), an estimate of the periodicity of the torsional potential
-    bond: 'conjugated' when a pi-capable top (nitro, hydroxyl, sulfanyl, selanyl) sits on a frame atom short
+    bond: 'conjugated' when a pi-capable top (nitro, hydroxyl, sulfanyl, selanyl, tellanyl) sits on a frame atom short
         of its lowest valence, 'undetermined' for a frame element outside VALENCES, else 'single'
     axis_definition: what the 'auto' axis resolves to; axis_bond_angle: its angle to the bond (deg)
     i_alpha, F0, F: from `compute` for this top with the isotopologue's masses

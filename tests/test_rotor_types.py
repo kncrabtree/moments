@@ -66,9 +66,10 @@ POSITIVE = [
     (('O', ['H']), 'hydroxyl', 1, 'com-frame'),
     (('S', ['H']), 'sulfanyl', 1, 'com-frame'),
     (('Se', ['H']), 'selanyl', 1, 'com-frame'),
+    (('Te', ['H']), 'tellanyl', 1, 'com-frame'),
 ]
 NEGATIVE = {
-    'CBr3': x3('C', 'Br'), 'CI3': x3('C', 'I'), 'TeH': ('Te', ['H']),
+    'CBr3': x3('C', 'Br'), 'CI3': x3('C', 'I'),
     'SiMe3': ('Si', [x3('C', 'H')]*3), 'GeMe3': ('Ge', [x3('C', 'H')]*3), 'SnMe3': ('Sn', [x3('C', 'H')]*3),
     'SiCl3': x3('Si', 'Cl'), 'GeF3': x3('Ge', 'F'), 'SnCl3': x3('Sn', 'Cl'), 'SiH2Cl': ('Si', ['H', 'H', 'Cl']),
     'BF2': ('B', ['F']*2), 'BH2': ('B', ['H']*2), 'BCl2': ('B', ['Cl']*2), 'BHF': ('B', ['H', 'F']),

@@ -79,13 +79,14 @@ def _x3(center, x):
 
 #(name, nominal sigma, auto axis, pattern, literature); the patterns are disjoint, so the first match is
 #the only one. Sources by DOI:
-#  methyl incl. CH2D, CHD2, CD3: 10.1063/1.555983, 10.1063/1.4864203
+#  methyl incl. CH2D, CHD2, CD3: 10.1063/1.555983, 10.1063/1.4864203,
+#    10.1039/f29817701217, 10.1063/1.432176
 #  CF3: 10.1002/cphc.201000223, 10.1063/1.1697269; CCl3: 10.1016/s0022-2860(97)00432-8
 #  SiH3: 10.1063/1.1732722, 10.1063/1.1731716; GeH3: 10.1063/1.1681553; SnH3: 10.1063/1.1732258
 #  SiF3: 10.1039/f29837901089; NH3+ and BH3 of H3B-NH3: 10.1063/1.444528
-#  tert-butyl: 10.1039/f29807600330; SF5: 10.1063/1.5050021; NO2: 10.1063/1.1697269, 10.1016/j.molstruc.2014.04.076
+#  tert-butyl: 10.1039/f29807600330; SF5: 10.1063/1.5050021; NO2: 10.1016/j.molstruc.2014.04.076
 #  OH: 10.1016/j.jms.2022.111630, 10.1016/j.jms.2013.05.006; SH: 10.1016/j.molstruc.2008.10.015;
-#  SeH: 10.1016/0022-2852(82)90017-0
+#  SeH: 10.1016/0022-2852(82)90017-0; TeH: 10.1021/jp912082b
 PATTERNS = (
     ('methyl', 3, 'principal', _x3('C', 'H')),
     ('trifluoromethyl', 3, 'principal', _x3('C', 'F')),
@@ -102,6 +103,7 @@ PATTERNS = (
     ('hydroxyl', 1, 'com-frame', G(('O',), (T(('H',)),))),
     ('sulfanyl', 1, 'com-frame', G(('S',), (T(('H',)),))),
     ('selanyl', 1, 'com-frame', G(('Se',), (T(('H',)),))),
+    ('tellanyl', 1, 'com-frame', G(('Te',), (T(('H',)),))),
 )
 #ring atoms of a six-membered aryl top: element -> degree within the molecule
 ARYL_RING = {'C': 3, 'N': 2}
@@ -109,9 +111,9 @@ ARYL_RING = {'C': 3, 'N': 2}
 ARYL_SUBST = ('H', 'F', 'Cl', 'Br', 'I')
 UNMATCHED = 'unmatched'
 #types whose attached atom has a lone pair or an empty p orbital that can conjugate with the frame
-PI_CAPABLE = ('nitro', 'hydroxyl', 'sulfanyl', 'selanyl')
+PI_CAPABLE = ('nitro', 'hydroxyl', 'sulfanyl', 'selanyl', 'tellanyl')
 #types that are not rotors on a carbonyl or thiocarbonyl carbon (acid and thioacid C(=O)-X bonds)
-CARBONYL_EXCLUDED = ('hydroxyl', 'sulfanyl', 'selanyl')
+CARBONYL_EXCLUDED = ('hydroxyl', 'sulfanyl', 'selanyl', 'tellanyl')
 _AMINO = G(('N',), (T(('H',)),)*2)
 
 

@@ -699,7 +699,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         or one per rotor; see rotor_axis_definitions):
         'auto' (default): the axis rule of the rotor's supported type
             ('principal' for methyl, CF3, SiH3, t-Bu, SF5 and the other tops
-            with a symmetry axis; 'com-frame' for NO2, OH, SH, SeH); a group
+            with a symmetry axis; 'com-frame' for NO2, OH, SH, SeH, TeH); a group
             of no type (phenyl, NH2, ethyl, acetyl) gets 'com-frame' with
             fewer than 4 atoms and 'bond' with 4 or more
         'com-frame': through the rotor center of mass and the frame

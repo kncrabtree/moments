@@ -321,3 +321,33 @@ def test_frame_axis_must_follow_the_top_axis(tmp_path):
     xyz[ring] = rotate(xyz[ring], np.array([0.0, 0.0, 1.0]), xyz[0], np.radians(8.0))
     path = write_xyz(tmp_path / 'tilted.xyz', syms, xyz)
     assert periodicities(path) == {('CH3', 0): (1, 3)}
+
+
+def test_tellurol_top_is_listed(tmp_path):
+    # gauche CH3CH2TeH built from ideal internal coordinates: C-C 1.53, C-Te 2.14, Te-H 1.66 A
+    tet = np.deg2rad(109.47)
+
+    def place(a, b, c, r, ang, tors):
+        bc = (c - b) / np.linalg.norm(c - b)
+        n = np.cross(b - a, bc)
+        n /= np.linalg.norm(n)
+        m = np.cross(n, bc)
+        d = np.array([-np.cos(ang), np.sin(ang)*np.cos(tors), np.sin(ang)*np.sin(tors)])
+        return c + r*(d[0]*bc + d[1]*m + d[2]*n)
+
+    c1, c2 = np.array([0., 0, 0]), np.array([1.53, 0, 0])
+    te = c2 + 2.14*np.array([np.cos(np.pi - tet), np.sin(np.pi - tet), 0])
+    h = place(c1, c2, te, 1.66, np.deg2rad(95), np.deg2rad(60))
+    xyz, sym = [c1, c2, te, h], ['C', 'C', 'Te', 'H']
+    for t in (60, 180, 300):
+        xyz.append(place(te, c2, c1, 1.09, tet, np.deg2rad(t)))
+        sym.append('H')
+    for t in (120, 240):
+        xyz.append(place(te, c1, c2, 1.09, tet, np.deg2rad(t)))
+        sym.append('H')
+    path = write_xyz(tmp_path / 'etsh.xyz', sym, np.array(xyz))
+    s = find_rotors(path, folds=None)
+    assert tops(s) == {(2, 3), (0, 4, 5, 6)}
+    te_top = [c for c in s.candidates if c.atoms == (2, 3)][0]
+    assert (te_top.group, te_top.symmetry_number, te_top.axis_definition) == ('TeH', 1, 'com-frame')
+    assert te_top.type == 'tellanyl'
