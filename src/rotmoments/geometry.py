@@ -253,6 +253,8 @@ def read_frames(path, input_format=None, units='angstrom'):
         fmt = input_format
     else:
         raise ValueError(f'input_format must be one of {INPUT_FORMATS}, got {input_format!r}')
+    if units == 'bohr' and fmt != 'xyz':
+        raise ValueError(f'--bohr applies only to xyz input; {fmt} files state their units')
     if fmt not in READERS:
         _unsupported(fmt, path)
     return READERS[fmt](path, units)
@@ -271,7 +273,7 @@ def read_geometry(path, input_format=None, frame=None, units='angstrom'):
         if n > 1:
             warnings.warn(GeometryWarning(
                 f'{path} has {n} frames; using the last (frame {k}). '
-                'Select another with the frame argument.'), stacklevel=2)
+                'Select another with the frame argument (--frame on the command line).'), stacklevel=2)
     else:
         k = frame + n if frame < 0 else frame
         if not 0 <= k < n:

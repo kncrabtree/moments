@@ -1,5 +1,6 @@
 """compute: rotational and internal-rotation constants for one geometry, held
 in a Result; moments_calc turns it into tables, files, text and plots."""
+import numbers
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -7,10 +8,10 @@ from pathlib import Path
 import numpy as np
 import numpy.linalg as la
 
-from .elements import Atom
+from .elements import Atom, elements
 from .inertia import abc, amuMHz, com, distance, vec_align
 from .inertia import bohr as bohr_radius
-from .io import readjmol
+from .geometry import Geometry, read_geometry
 from .plot import plot_result, save_figures
 from .report import print_result
 from .rotor import (MIN_NORMALIZED_I_RED, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
@@ -406,7 +407,37 @@ def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmo
     return rotor,kinetics
 
 
-def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor_axis_def='auto'):
+def _read_input(xyzfile,bohr,frame,input_format):
+    """The Geometry for compute: xyzfile itself, or the frame read from a path."""
+    if isinstance(xyzfile,Geometry):
+        if frame is not None or input_format is not None:
+            raise ValueError('frame and input_format apply only when reading a file; '
+                             'a Geometry is already one frame of a file')
+        if bohr and xyzfile.units != 'bohr':
+            raise ValueError('bohr=True but the Geometry is in angstrom; read it with '
+                             "units='bohr' or pass bohr=False")
+        return xyzfile
+    return read_geometry(xyzfile,input_format,frame,units='bohr' if bohr else 'angstrom')
+
+
+def _isotope_atoms(geometry,isotopes):
+    """The atoms of geometry with the mass numbers in isotopes (atom index ->
+    mass number) applied on top of the geometry's own."""
+    mass_numbers = list(geometry.mass_numbers)
+    n = len(mass_numbers)
+    for idx,mn in (isotopes or {}).items():
+        if isinstance(idx,bool) or not isinstance(idx,numbers.Integral):
+            raise ValueError(f'isotope atom index must be an integer, got {idx!r}')
+        if not 0 <= idx < n:
+            raise ValueError(f'isotope atom index {idx} is out of range for {n} atoms (0-{n-1})')
+        sym = geometry.symbols[idx]
+        if isinstance(mn,bool) or not isinstance(mn,numbers.Integral) or int(mn) not in elements[sym]['isotopes']:
+            raise ValueError(f'{sym} has no isotope with mass number {mn!r} (atom {idx})')
+        mass_numbers[idx] = int(mn)
+    return [Atom(s,mn) for s,mn in zip(geometry.symbols,mass_numbers)]
+
+
+def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor_axis_def='auto',frame=None,input_format=None):
     """
     Computes spectroscopic parameters from atomic coordinates with any
     number of internal rotors. Prints nothing, plots nothing and writes no files.
@@ -417,10 +448,12 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
     -------
     Result
     """
-    name,a,m,c = readjmol(xyzfile,isotopes)
-    if molname is not None:
-        name = molname
-    if bohr:
+    geometry = _read_input(xyzfile,bohr,frame,input_format)
+    a = _isotope_atoms(geometry,isotopes)
+    m = np.asarray([x.mass for x in a])
+    name = geometry.name if molname is None else molname
+    c = np.array(geometry.coords,dtype=np.float64)
+    if geometry.units == 'bohr':
         c *= bohr_radius*1e10
 
     #compute PAM quantities
@@ -484,10 +517,10 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
     return Result(name=name,atoms=list(a),masses=m,coords=c,pas_coords=pcoords,
                   rotational_constants=rc,principal_moments=pmoi,principal_axes=pax,
                   abundance=abundance,rotors=rotors,
-                  input_file=str(xyzfile),input_units='bohr' if bohr else 'angstrom',coupling=coupling)
+                  input_file=geometry.path,input_units=geometry.units,coupling=coupling)
 
 
-def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json')):
+def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None):
     """
     Computes spectroscopic parameters from atomic coordinates
     with any number of internal rotors.
@@ -498,8 +531,9 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
 
     Parameters
     ----------
-    xyzfile : string
-        File containing elements and xyz coordinates
+    xyzfile : string or Geometry
+        File containing elements and xyz coordinates, or a Geometry already
+        read (see read_geometry); the outputs are then named from its path
     rotor_atoms : array-like (1D) or sequence of them
         Indices of rotor atoms: a flat sequence for one rotor, a sequence of
         sequences for several (rotor n is XIAM top n). The rotors must be
@@ -525,7 +559,14 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     plotfile : string
         If provided, the output plot files will be named [plotfile]-ab.png etc
     bohr : bool
-        If true, coordinates in xyzfile are converted from Bohr to Angstrom
+        If true, coordinates in xyzfile are converted from Bohr to Angstrom.
+        Only xyz input can be in Bohr; a Geometry carries its own units, and
+        bohr=True with an angstrom Geometry is an error
+    frame : int
+        Frame to use from a file with several (0-based, negative counts from
+        the end); default the last. Not valid with a Geometry
+    input_format : string
+        'xyz', ... or 'auto' (default, detected); not valid with a Geometry
     molname : string
         If provided, this is used as the molecule name instead of the second
         line of the input file (or the name of the input file if that line is
@@ -564,9 +605,10 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     unknown = set(formats)-{'csv','json'}
     if unknown:
         raise ValueError(f'unknown output formats {sorted(unknown)}; use csv and/or json')
-    outfile_default = str(Path(xyzfile).with_suffix(''))+"-moments.csv" if outfile is None else outfile
+    input_path = xyzfile.path if isinstance(xyzfile,Geometry) else xyzfile
+    outfile_default = str(Path(input_path).with_suffix(''))+"-moments.csv" if outfile is None else outfile
     csv_path,json_file = output_paths(outfile_default,formats)
-    result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def)
+    result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def,frame=frame,input_format=input_format)
     if not quiet:
         print_result(result)
     figs,axes = [],[]
@@ -576,7 +618,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
 
     if not noplots:
         if plotfile is None:
-            plotfile = str(Path(xyzfile).with_suffix(''))
+            plotfile = str(Path(input_path).with_suffix(''))
         save_figures(figs,plotfile)
 
     if not nooutfile:

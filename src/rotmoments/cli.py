@@ -1,12 +1,13 @@
 """Command-line interface (rotmoments / moments)."""
 import argparse
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
 
 from .fitinput import KINETICS, xiam_block, xiam_blocks, xiam_representation
-from .io import readjmol
+from .geometry import INPUT_FORMATS, GeometryError, GeometryWarning, read_geometry
 from .isotopologues import batch_isotopes
 from .report import print_batch_table
 from .results import compute, moments_calc
@@ -53,10 +54,12 @@ def xiam_tops(text):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='Moments Calculator',description='Computes rotational constants and optionally internal rotation constants from xyz coordinates.',epilog='For additional documentation, see https://github.com/kncrabtree/moments.\nAuthor: Kyle N. Crabtree, kncrabtree@ucdavis.edu')
 
-    parser.add_argument('filename',help='Name of xyz file (JMOLplot format)')
+    parser.add_argument('filename',help='Name of the input geometry file (xyz, JMOLplot format)')
 
     opt_group = parser.add_argument_group('Input/output options')
-    opt_group.add_argument('-b','--bohr',dest='bohr',action='store_true',help='Atomic coordinates in the input file are in Bohr')
+    opt_group.add_argument('-b','--bohr',dest='bohr',action='store_true',help='Atomic coordinates in the input file are in Bohr (xyz input only; other formats state their units)')
+    opt_group.add_argument('--frame',dest='frame',type=int,help='Frame to use from an input file with several, counted from 0; negative values count from the end (-1 = last). Default: the last frame')
+    opt_group.add_argument('--input-format',dest='input_format',default='auto',choices=INPUT_FORMATS,help='Input file format. Default auto: from the file extension, else from the contents')
     opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files')
     opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Generate 3D plots instead of 2D. WARNING: 3D plotting is very slow!')
     opt_group.add_argument('-s','--no-plots',dest='noplots',action='store_true',help='Do not generate atomic coordinate plots')
@@ -104,11 +107,25 @@ def main(argv=None):
         if nr < 2 or args.xiam_tops[0] == args.xiam_tops[1] or not all(1 <= t <= nr for t in args.xiam_tops):
             parser.error(f'--xiam-tops must name two different rotors from 1 to {nr} (N = number of -r options)')
 
+    #read the file once; every calculation of the run uses this frame
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always',GeometryWarning)
+        try:
+            geometry = read_geometry(args.filename,args.input_format,args.frame,
+                                     units='bohr' if args.bohr else 'angstrom')
+        except ValueError as e:
+            parser.error(str(e))
+    for w in caught:
+        if issubclass(w.category,GeometryWarning):
+            print(f'warning: {w.message}',file=sys.stderr)
+        else:
+            warnings.showwarning(w.message,w.category,w.filename,w.lineno)
+
     want_xiam = args.xiam or args.xiam_out is not None
     if want_xiam:
         #fail before any calculation output or file is written
         try:
-            xiam_block(compute(args.filename,bohr=args.bohr))
+            xiam_block(compute(geometry))
         except ValueError as e:
             parser.error(str(e))
 
@@ -147,7 +164,7 @@ def main(argv=None):
                 i = l.split('-')
                 isotopes[int(i[0])]=int(i[1])
 
-        df,figs,_ = moments_calc(args.filename,
+        df,figs,_ = moments_calc(geometry,
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=axis_defs,
                      isotopes=isotopes,
@@ -158,7 +175,6 @@ def main(argv=None):
                      plot3d=args.plot3d,
                      noplots=args.noplots,
                      plotfile=args.plotfile,
-                     bohr=args.bohr,
                      molname=args.molname)
         close_figures(figs)
 
@@ -170,7 +186,7 @@ def main(argv=None):
 
     else:
         #generate a list of isotopes, perform calculation for each; collecting output.
-        name,atoms,_,_ = readjmol(args.filename)
+        atoms = geometry.atoms()
         isotopes = batch_isotopes(atoms,
                                   autosubs=args.autosubs,
                                   manualsubs=args.manualsubs,
@@ -214,7 +230,7 @@ def main(argv=None):
         of = str(p / f'{ofname}1.csv') if ofbase else None
         pf = str(p / f'{pfname}1') if pfbase else None
 
-        df,figs,_ = moments_calc(args.filename,
+        df,figs,_ = moments_calc(geometry,
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=axis_defs,
                      isotopes=None,
@@ -225,14 +241,13 @@ def main(argv=None):
                      nooutfile = nocsv,
                      formats=formats,
                      plotfile=pf,
-                     bohr=args.bohr,
                      molname=args.molname)
         out_dfs = [df]
         close_figures(figs)
         for n,i in enumerate(isotopes):
             of = str(p / f'{ofname}{n+2}.csv') if ofbase else None
             pf = str(p / f'{pfname}{n+2}') if pfbase else None
-            df,figs,_ = moments_calc(args.filename,
+            df,figs,_ = moments_calc(geometry,
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=axis_defs,
                      isotopes=i,
@@ -243,7 +258,6 @@ def main(argv=None):
                      nooutfile = nocsv,
                      formats=formats,
                      plotfile=pf,
-                     bohr=args.bohr,
                      molname=args.molname)
             out_dfs.append(df)
             close_figures(figs)
