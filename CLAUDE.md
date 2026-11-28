@@ -51,6 +51,13 @@ moments.py -h                                                       # full optio
 
 - `plot.py`: `plot_result` (molecule plus rotor overlays), built on `plot_molecule` (ab/ac/bc projections, or 3D with `-3d`) and `plot_rotor` (the ρ and rotor axes); `save_figures` writes `{base}-ab.png` etc. matplotlib is imported lazily.
 - `isotopologues.py`: the isotopologue lists for the batch modes `-a/-m/-e/-c/-t`.
+- `fitinput.py`: parameter blocks for fitting programs, built from a record, so any `Result`, table or read-back CSV/JSON gives the same text.
+  - `xiam_block`, `xiam_blocks` and `xiam_representation` write XIAM block-3 lines: `BJ`, `BK`, `B-` in GHz and, for a rotor, `F0_1`, `delta_1`, `epsil_1`. XIAM derives F, ρ, β and γ from these.
+  - The `auto` representation puts z nearest ρ, because XIAM's predictions depend on the representation under its default `woods 33`.
+  - Barrier, distortion and spin terms are never written.
+  - A warning line appears when the rho model angle exceeds `SYMMETRIC_TOP_TOL`.
+  - CLI: `--xiam`, `--xiam-out PATH` (`-` = stdout), `--xiam-rep` and `--xiam-kinetics`.
+  - The optional XIAM integration tests run when `ROTMOMENTS_XIAM` names a XIAM binary.
 - `report.py`: `print_result` (the single-calculation report, which also shows cm⁻¹ and GHz) and `print_batch_table`.
 - `cli.py`: argparse `main()`.
   - Writes CSV and/or JSON according to `-f`; `-d` writes no data files.

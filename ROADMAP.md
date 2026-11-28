@@ -60,7 +60,7 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 - **Supplementary tables:** Markdown and LaTeX tables, with sensible significant figures per unit.
 - **Unit options:** an output option that rescales the MHz keys to cm⁻¹ on write.
-- **Fitting-program input files:** XIAM first, then BELGI `&CSTE`, then ERHAM; also SPFIT/SPCAT `.par` stubs and PGOPHER and RAM36 starting values. Program conventions follow Kisiel's PROSPE (http://info.ifpan.edu.pl/~kisiel/prospe.htm); validate BELGI output against PROSPE's `abc.for` and the BELGI `TAPE5` example.
+- **Fitting-program parameter blocks** (the parameter section only, never a complete input file): BELGI `&CSTE`, then ERHAM; also SPFIT/SPCAT `.par` stubs and PGOPHER and RAM36 starting values. Two-top XIAM blocks follow multi-rotor support. Program conventions follow Kisiel's PROSPE (http://info.ifpan.edu.pl/~kisiel/prospe.htm); validate BELGI output against PROSPE's `abc.for` and the BELGI `TAPE5` example.
 - **File handling:** an output directory option, consistent naming, no silent overwrites, and verbosity levels instead of only `-q`.
 
 ## Internal rotors
