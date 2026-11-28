@@ -144,7 +144,7 @@ def test_cli_one_based_frame(tmp_path):
     bad = cli(tmp_path, str(xyz), '-q', '-s', '-d', '--one-based', '--frame', '0')
     assert bad.returncode == 2 and 'frames count from 1' in bad.stderr
     over = cli(tmp_path, str(xyz), '-q', '-s', '-d', '--one-based', '--frame', '3')
-    assert over.returncode == 2 and 'frame 2 requested' in over.stderr
+    assert over.returncode == 2 and 'frame 3 requested but the file has 2 frames (1-2)' in over.stderr
 
 
 def test_cli_echo_line(tmp_path):
