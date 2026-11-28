@@ -1,5 +1,5 @@
-"""Fitting-program input: parameter blocks for XIAM (Kisiel's PROSPE page,
-http://info.ifpan.edu.pl/~kisiel/prospe.htm).
+"""Fitting-program input: parameter blocks for XIAM and BELGI (Kisiel's PROSPE
+page, http://info.ifpan.edu.pl/~kisiel/prospe.htm).
 
 Only what the geometry fixes is written: BJ, BK and B- (GHz) and, for a rotor,
 F0_n (GHz), delta_n and epsil_n (rad), from which XIAM derives F, rho, beta and
@@ -19,12 +19,22 @@ XIAM block grammar that the text respects:
 - XIAM has one F12 slot that it applies to every pair of tops, so a block
   covers at most two tops;
 - no space between a sign and its digits, no negative zero, ASCII only.
+
+BELGI (one top; BELGI-Cs and BELGI-C1) reads `NAME = value,` lines inside the
+&CSTE namelist group. The block holds OA (the A of the RAM tensor), B, C, DAB,
+RHORHO = |rho| and F in cm-1 (MHz / 29979.2458, for the CM-1 units line) and,
+for BELGI-C1, DACI and DBCI. They come from the exact kinetics of one rotor and
+the rotational-constant tensor in a frame whose a axis lies along rho, so that
+F (p - rho Pa)^2 + A Pa^2 + ... reproduces the principal-axis Hamiltonian.
+DAC, DBC and RHO name different operators in BELGI and are never written.
+Header lines start with `! `, which the namelist reader skips.
 """
 import numpy as np
 import pandas as pd
 
-from .inertia import amuMHz
+from .inertia import amuMHz, vec_align
 from .results import REPRESENTATIONS as REP_AXES
+from .results import rho_direction
 from .rotor import xiam_angles, xiam_model_coupling
 from .tidy import REPRESENTATIONS, Record, _record
 
@@ -330,3 +340,194 @@ def xiam_blocks(objs, representation='auto', kinetics='model', tops=None):
         raise ValueError('no calculations to write')
     rep = _resolve(recs[0], representation, kinetics, tops)
     return '\n'.join(_block(r, rep, kinetics, tops) for r in recs)
+
+
+BELGI_VARIANTS = ('cs', 'c1')
+BELGI_C1_FRAMES = ('minimal', 'reduced')
+#MHz: 'auto' chooses BELGI-C1 when the D_ac or D_bc that BELGI-Cs cannot represent exceeds this
+BELGI_CS_TOL = 1.0
+CM_MHZ = 29979.2458
+#direction-cosine spread within which principal axes count as equally near the plane of the top
+_PLANE_TIE = 1e-6
+
+
+def _belgi_num(x):
+    s = f'{x:.15f}'
+    return s[1:] if s.startswith('-') and float(s) == 0.0 else s
+
+
+def _belgi_line(name, value):
+    return f'  {name:<6s} = {_belgi_num(value):>22s},'
+
+
+def _belgi_header(text):
+    """A `! ` comment line: ASCII, with the characters that end a namelist
+    group or item mapped to '-'."""
+    text = ''.join('-' if c in '/&$' else c if ' ' <= c <= '~' else '?' for c in '! ' + text)
+    return text[:HEADER_MAX]
+
+
+def _belgi_rotor(rec, rotor):
+    """The 0-based index of the rotor a BELGI block covers."""
+    n = len(rec.metadata['rotors'])
+    if n == 0:
+        raise ValueError('a BELGI block needs a rotor')
+    if rotor is None:
+        if n > 1:
+            raise ValueError(f'a BELGI block covers one rotor; this calculation has {n}: '
+                             'select one with rotor=n, a 1-based rotor number')
+        return 0
+    if isinstance(rotor, bool) or not isinstance(rotor, (int, np.integer)) or not 1 <= rotor <= n:
+        raise ValueError(f'rotor must be a rotor number from 1 to {n}, not {rotor!r}')
+    return int(rotor) - 1
+
+
+def _belgi_abc(rec):
+    abc = np.array([rec.values[c] for c in 'ABC'])
+    if not np.all(np.isfinite(abc)) or abc[0] > 1e12:
+        raise ValueError('BELGI cannot model a linear molecule')
+    return abc
+
+
+def _plane_frame(rho):
+    """Columns (a, b, c) of the frame for BELGI-Cs: a along rho (rho_a >= 0)
+    and c along the principal axis nearest perpendicular to rho (the normal of
+    the symmetry plane of a Cs molecule), orthogonalized against a, with
+    b = c x a. Ties go to c, then b, then a. Also returns that principal axis'
+    index."""
+    a = rho_direction(rho)
+    mag = np.abs(a)
+    g = next(i for i in (2, 1, 0) if mag[i] <= mag.min() + _PLANE_TIE)
+    c = np.zeros(3)
+    c[g] = 1.0
+    c -= (c @ a) * a
+    c /= np.linalg.norm(c)
+    return np.column_stack([a, np.cross(c, a), c]), g
+
+
+def _reduce_bc(T):
+    """The rotation about a (3 x 3) that makes D_bc of the tensor T vanish,
+    the smaller of the two such rotations."""
+    d = T[1, 1] - T[2, 2]
+    phi = 0.5 * np.arctan(2.0 * T[1, 2] / d) if d != 0.0 else np.copysign(np.pi / 4, T[1, 2])
+    c, s = np.cos(phi), np.sin(phi)
+    return np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])
+
+
+def _belgi_values(rec, k, variant, c1_frame):
+    """(variant, values, info) of one rotor: the values in cm-1 by BELGI name,
+    info with the angle of rho to the nearest principal plane (deg), the D_ac
+    and D_bc (MHz) that BELGI-Cs drops and the principal axis normal to the
+    Cs plane frame's plane."""
+    if variant != 'auto' and variant not in BELGI_VARIANTS:
+        raise ValueError(f'unknown variant {variant!r}; use auto or one of {", ".join(BELGI_VARIANTS)}')
+    if c1_frame not in BELGI_C1_FRAMES:
+        raise ValueError(f'unknown c1_frame {c1_frame!r}; use one of {", ".join(BELGI_C1_FRAMES)}')
+    abc = _belgi_abc(rec)
+    p = _prefix(k)
+    rho = _exact_rho(rec.values, p)
+    norm = np.linalg.norm(rho)
+    if not np.isfinite(norm) or norm == 0.0:
+        raise ValueError('BELGI needs a nonzero rho')
+    tensor = lambda R: R.T @ np.diag(abc) @ R
+    R, g = _plane_frame(rho)
+    T = tensor(R)
+    dropped = (T[0, 2], T[1, 2])
+    angle = np.degrees(np.arcsin(np.abs(rho_direction(rho)).min()))
+    resolved = variant
+    if variant == 'auto':
+        resolved = 'c1' if max(abs(dropped[0]), abs(dropped[1])) > BELGI_CS_TOL else 'cs'
+    if resolved == 'c1':
+        R = vec_align([1.0, 0.0, 0.0], rho_direction(rho))
+        if c1_frame == 'reduced':
+            R = R @ _reduce_bc(tensor(R))
+        T = tensor(R)
+    out = {'OA': T[0, 0], 'B': T[1, 1], 'C': T[2, 2], 'DAB': T[0, 1]}
+    if resolved == 'c1':
+        out.update(DACI=T[0, 2], DBCI=T[1, 2])
+    out = {name: x / CM_MHZ for name, x in out.items()}
+    out['RHORHO'] = norm
+    out['F'] = rec.values[p + 'F'] / CM_MHZ
+    return resolved, out, {'angle': angle, 'dropped': dropped, 'normal': AXES[g]}
+
+
+def _belgi_block(rec, variant, rotor, c1_frame):
+    k = _belgi_rotor(rec, rotor)
+    meta, v = rec.metadata, rec.values
+    p = _prefix(k)
+    var, vals, info = _belgi_values(rec, k, variant, c1_frame)
+    atoms = ' '.join(map(str, meta['rotors'][k]['atoms']))
+    head = [f'rotmoments {meta["version"]} BELGI-{var.capitalize()} parameter block: '
+            f'{meta["molecule"]}, {meta["isotopologue"]}',
+            'cm-1 (MHz divided by 29979.2458) for the CM-1 units line; paste inside the CSTE namelist group, '
+            'after any earlier values of the same names',
+            f'top: rotor atoms {atoms}; axis {meta["rotors"][k]["axis_definition"]}; '
+            f'I_alpha {v[p + "I_alpha"]:.6f} amu A^2; exact kinetics F {v[p + "F"]:.4f} MHz',
+            f'rho {vals["RHORHO"]:.9f}; angle to the nearest principal plane {info["angle"]:.6f} deg']
+    nrot = len(meta['rotors'])
+    if nrot > 1:
+        head.append(f'rotor {k + 1} of {nrot}: the other rotors are frozen in the frame and top-top coupling '
+                    'is ignored')
+        for j in range(nrot):
+            if j != k:
+                lo, hi = sorted((k, j))
+                head.append(f'coupling F({lo + 1},{hi + 1}) {v[f"coupling.F.{lo + 1}.{hi + 1}"]:.4f} MHz')
+    dac, dbc = info['dropped']
+    if var == 'cs':
+        head.append(f'RAM frame: a along rho; c along principal axis {info["normal"]}, the normal of the plane '
+                    'of the top (the rotmoments RAM frame when that is c)')
+        head.append(f'not written (no static term in BELGI-Cs): D_ac {dac:.6f} MHz and D_bc {dbc:.6f} MHz')
+        if variant == 'cs' and max(abs(dac), abs(dbc)) > BELGI_CS_TOL:
+            head.append(f'warning: cs forced although D_ac {dac:.6f} MHz and D_bc {dbc:.6f} MHz exceed '
+                        f'{BELGI_CS_TOL} MHz; the molecule is not Cs and the dropped terms shift its levels')
+    elif c1_frame == 'minimal':
+        head.append('RAM frame: a along rho; b and c by the minimal rotation from the principal axes')
+        head.append('DAB DACI and DBCI are all written; a fit can determine only two of them')
+    else:
+        head.append('RAM frame: a along rho; b and c rotated about a so that D_bc is zero')
+        head.append('DBCI is written as zero; a fit can determine only two of DAB, DACI and DBCI')
+    if v[p + 'rho_model_angle'] > SYMMETRIC_TOP_TOL:
+        head.append(f'warning: rho model angle {v[p + "rho_model_angle"]:.4f} deg exceeds {SYMMETRIC_TOP_TOL} deg '
+                    '(not a symmetric top); BELGI assumes a C3v top')
+    head.append('not set: V3 and all higher-order and distortion terms')
+    return '\n'.join([_belgi_header(h) for h in head] + [_belgi_line(n, x) for n, x in vals.items()]) + '\n'
+
+
+def belgi_variant(obj, rotor=None):
+    """The variant ('cs' or 'c1') that belgi_block's 'auto' resolves to: 'c1'
+    when the D_ac or D_bc that BELGI-Cs cannot represent (in the frame with a
+    along rho and c along the principal axis normal to the plane of the top)
+    exceeds BELGI_CS_TOL MHz. rotor: as for belgi_block."""
+    rec = _record(obj)
+    return _belgi_values(rec, _belgi_rotor(rec, rotor), 'auto', 'minimal')[0]
+
+
+def belgi_block(obj, variant='auto', rotor=None, c1_frame='minimal'):
+    """BELGI &CSTE parameter lines (OA B C DAB RHORHO F, plus DACI DBCI for
+    BELGI-C1) for one rotor of one calculation, newline-terminated, in cm-1.
+
+    obj: a Result, a Record, a table from to_table, or a record read back from
+        CSV or JSON.
+    variant: 'auto' (see belgi_variant), 'cs' or 'c1'. Forcing cs on a
+        molecule whose dropped D_ac, D_bc exceed BELGI_CS_TOL adds a warning.
+    rotor: the 1-based rotor number (as in the rotorN keys); the other rotors
+        are frozen in the frame. May be omitted for one rotor.
+    c1_frame: the frame of a C1 block. 'minimal' is the rotmoments RAM frame
+        (the minimal rotation taking a onto rho) and writes all three of DAB,
+        DACI and DBCI, of which a fit can determine two; 'reduced' also turns
+        b and c about a so that DBCI is zero. Both give the same levels.
+    Header lines name the frame and the terms not set, and a warning follows
+    when the rho model angle shows the top is not a symmetric top. Raises
+    ValueError for an unknown option, no rotor, a linear molecule, a rotor
+    number out of range, or several rotors without rotor."""
+    return _belgi_block(_record(obj), variant, rotor, c1_frame)
+
+
+def belgi_blocks(objs, variant='auto', rotor=None, c1_frame='minimal'):
+    """One BELGI block per calculation, separated by one empty line, each with
+    its own variant under 'auto'. objs: as for xiam_blocks. Raises ValueError
+    for an empty list."""
+    recs = _records(objs)
+    if not recs:
+        raise ValueError('no calculations to write')
+    return '\n'.join(_belgi_block(r, variant, rotor, c1_frame) for r in recs)
