@@ -7,3 +7,4 @@ dist/
 .ipynb_checkpoints/
 .venv/
 src/rotmoments/_version.py
+CLAUDE.local.md

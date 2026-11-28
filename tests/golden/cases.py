@@ -1,9 +1,8 @@
 """Golden regression cases.
 
 EXAMPLES mirror run_examples.sh and compare against the committed outputs in
-examples/. LITERATURE cases live in tests/golden/<dir>/ and were frozen on
-2026-11-27 (approved by the PI); regenerate them with
-`python tests/golden/regen.py` only for an intended change in output.
+examples/. LITERATURE cases live in tests/golden/<dir>/; regenerate them
+with `python tests/golden/regen.py` only for an intended change in the numbers.
 
 Each case: (directory, xyz file, CLI args, output stem).
 Plots are always suppressed (-s). Only the CSV numbers are golden (compared

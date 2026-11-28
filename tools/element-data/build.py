@@ -3,7 +3,7 @@
 Sources (in sources/, see README.md):
   mass_1.mas20.txt    AME2020 atomic masses (IAEA AMDC)
   nist_srd144_all.txt NIST SRD 144 isotopic compositions (text records)
-  legacy_vdw_color.json  vdW radii (CRC 95th ed., via mendeleev) and Jmol colors
+  vdw_color.json      vdW radii (CRC 95th ed., via mendeleev) and Jmol colors
 
 Run from anywhere:  python tools/element-data/build.py
 """
@@ -59,7 +59,7 @@ def read_nist(path):
 def main():
     ame = read_ame(SRC / 'mass_1.mas20.txt')
     nist = read_nist(SRC / 'nist_srd144_all.txt')
-    legacy = json.loads((SRC / 'legacy_vdw_color.json').read_text())
+    vdw_color = json.loads((SRC / 'vdw_color.json').read_text())
     missing = set(nist) - set(ame)
     assert not missing, f'natural isotopes missing from AME2020: {missing}'
 
@@ -79,7 +79,7 @@ def main():
             }
         natural = {a: nist[(z, a)] for a in isos if (z, a) in nist}
         default = max(natural, key=natural.get) if natural else None
-        lg = legacy[sym]
+        lg = vdw_color[sym]
         elements[sym] = {'Z': z, 'default': default, 'vdw': lg['vdw'],
                          'color': lg['color'], 'isotopes': iso_out}
 

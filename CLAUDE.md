@@ -1,12 +1,11 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
 
 `rotmoments` (repo `moments`) computes rotational constants from an xyz geometry (JMOL format), handles nonstandard isotopologues, and optionally computes internal-rotation parameters (PAM/RAM/XIAM/CAM) for **one** internal rotor. The code is the package in `src/rotmoments/`; `moments.py` at the repo root is a compatibility shim, so `moments.py file.xyz` and `from moments import moments_calc` keep working from a checkout (see `moments-example.ipynb`). Installed entry points are `rotmoments` and `moments`.
 
-Dependencies: numpy and pandas, plus matplotlib for plots (the `[plot]` extra); scipy is not used.
+Dependencies: numpy and pandas, plus matplotlib for plots (the `[plot]` extra).
 
 ## Commands
 
@@ -21,14 +20,14 @@ moments.py -h                                                       # full optio
 **Tests:** `python -m pytest tests` (about 5 s). `tests/test_invariance.py`, `test_physics.py` and `test_isotopologues.py` hold the property tests: invariance, limits, textbook rotor kinetics and the batch modes. `tests/test_golden.py` is the regression check:
 - It reruns the `run_examples.sh` commands with `-s` and compares the CSVs against `examples/`.
 - It also reruns the literature cases in `tests/golden/` (`cases.py`).
-- **Golden comparison is numeric, not byte-for-byte (PI decision, 2026-11-27).** Values are matched by key, (param, unit[, isotopologue column]), at rtol 1e-10 with small absolute floors. Printed text, row order and PNGs are free to change; a missing key or a changed number fails.
-- The goldens were frozen on 2026-11-27 with the PI's approval. Regenerate them (`./run_examples.sh`, `python tests/golden/regen.py`) only for an intended change in the numbers.
+- **Golden comparison is numeric, not byte-for-byte.** Values are matched by key, (param, unit[, isotopologue column]), at rtol 1e-10 with small absolute floors. Printed text, row order and PNGs are free to change; a missing key or a changed number fails.
+- Regenerate the goldens (`./run_examples.sh`, `python tests/golden/regen.py`) only for an intended change in the numbers, and review the diff.
 
-`run_examples.sh` must run from the repo root with a `moments` command on PATH that runs this working tree.
+`run_examples.sh` must run from the repo root, with a `moments` command on PATH that runs this working tree.
 
 ## Layout of `src/rotmoments/`
 
-- `elements.py`: loads `data/elements.json` into the `elements` dict (mass, abundance, color, vdW radius per element) and defines `Atom`. The JSON comes from `tools/element-data/build.py`: AME2020 masses, NIST SRD 144 abundances (PI decision, 2026-11-27), CRC vdW radii and Jmol colors. Sources and provenance are in `tools/element-data/README.md`. Don't hand-edit the JSON.
+- `elements.py`: loads `data/elements.json` into the `elements` dict (mass, abundance, color, vdW radius per element) and defines `Atom`. The JSON comes from `tools/element-data/build.py`: AME2020 masses, NIST SRD 144 abundances, CRC vdW radii and Jmol colors. Sources and provenance are in `tools/element-data/README.md`. Don't hand-edit the JSON.
 - `io.py`: `readjmol`. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
 - `inertia.py`: CODATA 2022 constants (`amuMHz`, `bohr`), `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`, `rx/ry/rz`.
 - `rotor.py`: `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red).
@@ -58,7 +57,6 @@ Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI i
 ## Rotor axis definitions
 
 `-ra/--rotor-axis` (`rotor_axis_def=` in `moments_calc`) selects the internal-rotation axis; `rotor_axis_definitions()` builds all candidates:
-- `auto` (default): `principal` for rotors with 4 or more atoms and `com-frame` for smaller rotors. This was the PI's decision, based on a literature benchmark. 2- and 3-atom rotors (OH, SH) are waiting on a frame-fixed-direction fix; see ROADMAP.
 - `principal`: the rotor's unique principal axis through its center of mass. Needs 3 or more rotor atoms.
 - `com-frame`: through the rotor center of mass and the frame atom nearest the first rotor atom.
 - `bond`: from the nearest frame atom to the first rotor atom.
@@ -81,3 +79,21 @@ Sign conventions:
 The first rotor atom must be the rotor atom closest to the frame, and moments raises an error otherwise.
 
 Non-default choices add the angles to the other definitions to the printed output and the CSV. The default numbers must not change; the golden tests check this.
+
+## Working rules
+
+- The user is the PI and decides physics defaults and conventions. No silent physics decisions: anything that can't be verified is raised with the PI, not auto-resolved.
+- Validate physics against the literature before freezing or regenerating goldens.
+
+## Comments, docstrings, docs and commit messages
+
+- **Timeless.** A comment states what the code is, an invariant, or why a tempting simplification is wrong. It never says how the code got here. No "now", "previously", "was changed to", dates of decisions, or phase/task numbers. "For now" or "in the future" may appear only inside a `TODO:` that says what must change and why.
+- **No work-tracking markers** in code, docstrings, runtime or test strings, docs or commit messages. State the invariant instead.
+- **Planning docs carry status and the future; git carries the past.** In `ROADMAP.md`, delete an item when it lands; don't annotate it as done. "What happened?" is answered by `git log`.
+- American English everywhere.
+- Commit subjects ≤ 72 characters. One focused change per commit; a doc change that belongs to a code change goes in the same commit.
+
+## Git
+
+- Bug fixes go on `main`; larger work goes on a branch. Commit only when asked or as part of an agreed task. Ask before pushing.
+- No history-rewriting or tree-wide git: no `stash`, `rebase`, `reset`, `commit --amend`, `clean` or force push. Bring branches together with `merge` or `cherry-pick`, and correct a commit with a new commit.
