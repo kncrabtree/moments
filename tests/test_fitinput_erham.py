@@ -310,7 +310,8 @@ def check_grammar(text):
     lines = text.split('\n')[:-1]
     head = [l for l in lines if l.startswith('!')]
     assert lines[:len(head)] == head
-    assert all(l.startswith('! ') and len(l) <= 200 for l in head)
+    #a header that reaches the cap has been cut
+    assert all(l.startswith('! ') and len(l) < rm.fitinput.HEADER_MAX for l in head)
     assert 'not ERHAM input' in head[1] and 'no comment syntax' in head[1]
     body = lines[len(head):]
     assert ABC_LINE.match(body[-1]) and len(body[-1].split()) == 3
@@ -323,6 +324,9 @@ def check_grammar(text):
 def test_grammar():
     for res in (acet(), ma(), dmse(), perox('peroxC1'), calc(TAPE5, [0, 1, 2, 3]), perox('peroxC2a'), perox('peroxCs')):
         check_grammar(rm.erham_block(res))
+    #with the rho-model-angle warning
+    check_grammar(rm.erham_block(calc(PHENOL, [6, 12]), periodicity=2))
+    check_grammar(rm.erham_block(acet(isotopes={5: 2})))
     check_grammar(rm.erham_block(calc(PHENOL, [6, 12]), periodicity=2))
     check_grammar(rm.erham_block(perox('peroxC2h'), iscd=-4))
 

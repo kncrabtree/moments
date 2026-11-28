@@ -793,8 +793,8 @@ def _erham_block(rec, tops, iscd, periodicity):
         angle = v[q + 'rho_model_angle']
         if angle > SYMMETRIC_TOP_TOL:
             head.append(f'warning: rotor {k + 1} rho model angle {angle:.4f} deg exceeds {SYMMETRIC_TOP_TOL} deg '
-                        '(not a symmetric top on its own axis): the block is exact, but ERHAM derives I_alpha and F '
-                        'as if it were one, and assumes equivalent minima')
+                        '(not a symmetric top on its own axis): the block is exact,')
+            head.append('but ERHAM derives I_alpha and F as if it were one, and assumes equivalent minima')
     if projected and not all(t <= ERHAM_PLANE_TOL for t in tilt):
         head.append(f'warning: ISCD {code} forces ALPHA = 0 although rho is ' + ' and '.join(f'{t:.6f}' for t in tilt)
                     + f' deg out of the ab plane (limit {ERHAM_PLANE_TOL}); that component is dropped')
