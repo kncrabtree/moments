@@ -615,6 +615,12 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         #exact rigid-rotation kinetics about the chosen line (see rotor_kinetics)
         i_alpha,L_tors,rho,i_red = rotor_kinetics(pcoords,m,rotor_atoms,rotor_axis,axis_point)
         rho = np.where(np.abs(rho) < 1e-12, 0.0, rho)
+        #a top whose atoms all lie on the axis (C#N, C#CH) has only round-off inertia about it,
+        #which the relative I_red test below cannot catch; the smallest real top (the phenol
+        #hydroxyl) has about 0.8 amu A^2
+        if not i_alpha >= 1e-3:
+            raise ValueError(f'The rotor has no moment of inertia about the rotor axis (I_alpha = {i_alpha:.3g} '
+                             'amu A^2, below 0.001); a linear group such as C#N or C#CH cannot be an internal rotor.')
         F0 = amuMHz/i_alpha
         r = i_red/i_alpha
         F = amuMHz/i_red
