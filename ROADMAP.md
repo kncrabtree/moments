@@ -16,13 +16,24 @@ Decisions made 2026-11-27:
 - **Layout:** `src/rotmoments/` with modules `elements`, `io`, `inertia`, `rotor`, `isotopologues`, `results`, `report`, `plot` and `cli`.
   - Keep `moments_calc()` as a compatibility wrapper.
   - Keep a `moments.py` shim at the repo root so existing symlinks keep working.
-- **Element data:** the isotope table came from another package, with Jmol colors merged in. Either depend on that package or maintain our own data file; whichever we choose, record where the data came from.
+- **Element data:** decided to maintain our own data file, based on primary sources. The current table is a dump of mendeleev 0.12–0.14 (identified 2026-11-27):
+  - masses: AME2020;
+  - abundances: CIAAW, with range midpoints for elements given as ranges (hence H-1 99.9855);
+  - vdW radii: CRC Handbook 95th ed.;
+  - colors: Jmol (from mendeleev), with `'pink'` filled in for Ds–Og;
+  - known errors: Te-126 is 8.84 instead of 18.84, and Ta-180 is missing.
+
+  Candidate replacement: AME2020 masses directly from IAEA AMDC, plus NIST SRD 144 representative abundances (or current CIAAW). The abundance source is still the PI's decision.
 - **Order of work:**
   1. Settle the physics: the literature structure checks and the rotor-axis benchmark.
   2. Then freeze golden tests: example outputs plus property tests (invariance under rotation, translation and atom reordering; symmetric-top and linear limits; isotopologue round-trips).
   3. Then a mechanical split into the package, with output byte-identical to the goldens.
   4. Then `pyproject.toml` (version from git tags), CI (GitHub Actions) and trusted-publishing releases, with Zenodo DOIs from GitHub releases.
-- **Python and versioning:** minimum Python 3.10; first release 0.9.0, with 1.0 once the output format is stable.
+- **Python and versioning:** minimum Python 3.10. Decided 2026-11-27: continue the existing version line (tags up to v4.2.1) rather than restart at 0.9, so GitHub, Zenodo (same concept DOI) and citations of moments 4.x keep one increasing sequence.
+  - The first PyPI release of `rotmoments` is **5.0.0**. The package rename and the dependency changes justify the major bump.
+  - While the output format is still changing (the `Result` dataclass and the tidy output), release pre-releases: 5.0.0b1, b2, …. pip skips these unless asked.
+  - Tag 5.0.0 once the output format is stable. After that, follow semver: a change to the output format is a major bump.
+  - The version comes from git tags (hatch-vcs), so a release is a `v5.0.0b1`-style tag plus a GitHub release.
 - Add a `.gitignore` covering `__pycache__/` and build artifacts.
 
 ## Rendering and figures
