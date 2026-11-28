@@ -18,7 +18,7 @@ moments.py -h                                                       # full optio
 ./run_examples.sh                                                   # regenerate everything under examples/
 ```
 
-**Tests:** `python -m pytest tests` (about 10 s). `tests/test_invariance.py`, `test_physics.py`, `test_isotopologues.py`, `test_result.py`, `test_schema.py` and `test_fitinput*.py` hold the property and unit tests: invariance, limits, textbook rotor kinetics, batch modes, and the record, CSV and JSON round trips. `tests/test_golden.py` is the regression check:
+**Tests:** `python -m pytest tests` (about 10 s). `tests/test_invariance.py`, `test_physics.py`, `test_isotopologues.py`, `test_result.py`, `test_schema.py`, `test_multirotor.py` and `test_fitinput*.py` hold the property and unit tests: invariance, limits, textbook rotor kinetics, batch modes, and the record, CSV and JSON round trips. `tests/test_golden.py` is the regression check:
 - It runs the CLI on the cases in `tests/golden/cases.py`. EXAMPLES mirror `run_examples.sh` and compare against `examples/`; the LITERATURE cases live in `tests/golden/<dir>/`.
 - Each CSV and its JSON sibling is compared with the committed files, read through `rotmoments.read_csv` and `from_json`.
 - Values are compared by key (per isotopologue column for batches) at rtol 1e-10, with an absolute floor per canonical unit: deg 1e-8, MHz 1e-6, amu A^2 1e-9, dimensionless 1e-10.
@@ -32,8 +32,10 @@ moments.py -h                                                       # full optio
 - `elements.py`: loads `data/elements.json` into the `elements` dict (mass, abundance, color, vdW radius per element) and defines `Atom`. The JSON comes from `tools/element-data/build.py`: AME2020 masses, NIST SRD 144 abundances, CRC vdW radii and Jmol colors. Sources and provenance are in `tools/element-data/README.md`. Don't hand-edit the JSON.
 - `io.py`: `readjmol`. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
 - `inertia.py`: CODATA 2022 constants (`amuMHz`, `bohr`), `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`, `rx/ry/rz`.
-- `rotor.py`: `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red).
+- `rotor.py`: `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red). For two or more tops: `torsion_displacements`, `torsion_coupling` (the K, S and F matrices) and `xiam_model_coupling` (XIAM's symmetric-top F matrix).
 - `results.py`: `compute()` holds all the physics and returns a `Result`. `Result.rotors` is a tuple of `RotorResult` (each holding one `XiamRepresentation` per axis representation), empty without a rotor; `Result.rotor` returns `None` or the single rotor, and raises for two or more. It prints nothing, plots nothing, writes nothing and does not import matplotlib. `Result` stores values in internal units (MHz, amu Å², Å, rad). `moments_calc()` is the compatibility wrapper: compute, print, plot and write data files, returning `(table, figs, axes)` with `table = to_table(result)`.
+  - `rotor_atoms` is a flat list (one rotor) or a list of lists, and `rotor_axis_def` is one string or one per rotor. Each rotor goes through the one-rotor path unchanged, with the frame = every atom in no rotor, so `rotor1.*` of a multi-rotor run is bit-identical to the one-rotor run of that rotor.
+  - For two or more rotors, `Result.coupling` is a `TorsionCoupling`; it is None otherwise. The printed report supports one rotor; `moments_calc(quiet=False)` raises for more.
 - `tidy.py`: the output data model.
   - `PARAMS` holds the molecule-level keys and `ROTOR_PARAMS` the per-rotor keys without their `rotorN.` prefix, each with its canonical unit and description. Atom and rotor keys are matched by pattern.
   - `Record` holds a metadata dict plus an ordered `{key: float}` in canonical units; `to_record(result)` builds it.
@@ -71,7 +73,7 @@ Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI i
 
 - Atom indices are 0-based everywhere: CLI, isotope specs and rotor lists. The first rotor atom must be the one bonded to the frame.
 - One canonical unit per output key: MHz (rotational constants, F, F0, the XIAM B values), deg (all angles), amu Å² (`amu A^2`), amu, Å (`A`) or dimensionless. cm⁻¹ (MHz/29979.2458) and GHz appear only in the printed report.
-- Keys: molecule-level `A`, `Paa`, `Delta`, `abundance`, `xiam.<rep>.{BJ,BK,B_minus}` (written only when there is a rotor), `atom.<Sym><i>.{mass,a,b,c}`. Per-rotor keys carry the prefix `rotorN.`, with N counted from 1 as XIAM numbers its tops: `rotorN.F0`, `rotorN.I_alpha`, `rotorN.lambda_a`, `rotorN.rho_a`, `rotorN.F`, `rotorN.F_xiam_model`, `rotorN.rho_model_angle`, `rotorN.A_ram`, `rotorN.D_ab`, and the families `rotorN.axis_angle.<def>` and `rotorN.xiam.<rep>.{delta,epsilon,beta,gamma}`. Metadata `rotors` holds one dict per rotor (`atoms`, `frame_atom`, `axis_definition`, `axis_definition_requested`). Descriptions must not contain `#` or newlines.
+- Keys: molecule-level `A`, `Paa`, `Delta`, `abundance`, `xiam.<rep>.{BJ,BK,B_minus}` (written only when there is a rotor), `atom.<Sym><i>.{mass,a,b,c}`. Per-rotor keys carry the prefix `rotorN.`, with N counted from 1 as XIAM numbers its tops: `rotorN.F0`, `rotorN.I_alpha`, `rotorN.lambda_a`, `rotorN.rho_a`, `rotorN.F`, `rotorN.F_xiam_model`, `rotorN.rho_model_angle`, `rotorN.A_ram`, `rotorN.D_ab`, and the families `rotorN.axis_angle.<def>` and `rotorN.xiam.<rep>.{delta,epsilon,beta,gamma}`. Coupling keys, only for two or more rotors (rotor numbers 1-based, i ≤ j): `coupling.F.i.j`, `coupling.F_xiam_model.i.j`, `coupling.I_red.i.j`, and `coupling.I_alpha.i.j` for i < j. Metadata `rotors` holds one dict per rotor (`atoms`, `frame_atom`, `axis_definition`, `axis_definition_requested`). Descriptions must not contain `#` or newlines.
 - CSV files start with `# field: <json>` metadata lines, then `key,value,unit,description`. Read them with `rotmoments.read_csv`, or `pd.read_csv(path, comment='#', float_precision='round_trip')` for exact values. JSON is `{"schema", "metadata", "parameters": {key: {"value", "unit"}}}`, with non-finite values as the strings `"inf"`, `"-inf"` and `"nan"`.
 - To add an output quantity: store it on `Result`/`RotorResult` in `compute`, register its key in `PARAMS`, emit it in `to_record`, and add it to `report.print_result`. CSV, JSON and batch tables pick it up from the record.
 
@@ -88,7 +90,19 @@ Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI i
 - **Axis line from parent masses:** the axis line is always built with the most-abundant-isotope masses. Under the Born–Oppenheimer approximation the torsional motion doesn't depend on isotopes, so all isotopologues share one line.
 - **Exact kinetics:** `rotor_kinetics()` then computes I_α, ρ = I⁻¹L and F = ħ²/2(I_α − L·I⁻¹·L) exactly for rigid rotation about that line, using the isotopologue's masses.
 - **XIAM block:** keeps XIAM's symmetric-top model (ρ ∥ λ_g I_α/I_g). The deviation is reported as `rho model angle` and `F (XIAM model)`.
-- **Connectivity checks:** the rotor atoms must form one bonded group, and the first rotor atom must be bonded to the frame. Both are checked with distance < 0.6 × (sum of vdW radii).
+- **Validation** (ValueError, any number of rotors):
+  - each rotor has at least 2 atoms;
+  - the rotor atoms form one bonded group;
+  - exactly one covalent bond leaves each rotor, from its first atom to a frame atom (distance < 0.6 × sum of vdW radii);
+  - rotors don't overlap;
+  - indices are valid and unique;
+  - the torsional kinetics is not degenerate: the smallest eigenvalue of D^-1/2 S D^-1/2 (D = diag(I_α); for one rotor r = I_red/I_α) must be at least `MIN_NORMALIZED_I_RED` = 1e-3. Real rotors score 0.69–0.996.
+- **Several tops:** each top turns about its own frame-fixed line, with the molecular center of mass fixed.
+  - K_tt' = Σ m u_t·u_t': K_tt = I_α,t, and K_tt' = −P_t·P_t'/M, which is zero for axes through the top's center of mass.
+  - S = K − Lᵀ I⁻¹ L, and F = amuMHz·S⁻¹.
+  - `rotorN.F` is the F with the other tops frozen (S_tt); the coupled values are `coupling.F.i.j`.
+  - `coupling.F.1.2` is XIAM's F12; BELGI-2tops' f12 is 2·F(1,2).
+  - With `principal` axes and parent masses, `coupling.F` equals XIAM's model `coupling.F_xiam_model` to round-off.
 
 The chosen definition, and its angles to the other definitions, are always written to the printed output and the CSV.
 
