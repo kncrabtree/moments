@@ -47,7 +47,7 @@ def readjmol(f,isotopes = None):
         lines = jmol.readlines()
         name = lines[1].strip()
         if name == '':
-            name = f.split('.')[0]
+            name = str(Path(f).with_suffix(''))
         a = lines[2:]
         a = [x for x in a if 'x' != x.split()[0] and 'X' != x.split()[0]]
         syms = np.asarray([x.split()[0] for x in a])
@@ -821,11 +821,11 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     df.loc[len(df)] = ['f_a',abundance,'','Fractional abundance of this isotopologue']
     
     if outfile is None:
-        outfile = xyzfile.split('.')[0]+"-moments.csv"
+        outfile = str(Path(xyzfile).with_suffix(''))+"-moments.csv"
     
     if not noplots:
         if plotfile is None:
-            plotfile = xyzfile.split('.')[0]
+            plotfile = str(Path(xyzfile).with_suffix(''))
         fig0.savefig(plotfile+"-ab.png",bbox_inches='tight')
         fig1.savefig(plotfile+"-ac.png",bbox_inches='tight')
         fig2.savefig(plotfile+"-bc.png",bbox_inches='tight')
