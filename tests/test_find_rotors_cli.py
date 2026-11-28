@@ -79,3 +79,25 @@ def test_cli_size_cap_line(capsys, monkeypatch):
     monkeypatch.setattr(detect, 'MAX_TOP_HEAVY', 3)
     out = run(capsys, rot('tert-butylbenzene.xyz'), '--find-rotors').out
     assert 'excluded: C6,C7-C9,H10-H18: top of 4 heavy atoms (more than 3)' in out
+
+
+def test_cli_lists_every_rejected_candidate(capsys):
+    out = run(capsys, rot('p-cyanophenol-model.xyz'), '--find-rotors=all').out
+    lines = [l for l in out.splitlines() if l.startswith('excluded:')]
+    # the nitrile group, whose reason is cut at its first semicolon
+    assert 'excluded: C9,N10: Every rotor atom lies within 0.15 A of the rotor axis (largest offset 0.000 A)' in lines
+
+
+@pytest.mark.parametrize('name,line', [
+    ('styrene.xyz', 'multiple bond'),
+    ('acetamide.xyz', 'amide, ester or acid C(=O)-X bond'),
+])
+def test_cli_rejection_lines_name_the_reason(capsys, name, line):
+    out = run(capsys, rot(name), '--find-rotors=all').out
+    assert any(l.startswith('excluded: ') and l.endswith(': ' + line) for l in out.splitlines())
+
+
+def test_cli_rejections_of_unlisted_folds_are_not_shown(capsys):
+    # the default lists 3-fold tops only: the amide NH2 (2-fold) is not a would-be candidate
+    out = run(capsys, rot('acetamide.xyz'), '--find-rotors').out
+    assert 'excluded' not in out

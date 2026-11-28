@@ -21,6 +21,8 @@ from .symmetry import ANGULAR_TOL, AXIS_FLOOR, SYM_TOL, symmetry_number
 
 #heavy (non-H) atoms in a top; a larger group across one bond almost always has torsions of its own
 MAX_TOP_HEAVY = 6
+#a rejection reason longer than this (characters) is cut at its first semicolon in the listing
+SHORT_REASON = 100
 #two moments about a bond that agree to this relative precision are tied, which keeps the choice of the
 #top of two equivalent sides (biphenyl, 2-butyne) independent of the round-off of a rigid motion
 TIE_TOL = 1e-6
@@ -479,14 +481,18 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
         if not (top['sigma'] >= 2 or heavy(top['atoms']) == 1):
             continue
         atoms = tuple(top['order'])
+        wanted = folds is None or top['sigma'] in folds
+        reason = None
         if cls == 'multiple':
-            rejected.append((atoms, 'multiple bond'))
+            reason = 'multiple bond'
         elif cls == 'resonance':
-            rejected.append((atoms, 'amide, ester or acid C(=O)-X bond'))
+            reason = 'amide, ester or acid C(=O)-X bond'
         elif heavy(top['atoms']) > MAX_TOP_HEAVY:
-            rejected.append((atoms, f'top of {heavy(top["atoms"])} heavy atoms (more than {MAX_TOP_HEAVY})'))
-        else:
+            reason = f'top of {heavy(top["atoms"])} heavy atoms (more than {MAX_TOP_HEAVY})'
+        if reason is None:
             eligible.append((top, other, cls))
+        elif wanted:
+            rejected.append((atoms, reason))
 
     valid = []
     for top, other, cls in eligible:
@@ -496,7 +502,8 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
                 warnings.simplefilter('ignore', UserWarning)
                 r = compute(geometry, rotor_atoms=atoms, isotopes=isotopes).rotor
         except ValueError as e:
-            rejected.append((tuple(atoms), str(e)))
+            if folds is None or top['sigma'] in folds:
+                rejected.append((tuple(atoms), str(e)))
             continue
         valid.append((top, other, cls, r))
     valid.sort(key=lambda t: (t[0]['attach'], tuple(t[0]['order'])))
@@ -601,14 +608,19 @@ def combined_command(search, one_based=False):
     return ' '.join(f'-r {rotor_spec(search.symbols, search.candidates[k].atoms, one_based)}' for k in search.combined)
 
 
-def size_cap_exclusions(search):
-    """The (atoms, reason) rejections caused by the size cap."""
-    return [r for r in search.rejected if r[1].startswith('top of ')]
+def short_reason(reason):
+    """The first sentence of a rejection reason, cut at its first semicolon when it is longer than
+    SHORT_REASON characters."""
+    first = reason.split('. ')[0].rstrip('.')
+    if len(first) > SHORT_REASON and '; ' in first:
+        first = first.split('; ')[0]
+    return first
 
 
 def format_rotor_search(search, name, one_based=False):
     """The `--find-rotors` listing for a `RotorSearch`: a table of candidates with notes, the tops
-    hidden by the fold filter, those excluded by the size cap, and the combined command."""
+    hidden by the fold filter, one line for each would-be candidate that was rejected, and the
+    combined command."""
     base = int(bool(one_based))
     syms = search.symbols
     rows = [['#', 'group', 'on', '-r spec', 'n', 'V (est.)', 'bond', 'I_alpha/amu A^2', 'F/GHz', 'axis']]
@@ -641,8 +653,8 @@ def format_rotor_search(search, name, one_based=False):
         lines.append(f'other tops (not {_not_folds(search.folds)}): {words}; use --find-rotors {need} or all')
     elif search.folds is not None:
         lines.append(f'other tops (not {_not_folds(search.folds)}): none')
-    for atoms, reason in size_cap_exclusions(search):
-        lines.append(f'excluded: {rotor_spec(syms, atoms, one_based)}: {reason}')
+    for atoms, reason in sorted(search.rejected, key=lambda r: tuple(r[0])):
+        lines.append(f'excluded: {rotor_spec(syms, atoms, one_based)}: {short_reason(reason)}')
     cmd = combined_command(search, one_based)
     if cmd:
         lines.append(f'combined: {cmd}')
