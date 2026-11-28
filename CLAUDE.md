@@ -86,7 +86,7 @@ Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI i
 The chosen definition, and its angles to the other definitions, are always written to the printed output and the CSV.
 
 Sign conventions:
-- **Rotor axis (λ):** points from the frame toward the rotor, as in XIAM.
+- **Rotor axis (λ):** points from the frame toward the rotor. XIAM fixes no direction: for one top the sign is not observable, and for two tops reversing one top only swaps the labels of the (1,1) and (1,−1) EE species. Frame→rotor for both tops matches the convention of the two-top example `aceton2.xi` distributed with XIAM.
 - **XIAM angles:** ε and γ follow XIAM: `atan2(λ_y, λ_x)`.
 - **RAM frame:** the minimal rotation taking a onto the ρ line, with ρ_a ≥ 0.
 - **Principal axes:** the first atom with a nonzero a (b) coordinate fixes +a (+b), using a 1e-6 Å tolerance.
