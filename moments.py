@@ -164,7 +164,7 @@ def rotor_axis_definitions(coords,masses,rotor_atoms,frame_atom):
     return out
 
 
-def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='com-frame'):
+def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto'):
     """
     Computes spectroscopic parameters from atomic coordinates
     with up to one internal rotor.
@@ -201,7 +201,9 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         blank)
     rotor_axis_def : string
         Definition of the internal rotation axis (see rotor_axis_definitions):
-        'com-frame' (default): through the rotor center of mass and the frame
+        'auto' (default): 'principal' for rotors with 4 or more atoms (e.g.
+            methyl), 'com-frame' for smaller rotors (e.g. OH, SH)
+        'com-frame': through the rotor center of mass and the frame
             atom nearest the first rotor atom
         'principal': the rotor's unique principal axis through its center of
             mass (symmetric-top axis; requires 3 or more rotor atoms)
@@ -483,6 +485,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         #candidate rotor axes, each a (unit direction, point on axis) pair.
         #convention: the axis direction points from the frame toward the rotor
         axes_def = rotor_axis_definitions(pcoords,m,rotor_atoms,nearest)
+        if rotor_axis_def == 'auto':
+            rotor_axis_def = 'principal' if len(rotor_atoms) >= 4 else 'com-frame'
         if rotor_axis_def not in axes_def:
             raise ValueError(f"Rotor axis definition '{rotor_axis_def}' is not available for this rotor "
                              f"(available: {', '.join(axes_def)})")
@@ -543,11 +547,9 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         # df.loc[len(df)] = ['B (rotor)',crc[1]/29979.2458,'cm-1','Rotational Constant of Rotor Atoms']
         df.loc[len(df)] = ['F0',F0/29979.2458,'cm-1','CAM Rotor Rotational Constant']
         df.loc[len(df)] = ['I_alpha',i_alpha,'amu A^2','Rotor Moment of Inertia']
-        if rotor_axis_def != 'com-frame':
-            #only written for non-default definitions so default output is unchanged
-            df.loc[len(df)] = ['Rotor axis',rotor_axis_def,'','Rotor axis definition']
-            for k,v in axis_angles.items():
-                df.loc[len(df)] = [f'angle({k})',v,'deg',f'Angle between {rotor_axis_def} and {k} rotor axes']
+        df.loc[len(df)] = ['Rotor axis',rotor_axis_def,'','Rotor axis definition']
+        for k,v in axis_angles.items():
+            df.loc[len(df)] = [f'angle({k})',v,'deg',f'Angle between {rotor_axis_def} and {k} rotor axes']
         df.loc[len(df)] = ['lambda_a',rotor_axis[0],'','Direction Cosine of Rotor']
         df.loc[len(df)] = ['lambda_b',rotor_axis[1],'','Direction Cosine of Rotor']
         df.loc[len(df)] = ['lambda_c',rotor_axis[2],'','Direction Cosine of Rotor']
@@ -603,10 +605,9 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
             print(f'------------------------')
             print(f'F0        {F0/29979.2458: >12.9f} cm-1')
             print(f'\nI_alpha = {i_alpha:.6f}')
-            if rotor_axis_def != 'com-frame':
-                print(f'\nRotor axis definition: {rotor_axis_def}')
-                for k,v in axis_angles.items():
-                    print(f'  angle to {k+" axis":<16} {v: 8.4f} deg')
+            print(f'\nRotor axis definition: {rotor_axis_def}')
+            for k,v in axis_angles.items():
+                print(f'  angle to {k+" axis":<16} {v: 8.4f} deg')
             print('\nRotor Axis')
             print(f'lambda_a   {rotor_axis[0]: 10.7f}')
             print(f'lambda_b   {rotor_axis[1]: 10.7f}')
@@ -4683,7 +4684,7 @@ if __name__ == '__main__':
     opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not generate output csv file')
     opt_group.add_argument('-n','--name',dest='molname',help='Molecule name (optional, if omitted it is read from line 2 of the input file or the input filename)')
     opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,help='Indices of atoms in rotor. Atoms are indexed from 0. (optional, example -r 0,2,3,4). First atom must be the rotor atom closest to the rest of the molecular frame.')
-    opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',default='com-frame',choices=['com-frame','principal','bond'],help='Definition of the internal rotation axis. com-frame (default): through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. For non-default choices, the angles to the other definitions are also reported.')
+    opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',default='auto',choices=['auto','com-frame','principal','bond'],help='Definition of the internal rotation axis. auto (default): principal for rotors with 4 or more atoms, com-frame otherwise. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. The angles between the chosen axis and the other definitions are also reported.')
     opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of output file. If not specified, will use {input_filebase}-moments.csv')
     opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordindate plots. If not specified, will use {input_filebase}-ab.png, etc')
     opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of output file for a batch calculation. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')

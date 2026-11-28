@@ -49,9 +49,12 @@ moments.py -h                                                       # full optio
 ## Rotor axis definitions
 
 `-ra/--rotor-axis` (`rotor_axis_def=` in `moments_calc`) selects the internal-rotation axis; `rotor_axis_definitions()` builds all candidates:
-- `com-frame` (default): through the rotor center of mass and the frame atom nearest the first rotor atom.
+- `auto` (default): `principal` for rotors with 4 or more atoms and `com-frame` for smaller rotors. This was the PI's decision, based on a literature benchmark. 2- and 3-atom rotors (OH, SH) are waiting on a frame-fixed-direction fix; see ROADMAP.
 - `principal`: the rotor's unique principal axis through its center of mass. Needs 3 or more rotor atoms.
-- `bond`: from the first rotor atom to the nearest frame atom.
+- `com-frame`: through the rotor center of mass and the frame atom nearest the first rotor atom.
+- `bond`: from the nearest frame atom to the first rotor atom.
+
+The chosen definition, and its angles to the other definitions, are always written to the printed output and the CSV.
 
 Sign conventions:
 - **Rotor axis (λ):** points from the frame toward the rotor, as in XIAM.
