@@ -223,3 +223,25 @@ def test_rotor_not_bonded_to_frame(tmp_path):
 def test_rotor_disconnected(tmp_path):
     with pytest.raises(ValueError, match='not bonded to the rest of the rotor'):
         calc(water_argon(tmp_path, second_ar=True), rotor_atoms=[1, 2, 3, 4])
+
+
+def nitrobenzene(tmp_path, twist_deg=0.0):
+    """Benzene ring with an NO2 group along +x, NO2 plane twisted by twist_deg."""
+    ring = [np.array([1.39 * np.cos(t), 1.39 * np.sin(t), 0.0]) for t in np.radians(np.arange(0, 360, 60))]
+    hs = [2.47 / 1.39 * r for r in ring[1:]]
+    n = ring[0] * (1.39 + 1.47) / 1.39
+    t = np.radians(twist_deg)
+    o = [n + 1.22 * np.array([np.cos(np.radians(62)), s * np.sin(np.radians(62)) * np.cos(t),
+                              s * np.sin(np.radians(62)) * np.sin(t)]) for s in (1, -1)]
+    atoms = ['C'] * 6 + ['H'] * 5 + ['N', 'O', 'O']
+    return write_xyz(tmp_path / 'nb.xyz', atoms, [*ring, *hs, n, *o])
+
+
+@pytest.mark.parametrize('twist', [0.0, 35.0])
+def test_three_atom_principal_is_c2_axis(tmp_path, twist):
+    """For a planar AB2 top, 'principal' is its C2 axis, which here coincides
+    with com-frame, bond and centroid."""
+    path = nitrobenzene(tmp_path, twist)
+    d = values(calc(path, rotor_atoms=[11, 12, 13], rotor_axis_def='principal'))
+    for k in ('com-frame', 'bond', 'centroid'):
+        assert d[(f'angle({k})', 'deg')] < 1e-6, k

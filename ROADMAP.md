@@ -75,7 +75,7 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 ## Internal rotors
 
 - **Multiple rotors:** coupled kinetics for two or more tops (the I_α matrix, one ρ per top, the F matrix), and two-top input for XIAM, BELGI-2tops and ERHAM, whose relative signs follow the XIAM convention that λ points from the frame toward the rotor.
-- **3-atom rotors** (two-fold tops such as NO₂ or BF₂): `-ra auto` uses `com-frame`; `principal` and `centroid` are available explicitly. Benchmark the axis choice against a published case.
+- **3-atom rotors** (two-fold tops such as NO₂, BF₂ or XH₂): benchmark F against a published case, e.g. the ortho-fluoronitrobenzenes (Larsen & Nielsen, J. Mol. Struct. 1071, 111 (2014), doi:10.1016/j.molstruc.2014.04.076) or ethylamine NH₂ (Tsuboi et al., J. Chem. Phys. 63, 5177 (1975), doi:10.1063/1.431300). For planar AB₂ tops every axis definition gives the C₂ axis, so these cases test F, not the axis choice.
 
 ## Documentation
 
