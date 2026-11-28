@@ -209,7 +209,7 @@ def _print_rotor(result,rot,number=None):
     print('R (PAM to RAM)')
     for row in rot.ram_rotation:
         print('  '+' '.join(f'{col: 12.9f}' for col in row))
-    print(f'theta_RAM  {rot.theta_ram: 10.5f} deg   (angle between the rho line, the RAM a axis, and the principal a axis)')
+    print(f'theta_RAM  {rot.theta_ram: 10.5f} deg   (angle between the RAM a axis, which lies along rho, and the principal a axis)')
 
     print('\nRho axis system parameters (BELGI, RAM36)')
     print(f'rho       {rot.rho_magnitude: >12.9f}')

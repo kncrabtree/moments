@@ -85,7 +85,7 @@ R (PAM to RAM)
    0.997153615 -0.075396732  0.000000043
    0.075396732  0.997153615  0.000000002
   -0.000000043  0.000000002  1.000000000
-theta_RAM     4.32402 deg   (angle between the rho line, the RAM a axis, and the principal a axis)
+theta_RAM     4.32402 deg   (angle between the RAM a axis, which lies along rho, and the principal a axis)
 
 Rho axis system parameters (BELGI, RAM36)
 rho        0.331378528
