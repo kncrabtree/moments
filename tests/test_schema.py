@@ -1,6 +1,7 @@
 """Schema 2 (rotorN.-prefixed keys, the metadata list 'rotors') and the reading
 of schema 1 files, which are upgraded on read. The files in data/schema1 are
 schema-1 outputs kept unchanged."""
+import dataclasses
 import json
 import re
 import struct
@@ -137,6 +138,39 @@ def test_unknown_schema_is_rejected():
     text = to_json(to_record(compute(str(ACET)))).replace('rotmoments-result/2', 'rotmoments-result/3')
     with pytest.raises(ValueError, match='unsupported schema'):
         from_json(text)
+
+
+def two_rotor_result():
+    """A Result carrying the rotors of the two dmse top calculations."""
+    top1 = compute(str(DMSE), rotor_atoms=[1, 2, 3, 4])
+    top2 = compute(str(DMSE), rotor_atoms=[5, 6, 7, 8])
+    return top1, top2, dataclasses.replace(top1, rotors=(top1.rotor, top2.rotor))
+
+
+def test_result_rotors_and_rotor_property():
+    top1, top2, both = two_rotor_result()
+    assert top1.rotors == (top1.rotor,) and isinstance(top1.rotors, tuple)
+    assert compute(str(ACET)).rotors == () and compute(str(ACET)).rotor is None
+    assert both.rotors == (top1.rotor, top2.rotor)
+    with pytest.raises(ValueError, match='2 rotors.*Result.rotors'):
+        both.rotor
+    with pytest.raises(TypeError):
+        dataclasses.replace(top1, rotor=top1.rotor)
+
+
+def test_two_rotor_result_gives_both_namespaces():
+    top1, top2, both = two_rotor_result()
+    v1, v2, v = (to_record(r).values for r in (top1, top2, both))
+    assert [m['atoms'] for m in to_record(both).metadata['rotors']] == [[1, 2, 3, 4], [5, 6, 7, 8]]
+    for k, x in v1.items():
+        assert v[k] == x
+    for k, x in v2.items():
+        if k.startswith('rotor1.'):
+            assert v['rotor2.' + k[len('rotor1.'):]] == x
+    # the molecule-level keys are written once
+    assert len(v) == len(v1) + len([k for k in v2 if k.startswith('rotor1.')])
+    assert not [k for k in v if k.startswith('rotor3.')]
+    assert param_info('rotor2.xiam.Il.gamma')[0] == 'deg'
 
 
 def test_printed_batch_table_fits_long_keys(capsys):

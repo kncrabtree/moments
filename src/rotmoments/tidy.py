@@ -158,7 +158,7 @@ def to_record(result):
     if isinstance(result, Record):
         return result
     from . import __version__
-    rotors = [] if result.rotor is None else [result.rotor]
+    rotors = list(result.rotors)
     rotors_meta = [{'atoms': [int(i) for i in rot.rotor_atoms], 'frame_atom': int(rot.frame_atom),
                     'axis_definition': rot.axis_definition,
                     'axis_definition_requested': rot.axis_definition_requested} for rot in rotors]

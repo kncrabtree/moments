@@ -131,7 +131,7 @@ class Result:
     principal_moments: principal moments of inertia in ascending order (amu A^2)
     principal_axes: columns are the principal axes in the input frame
     abundance: fractional natural abundance of this isotopologue
-    rotor: RotorResult, or None if no rotor was given
+    rotors: tuple of RotorResult in input order, empty if no rotor was given
     input_file: the path of the input file as given to compute
     input_units: 'angstrom' or 'bohr', the units of the input coordinates
     """
@@ -144,9 +144,17 @@ class Result:
     principal_moments: np.ndarray
     principal_axes: np.ndarray
     abundance: float
-    rotor: RotorResult = None
+    rotors: tuple = ()
     input_file: str = ''
     input_units: str = 'angstrom'
+
+    @property
+    def rotor(self):
+        """The RotorResult of a one-rotor calculation, None if there is no
+        rotor. Raises ValueError for two or more rotors: use rotors."""
+        if len(self.rotors) > 1:
+            raise ValueError(f'this Result has {len(self.rotors)} rotors; use Result.rotors')
+        return self.rotors[0] if self.rotors else None
 
     @property
     def second_moments(self):
@@ -327,7 +335,7 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
 
     return Result(name=name,atoms=list(a),masses=m,coords=c,pas_coords=pcoords,
                   rotational_constants=rc,principal_moments=pmoi,principal_axes=pax,
-                  abundance=abundance,rotor=rotor,
+                  abundance=abundance,rotors=() if rotor is None else (rotor,),
                   input_file=str(xyzfile),input_units='bohr' if bohr else 'angstrom')
 
 

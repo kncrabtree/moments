@@ -208,14 +208,13 @@ def bond_matrix(atoms,distance_matrix):
 
 
 def plot_result(result,plot3d=False):
-    """Draw the molecule, and the rho and rotor axes if the Result has a rotor.
+    """Draw the molecule, and the rho and rotor axes of each rotor of the Result.
     Returns (figs, axes)."""
     distance_matrix = result.distance_matrix
     figs,axes,state = plot_molecule(result.atoms,result.pas_coords,
                                     bond_matrix(result.atoms,distance_matrix),
                                     distance_matrix,plot3d)
-    rot = result.rotor
-    if rot is not None:
+    for rot in result.rotors:
         plot_rotor(axes,state,rot.rho_direction,rot.axis,rot.axis_point,plot3d)
     return figs,axes
 
