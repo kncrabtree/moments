@@ -30,7 +30,6 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 ## Input parsing
 
 - **Formats:** `.mol`/`.sdf`.
-- **Automatic rotor detection:** find CH₃, OH and SH groups.
 - **TOML input file** (stdlib `tomllib`): geometry, rotors, isotopologues and output options, for reproducible batch runs.
 - **Batch over geometries:** multiple geometries or conformers per run.
 
