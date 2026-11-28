@@ -1,6 +1,7 @@
 """compute: rotational and internal-rotation constants for one geometry, held
 in a Result; to_dataframe and moments_calc turn it into tables, text and plots."""
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 import numpy.linalg as la
@@ -463,11 +464,11 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     df = to_dataframe(result)
 
     if outfile is None:
-        outfile = xyzfile.split('.')[0]+"-moments.csv"
+        outfile = str(Path(xyzfile).with_suffix(''))+"-moments.csv"
 
     if not noplots:
         if plotfile is None:
-            plotfile = xyzfile.split('.')[0]
+            plotfile = str(Path(xyzfile).with_suffix(''))
         save_figures(figs,plotfile)
 
     if not nooutfile:
