@@ -18,6 +18,7 @@ from .render import DEFAULT_OVERLAYS
 from .report import print_files_written, print_result
 from .rotor import (MIN_I_ALPHA, MIN_NORMALIZED_I_RED, line_angle_a, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
                     xiam_model_coupling)
+from .symmetry import symmetry_number
 from .tidy import output_paths, to_json, to_table, write_csv
 
 #(A - C)/A below this makes a top spherical for Ray's kappa
@@ -318,6 +319,17 @@ def _check_rotor_set(rotor_lists,natoms):
                 raise ValueError(f'Rotors {i+1} and {j+1} share atoms {sorted(si & sj)}; rotors must be disjoint.')
 
 
+def auto_axis_definition(coords,symbols,rotor_atoms,axes_def):
+    """What the 'auto' axis definition resolves to: 'com-frame' for fewer than 4 rotor atoms;
+    otherwise 'principal' when the rotor is symmetric about its principal axis (symmetry
+    number 2 or more: CH3, SF5, t-Bu, phenyl) and 'bond' when it is not (ethyl, acetyl)."""
+    if len(rotor_atoms) < 4:
+        return 'com-frame'
+    axis,point = axes_def['principal']
+    sigma,_ = symmetry_number(coords,symbols,rotor_atoms,axis,point)
+    return 'principal' if sigma >= 2 else 'bond'
+
+
 def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmoi,rc):
     """(RotorResult, rotor_kinetics tuple) of rotor n (0-based). The frame is
     every atom in no rotor, so each rotor is built with the other rotors'
@@ -382,7 +394,7 @@ def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmo
     axes_def = rotor_axis_definitions(pcoords,m_parent,rotor_atoms,nearest)
     requested_axis_def = axis_def
     if axis_def == 'auto':
-        axis_def = 'principal' if len(rotor_atoms) >= 4 else 'com-frame'
+        axis_def = auto_axis_definition(pcoords,[x.symbol for x in a],rotor_atoms,axes_def)
     if axis_def not in axes_def:
         raise ValueError(f"{label}Rotor axis definition '{axis_def}' is not available for this rotor "
                          f"(available: {', '.join(axes_def)})")
@@ -659,12 +671,15 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     rotor_axis_def : string or sequence of strings
         Definition of the internal rotation axis (one string for every rotor,
         or one per rotor; see rotor_axis_definitions):
-        'auto' (default): 'principal' for rotors with 4 or more atoms (e.g.
-            methyl), 'com-frame' for smaller rotors (e.g. OH, SH)
+        'auto' (default): for rotors with 4 or more atoms, 'principal' when the
+            rotor is symmetric about that axis (methyl, phenyl, SF5) and 'bond'
+            when it is not (ethyl, acetyl); 'com-frame' for smaller rotors
+            (e.g. OH, SH)
         'com-frame': through the rotor center of mass and the frame
             atom nearest the first rotor atom
-        'principal': the rotor's unique principal axis through its center of
-            mass (symmetric-top axis; requires 3 or more rotor atoms)
+        'principal': the rotor's principal axis most nearly along the bond to
+            the frame, through its center of mass (the symmetry axis of a
+            methyl or SF5, the C2 axis of phenyl or NO2; 3 or more rotor atoms)
         'bond': along the bond from the nearest frame atom to the first rotor
             atom
         'centroid': from the first rotor atom to the centroid of the other

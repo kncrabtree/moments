@@ -54,11 +54,11 @@ def rotor_axis_definitions(coords,masses,rotor_atoms,frame_atom):
 
     'com-frame' : frame_atom -> rotor center of mass
     'bond'      : frame_atom -> first rotor atom, through the first rotor atom
-    'principal' : a principal axis of the rotor atoms through their center of
-                  mass (3+ atoms). For 4+ atoms, the unique (symmetric-top)
-                  axis; for 3 atoms, which have no unique axis, the principal
-                  axis most nearly parallel to 'com-frame' (the C2 axis of a
-                  planar AB2 top such as NO2)
+    'principal' : the principal axis of the rotor atoms, through their center
+                  of mass (3+ atoms), most nearly parallel to the bond line
+                  (frame_atom -> first rotor atom) for 4+ atoms and to
+                  'com-frame' for 3. That is the symmetry axis of a symmetric
+                  top (CH3, CF3, SF5) and the C2 axis of NO2 or a phenyl group
     'centroid'  : first rotor atom -> centroid of the other rotor atoms, through
                   the first rotor atom (BELGI MOMENTS convention; 3+ atoms)
     'normal'    : normal to the plane of the other rotor atoms (e.g. the H3
@@ -75,12 +75,8 @@ def rotor_axis_definitions(coords,masses,rotor_atoms,frame_atom):
     if len(rotor_atoms) >= 3:
         I = calc_I(rc.copy(),rm)
         ev,evec = la.eigh(I)
-        if len(rotor_atoms) >= 4:
-            #unique axis: the eigenvalue farthest from the other two
-            gaps = [abs(ev[i]-ev[(i+1)%3])+abs(ev[i]-ev[(i+2)%3]) for i in range(3)]
-            d = evec[:,int(np.argmax(gaps))]
-        else:
-            d = evec[:,int(np.argmax(np.abs(evec.T @ out['com-frame'][0])))]
+        ref = out['bond'][0] if len(rotor_atoms) >= 4 else out['com-frame'][0]
+        d = evec[:,int(np.argmax(np.abs(evec.T @ ref)))]
         if d @ out['com-frame'][0] < 0:
             d = -d
         out['principal'] = (d,rcom)
