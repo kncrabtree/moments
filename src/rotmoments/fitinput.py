@@ -842,7 +842,11 @@ def _erham_block(rec, tops, iscd, periodicity):
         if angle > SYMMETRIC_TOP_TOL:
             head.append(f'warning: rotor {k + 1} rho model angle {angle:.4f} deg exceeds {SYMMETRIC_TOP_TOL} deg '
                         '(not a symmetric top on its own axis): the block is exact,')
-            head.append('but ERHAM derives I_alpha and F as if it were one, and assumes equivalent minima')
+            masses = {v[f'atom.{m[1]}{m[2]}.mass'] for m in (_ATOM_MASS_KEY.match(key) for key in v)
+                      if m and int(m[2]) in meta['rotors'][k]['atoms'][1:]}
+            #unequal masses make the minima of the torsional potential inequivalent
+            head.append('but ERHAM derives I_alpha and F as if it were one'
+                        + (', and assumes equivalent minima' if len(masses) > 1 else ''))
     if projected and not all(t <= ERHAM_PLANE_TOL for t in tilt):
         head.append(f'warning: ISCD {code} forces ALPHA = 0 although rho is ' + ' and '.join(f'{t:.6f}' for t in tilt)
                     + f' deg out of the ab plane (limit {ERHAM_PLANE_TOL}); that component is dropped')

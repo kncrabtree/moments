@@ -359,6 +359,19 @@ def test_periodicity():
     assert [t[0] for t in parse(both)['tops']] == [2, 2]
 
 
+def rho_model_warning(text):
+    head = text.split('\n')
+    i = next(i for i, l in enumerate(head) if l.startswith('! warning: rotor 1 rho model angle'))
+    return head[i + 1]
+
+
+def test_equivalent_minima_clause_only_for_unequal_top_masses():
+    ch2d = rm.erham_block(acet(isotopes={4: 2}))
+    assert rho_model_warning(ch2d).endswith('as if it were one, and assumes equivalent minima')
+    cd3 = rm.erham_block(acet(isotopes={4: 2, 5: 2, 6: 2}))
+    assert rho_model_warning(cd3) == '! but ERHAM derives I_alpha and F as if it were one'
+
+
 # ---- grammar
 
 def check_grammar(text):
