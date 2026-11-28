@@ -18,7 +18,7 @@ moments.py -h                                                       # full optio
 ./run_examples.sh                                                   # regenerate everything under examples/
 ```
 
-**Tests:** `python -m pytest tests` (about 10 s). `tests/test_invariance.py`, `test_physics.py`, `test_isotopologues.py` and `test_result.py` hold the property and unit tests: invariance, limits, textbook rotor kinetics, batch modes, and the record, CSV and JSON round trips. `tests/test_golden.py` is the regression check:
+**Tests:** `python -m pytest tests` (about 10 s). `tests/test_invariance.py`, `test_physics.py`, `test_isotopologues.py`, `test_result.py`, `test_schema.py` and `test_fitinput*.py` hold the property and unit tests: invariance, limits, textbook rotor kinetics, batch modes, and the record, CSV and JSON round trips. `tests/test_golden.py` is the regression check:
 - It runs the CLI on the cases in `tests/golden/cases.py`. EXAMPLES mirror `run_examples.sh` and compare against `examples/`; the LITERATURE cases live in `tests/golden/<dir>/`.
 - Each CSV and its JSON sibling is compared with the committed files, read through `rotmoments.read_csv` and `from_json`.
 - Values are compared by key (per isotopologue column for batches) at rtol 1e-10, with an absolute floor per canonical unit: deg 1e-8, MHz 1e-6, amu A^2 1e-9, dimensionless 1e-10.
@@ -33,12 +33,12 @@ moments.py -h                                                       # full optio
 - `io.py`: `readjmol`. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
 - `inertia.py`: CODATA 2022 constants (`amuMHz`, `bohr`), `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`, `rx/ry/rz`.
 - `rotor.py`: `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red).
-- `results.py`: `compute()` holds all the physics and returns a `Result` (with a `RotorResult`, holding one `XiamRepresentation` per axis representation, when a rotor is given). It prints nothing, plots nothing, writes nothing and does not import matplotlib. `Result` stores values in internal units (MHz, amu Å², Å, rad). `moments_calc()` is the compatibility wrapper: compute, print, plot and write data files, returning `(table, figs, axes)` with `table = to_table(result)`.
+- `results.py`: `compute()` holds all the physics and returns a `Result`. `Result.rotors` is a tuple of `RotorResult` (each holding one `XiamRepresentation` per axis representation), empty without a rotor; `Result.rotor` returns `None` or the single rotor, and raises for two or more. It prints nothing, plots nothing, writes nothing and does not import matplotlib. `Result` stores values in internal units (MHz, amu Å², Å, rad). `moments_calc()` is the compatibility wrapper: compute, print, plot and write data files, returning `(table, figs, axes)` with `table = to_table(result)`.
 - `tidy.py`: the output data model.
-  - `PARAMS` is the registry: key → canonical unit and description. Atom keys are matched by pattern.
+  - `PARAMS` holds the molecule-level keys and `ROTOR_PARAMS` the per-rotor keys without their `rotorN.` prefix, each with its canonical unit and description. Atom and rotor keys are matched by pattern.
   - `Record` holds a metadata dict plus an ordered `{key: float}` in canonical units; `to_record(result)` builds it.
   - `to_table` gives a DataFrame: index `key`, columns `value`, `unit` and `description`, with the metadata in `attrs`. `atoms_table` gives the per-atom table.
-  - Readers and writers: `to_json`/`from_json` and `write_csv`/`read_csv`, all exact round trips.
+  - Readers and writers: `to_json`/`from_json` and `write_csv`/`read_csv`, all exact round trips. Files are schema `rotmoments-result/2` (single) or `rotmoments-batch/2` (batch). Schema-1 files (flat rotor keys) are read and upgraded by `upgrade_v1`, which only renames; `tests/data/schema1/` keeps schema-1 fixtures for that path, and they must never be regenerated.
   - `batch_table` outer-joins records on key.
   - **Principal axes.** Axes are forced right-handed and columns are ordered (a,b,c). The signs of +a and +b come from the first atom whose a (b) coordinate exceeds 1e-6 Å.
   - **Bonds.** Bonds for plotting come from a vdW-radius cutoff. The rotor connectivity check uses its own looser criterion.
@@ -71,7 +71,7 @@ Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI i
 
 - Atom indices are 0-based everywhere: CLI, isotope specs and rotor lists. The first rotor atom must be the one bonded to the frame.
 - One canonical unit per output key: MHz (rotational constants, F, F0, the XIAM B values), deg (all angles), amu Å² (`amu A^2`), amu, Å (`A`) or dimensionless. cm⁻¹ (MHz/29979.2458) and GHz appear only in the printed report.
-- Keys: `A`, `Paa`, `Delta`, `abundance`, `F0`, `I_alpha`, `lambda_a`, `rho_a`, `F`, `F_xiam_model`, `rho_model_angle`, `A_ram`, `D_ab`; families `axis_angle.<def>`, `xiam.<rep>.{BJ,BK,B_minus,delta,epsilon,beta,gamma}`, `atom.<Sym><i>.{mass,a,b,c}`. Descriptions must not contain `#` or newlines.
+- Keys: molecule-level `A`, `Paa`, `Delta`, `abundance`, `xiam.<rep>.{BJ,BK,B_minus}` (written only when there is a rotor), `atom.<Sym><i>.{mass,a,b,c}`. Per-rotor keys carry the prefix `rotorN.`, with N counted from 1 as XIAM numbers its tops: `rotorN.F0`, `rotorN.I_alpha`, `rotorN.lambda_a`, `rotorN.rho_a`, `rotorN.F`, `rotorN.F_xiam_model`, `rotorN.rho_model_angle`, `rotorN.A_ram`, `rotorN.D_ab`, and the families `rotorN.axis_angle.<def>` and `rotorN.xiam.<rep>.{delta,epsilon,beta,gamma}`. Metadata `rotors` holds one dict per rotor (`atoms`, `frame_atom`, `axis_definition`, `axis_definition_requested`). Descriptions must not contain `#` or newlines.
 - CSV files start with `# field: <json>` metadata lines, then `key,value,unit,description`. Read them with `rotmoments.read_csv`, or `pd.read_csv(path, comment='#', float_precision='round_trip')` for exact values. JSON is `{"schema", "metadata", "parameters": {key: {"value", "unit"}}}`, with non-finite values as the strings `"inf"`, `"-inf"` and `"nan"`.
 - To add an output quantity: store it on `Result`/`RotorResult` in `compute`, register its key in `PARAMS`, emit it in `to_record`, and add it to `report.print_result`. CSV, JSON and batch tables pick it up from the record.
 
