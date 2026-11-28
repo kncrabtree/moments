@@ -344,6 +344,12 @@ CONTINUATION = re.compile(r'^\s+(S \d+)\s+(-?\d+\.\d+)')
 ECHO = re.compile(r'^\s?(\\?)([\w-]+)\s+(-?\d+\.\d+)\s*$')
 
 
+@pytest.fixture(autouse=True)
+def xiam_scratch_dir(tmp_path, monkeypatch):
+    #XIAM writes scratch files (tori.b1) into its working directory
+    monkeypatch.chdir(tmp_path)
+
+
 def run_xiam(block, control=''):
     deck = DECK.format(block=block, control=control + '\n' if control else '')
     out = subprocess.run([XIAM_BIN], input=deck, capture_output=True, text=True, timeout=300).stdout
