@@ -2,7 +2,8 @@
 
 `read_geometry` and `read_frames` read xyz and allxyz files, the geometries of
 ORCA, CFOUR and Gaussian outputs, Gaussian formatted checkpoint files and
-Molden files. Atom identifiers in xyz files follow `elements.parse_atom_token`.
+Molden files; with `input_format='cclib'` also the outputs of any program the
+optional cclib package parses. Atom identifiers in xyz files follow `elements.parse_atom_token`.
 Dummy atoms (X, XX) and ghost atoms (ORCA `Sym : x y z` and the labels GH, GX
 and Bq in xyz files, a zero nuclear charge in ORCA's A.U. table, CFOUR's
 atomic numbers 0, 998 and 999, Gaussian's Z = -1 and 0) are removed, so atom
@@ -10,6 +11,7 @@ indices count only real nuclei and match the `atom.<Sym><i>` keys. `READERS`
 maps a format name to its frame reader, the plug point for further formats.
 """
 import itertools
+import logging
 import re
 import warnings
 from dataclasses import dataclass
@@ -20,7 +22,7 @@ import numpy as np
 from .elements import Atom, elements, is_dummy_token, is_ghost_token, parse_atom_token
 from .inertia import bohr as _bohr_m
 
-INPUT_FORMATS = ('auto', 'xyz', 'orca', 'gaussian', 'fchk', 'cfour', 'molden')
+INPUT_FORMATS = ('auto', 'xyz', 'orca', 'gaussian', 'fchk', 'cfour', 'molden', 'cclib')
 UNITS = ('angstrom', 'bohr')
 _SNIFF_LINES = 300
 
@@ -111,7 +113,9 @@ def detect_format(path):
         return found[0]
     what = 'matches several formats' if found else 'matches no known format'
     raise GeometryError(f"cannot tell the format from the extension {ext!r} or the contents "
-                        f"({what}); pass the input format explicitly", path)
+                        f"({what}); pass the input format explicitly "
+                        "(--input-format cclib reads further program outputs when cclib is installed)",
+                        path)
 
 
 def _atom_line(tokens, path, lineno):
@@ -1091,14 +1095,66 @@ def _read_fchk_frames(path, units='angstrom', one_based=False):
                      'fchk', 0, 1)]
 
 
+def _read_cclib_frames(path, units='angstrom', one_based=False):
+    """Every `atomcoords` frame that cclib (https://github.com/cclib/cclib,
+    doi:10.1002/jcc.21026) parses from `path`, for programs without a native reader.
+
+    cclib stores one geometry per optimization step or scan point, in
+    angstrom; its isotope masses are ignored like those of the native readers.
+    With `optdone_as_list` cclib's `optdone` holds the `atomcoords` indices of
+    the converged geometries (bool otherwise): `converged_frame` is the last
+    one, and None without a convergence marker. Atomic numbers <= 0 (ghost and
+    dummy atoms) are dropped. `program` is cclib's `metadata['package']`.
+    """
+    try:
+        from cclib.io import ccread
+    except ImportError as e:
+        raise GeometryError("reading with cclib needs the optional cclib package; install "
+                            "it with 'pip install rotmoments[cclib]'", path) from e
+    try:
+        data = ccread(str(path), optdone_as_list=True, loglevel=logging.CRITICAL)
+    except Exception as e:
+        raise GeometryError(f'cclib could not parse the file ({type(e).__name__}: {e})',
+                            path) from e
+    if data is None:
+        raise GeometryError('cclib does not recognize the file as the output of a program '
+                            'it parses', path)
+    coords = getattr(data, 'atomcoords', None)
+    nos = getattr(data, 'atomnos', None)
+    if coords is None or nos is None or len(coords) == 0:
+        raise GeometryError('cclib found no atomic coordinates', path)
+    coords = np.asarray(coords, dtype=np.float64)
+    keep = [i for i, z in enumerate(nos) if z > 0]
+    dropped = tuple((i, 'X') for i, z in enumerate(nos) if z <= 0)
+    if not keep:
+        raise GeometryError('no atoms in the frame', path)
+    try:
+        symbols = tuple(parse_atom_token(str(int(nos[i])))[0] for i in keep)
+    except ValueError as e:
+        raise GeometryError(str(e), path) from e
+    done = getattr(data, 'optdone', None)
+    done = [k for k in done if 0 <= k < len(coords)] if isinstance(done, (list, tuple)) else []
+    converged = done[-1] if done else None
+    package = getattr(data, 'metadata', {}).get('package')
+    stem = Path(path).stem
+    out = []
+    for k, xyz in enumerate(coords):
+        xyz = np.array(xyz[keep], dtype=np.float64)
+        xyz.flags.writeable = False
+        out.append(Geometry(symbols, (None,) * len(symbols), xyz, 'angstrom', stem, str(path),
+                            'cclib', k, len(coords), dropped, converged, program=package))
+    return out
+
+
 READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames,
            'cfour': _read_cfour_frames, 'molden': _read_molden_frames,
-           'gaussian': _read_gaussian_frames, 'fchk': _read_fchk_frames}
+           'gaussian': _read_gaussian_frames, 'fchk': _read_fchk_frames,
+           'cclib': _read_cclib_frames}
 # Program-output formats and the program named in messages about their numbering.
 # Program outputs that mark the converged geometry of a converged job.
-_MARKED_FORMATS = ('orca', 'cfour', 'gaussian')
+_MARKED_FORMATS = ('orca', 'cfour', 'gaussian', 'cclib')
 PROGRAM_FORMATS = {'orca': 'ORCA', 'cfour': 'CFOUR', 'molden': "the Molden file",
-                   'gaussian': 'Gaussian', 'fchk': 'Gaussian'}
+                   'gaussian': 'Gaussian', 'fchk': 'Gaussian', 'cclib': 'the program'}
 
 
 def read_frames(path, input_format=None, units='angstrom', one_based=False):
@@ -1175,9 +1231,11 @@ def read_geometry(path,input_format=None, frame=None, units='angstrom', one_base
                     f'reference followed by displaced points; using the reference (frame '
                     f'{base}). {select}'), stacklevel=2)
             else:
+                what = ' (cclib atomcoords: one per optimization step or scan point)' \
+                    if fmt == 'cclib' else ''
                 warnings.warn(GeometryWarning(
-                    f'{path} has {n} geometry frames and no convergence marker; using the '
-                    f'last (frame {k + base}). {select}'), stacklevel=2)
+                    f'{path} has {n} geometry frames{what} and no convergence marker; '
+                    f'using the last (frame {k + base}). {select}'), stacklevel=2)
     else:
         k = frame + n if frame < 0 else frame
         if not 0 <= k < n:

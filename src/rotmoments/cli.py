@@ -80,12 +80,12 @@ def erham_iscd(text):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='Moments Calculator',description='Computes rotational constants and optionally internal rotation constants from xyz coordinates.',epilog='For additional documentation, see https://github.com/kncrabtree/moments.\nAuthor: Kyle N. Crabtree, kncrabtree@ucdavis.edu')
 
-    parser.add_argument('filename',help='Name of the input geometry file: xyz or JMOLplot, or the output of ORCA, CFOUR or Gaussian (log, fchk), or a Molden file')
+    parser.add_argument('filename',help='Name of the input geometry file: xyz or JMOLplot, or the output of ORCA, CFOUR or Gaussian (log, fchk), or a Molden file; with --input-format cclib, the output of any program cclib parses')
 
     opt_group = parser.add_argument_group('Input/output options')
     opt_group.add_argument('-b','--bohr',dest='bohr',action='store_true',help='Atomic coordinates in the input file are in Bohr (xyz input only; other formats state their units)')
     opt_group.add_argument('--frame',dest='frame',type=int,help='Frame to use from an input file with several, counted from 0 (from 1 with --one-based); negative values count from the end (-1 = last). Default: the last frame')
-    opt_group.add_argument('--input-format',dest='input_format',default='auto',choices=INPUT_FORMATS,help='Input file format. Default auto: from the file extension, else from the contents')
+    opt_group.add_argument('--input-format',dest='input_format',default='auto',choices=INPUT_FORMATS,help='Input file format. Default auto: from the file extension, else from the contents. cclib (never chosen automatically) reads the outputs of programs without a native reader and needs the optional cclib package')
     opt_group.add_argument('--one-based',dest='one_based',action='store_true',help='Atom numbers in -r, -i, -m, -e and -c (bare or in labels such as C5) and --frame count from 1 instead of 0. Output keys stay 0-based. --xiam-tops is unaffected: it holds rotor numbers')
     opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files')
     opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Generate 3D plots instead of 2D. WARNING: 3D plotting is very slow!')

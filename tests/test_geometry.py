@@ -321,7 +321,7 @@ def test_format_detection(tmp_path):
     with pytest.raises(GeometryError, match='cannot tell the format'):
         read_geometry(write(tmp_path, 'hello\nworld\n', 'junk.dat'))
     with pytest.raises(ValueError, match='input_format'):
-        read_geometry(odd, input_format='cclib')
+        read_geometry(odd, input_format='nonesuch')
 
 
 def test_one_based_frame_numbers_in_messages(tmp_path):
