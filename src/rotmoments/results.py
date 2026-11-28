@@ -158,6 +158,8 @@ class Result:
     abundance: fractional natural abundance of this isotopologue
     rotors: tuple of RotorResult in input order, empty if no rotor was given
     input_file: the path of the input file as given to compute
+    input_format: the reader format name ('xyz', 'orca-out', ...), '' if unknown
+    input_frame: 0-based index of the frame read from the input file, None if unknown
     input_units: 'angstrom' or 'bohr', the units of the input coordinates
     coupling: TorsionCoupling of two or more rotors, else None
     """
@@ -173,6 +175,8 @@ class Result:
     rotors: tuple = ()
     input_file: str = ''
     input_units: str = 'angstrom'
+    input_format: str = ''
+    input_frame: int = None
     coupling: TorsionCoupling = None
 
     @property
@@ -521,7 +525,8 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
     return Result(name=name,atoms=list(a),masses=m,coords=c,pas_coords=pcoords,
                   rotational_constants=rc,principal_moments=pmoi,principal_axes=pax,
                   abundance=abundance,rotors=rotors,
-                  input_file=geometry.path,input_units=geometry.units,coupling=coupling)
+                  input_file=geometry.path,input_units=geometry.units,
+                  input_format=geometry.format,input_frame=int(geometry.frame),coupling=coupling)
 
 
 def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None):

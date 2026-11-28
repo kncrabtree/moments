@@ -2,6 +2,8 @@
 # version: "0+unknown"
 # molecule: "acetaldehyde"
 # input_file: "acetaldehyde.xyz"
+# input_format: "xyz"
+# input_frame: 0
 # input_units: "angstrom"
 # isotopologue: "H6-2"
 # atoms: [{"symbol": "C", "mass_number": 12}, {"symbol": "C", "mass_number": 12}, {"symbol": "O", "mass_number": 16}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 2}]

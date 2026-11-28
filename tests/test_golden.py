@@ -49,7 +49,8 @@ def load_json(path):
     if isinstance(recs, list):
         docs = {d['metadata']['isotopologue']: d for d in doc['isotopologues']}
         cols = {r.metadata['isotopologue']: r.values for r in recs}
-        meta = {k: recs[0].metadata[k] for k in ('version', 'molecule', 'input_file', 'input_units', 'rotors')}
+        meta = {k: recs[0].metadata[k] for k in ('version', 'molecule', 'input_file', 'input_format', 'input_frame',
+                                                   'input_units', 'rotors')}
         meta['isotopologues'] = list(cols)
         units = {k: e['unit'] for d in docs.values() for k, e in d['parameters'].items()}
         return meta, cols, units

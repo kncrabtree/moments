@@ -7,6 +7,8 @@
         "version": "0+unknown",
         "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "Parent",
         "atoms": [
@@ -746,6 +748,8 @@
         "version": "0+unknown",
         "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13",
         "atoms": [
@@ -1485,6 +1489,8 @@
         "version": "0+unknown",
         "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C4-13",
         "atoms": [
@@ -2224,6 +2230,8 @@
         "version": "0+unknown",
         "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C8-13",
         "atoms": [
@@ -2963,6 +2971,8 @@
         "version": "0+unknown",
         "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C10-13",
         "atoms": [
@@ -3702,6 +3712,8 @@
         "version": "0+unknown",
         "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C13-13",
         "atoms": [
@@ -4441,6 +4453,8 @@
         "version": "0+unknown",
         "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C17-13",
         "atoms": [

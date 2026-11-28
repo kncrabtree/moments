@@ -2,6 +2,8 @@
 # version: "0+unknown"
 # molecule: "acetaldehyde"
 # input_file: "acetaldehyde.xyz"
+# input_format: "xyz"
+# input_frame: 0
 # input_units: "angstrom"
 # rotors: [{"atoms": [1, 4, 5, 6], "frame_atom": 0, "axis_definition": "principal", "axis_definition_requested": "auto"}]
 # isotopologues: ["Parent", "C0-13", "C1-13", "O2-18", "H3-2", "H4-2", "H5-2", "H6-2"]

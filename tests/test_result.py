@@ -164,6 +164,7 @@ def test_record_metadata(result):
     m = to_record(result).metadata
     assert m['molecule'] == result.name
     assert m['input_file'] == 'acetaldehyde.xyz' and m['input_units'] == 'angstrom'
+    assert m['input_format'] == 'xyz' and m['input_frame'] == 0
     assert m['isotopologue'] == 'Parent'
     assert m['atoms'][2] == {'symbol': 'O', 'mass_number': 16}
     assert m['rotors'] == [{'atoms': ROTOR, 'frame_atom': 0, 'axis_definition': 'principal',
@@ -231,13 +232,15 @@ def test_csv_header_and_read_back(tmp_path, result):
     write_csv(rec, path)
     lines = path.read_text().splitlines()
     assert lines[0] == '# schema: "rotmoments-result/2"'
-    assert [l.split(':')[0] for l in lines[1:8]] == [f'# {k}' for k in
-        ('version', 'molecule', 'input_file', 'input_units', 'isotopologue', 'atoms', 'rotors')]
+    assert [l.split(':')[0] for l in lines[1:10]] == [f'# {k}' for k in
+        ('version', 'molecule', 'input_file', 'input_format', 'input_frame', 'input_units',
+         'isotopologue', 'atoms', 'rotors')]
     assert lines[3] == '# input_file: "acetaldehyde.xyz"'
-    assert lines[7] == ('# rotors: [{"atoms": [1, 4, 5, 6], "frame_atom": 0, "axis_definition": '
+    assert lines[4] == '# input_format: "xyz"' and lines[5] == '# input_frame: 0'
+    assert lines[9] == ('# rotors: [{"atoms": [1, 4, 5, 6], "frame_atom": 0, "axis_definition": '
                         '"principal", "axis_definition_requested": "auto"}]')
-    assert lines[8] == 'key,value,unit,description'
-    assert lines[9].startswith('A,56847.187147049255,MHz,')
+    assert lines[10] == 'key,value,unit,description'
+    assert lines[11].startswith('A,56847.187147049255,MHz,')
     back = read_csv(path)
     assert back == rec and bits(back.values) == bits(rec.values)
     # pandas reads the data with comment='#'

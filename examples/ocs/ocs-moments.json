@@ -4,6 +4,8 @@
     "version": "0+unknown",
     "molecule": "ocs",
     "input_file": "ocs.xyz",
+    "input_format": "xyz",
+    "input_frame": 0,
     "input_units": "angstrom",
     "isotopologue": "Parent",
     "atoms": [

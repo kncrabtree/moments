@@ -4,6 +4,8 @@
     "version": "0+unknown",
     "molecule": "acetaldehyde",
     "input_file": "acetaldehyde.xyz",
+    "input_format": "xyz",
+    "input_frame": 0,
     "input_units": "angstrom",
     "isotopologue": "C1-13",
     "atoms": [

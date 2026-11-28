@@ -34,9 +34,12 @@ AXIS_DEFINITIONS = ('com-frame', 'bond', 'principal', 'centroid', 'normal')
 XIAM_ANGLES = ('delta', 'epsilon', 'beta', 'gamma')
 
 #header fields of a single-calculation CSV, in order (after the schema line)
-SINGLE_FIELDS = ('version', 'molecule', 'input_file', 'input_units', 'isotopologue', 'atoms', 'rotors')
+SINGLE_FIELDS = ('version', 'molecule', 'input_file', 'input_format', 'input_frame', 'input_units',
+                 'isotopologue', 'atoms', 'rotors')
 #metadata that every record in a batch must share
-SHARED_FIELDS = ('molecule', 'input_file', 'input_units', 'rotors')
+SHARED_FIELDS = ('molecule', 'input_file', 'input_format', 'input_frame', 'input_units', 'rotors')
+#fields a record may lack (files written without them read back without them)
+OPTIONAL_FIELDS = ('input_format', 'input_frame')
 
 ATOM_KEY = re.compile(r'^atom\.([A-Z][a-z]?)(\d+)\.(mass|a|b|c)$')
 ROTOR_KEY = re.compile(r'^rotor([1-9]\d*)\.(.+)$')
@@ -118,8 +121,8 @@ def param_info(key):
 class Record:
     """The serializable form of one calculation.
 
-    metadata: JSON-safe dict (version, molecule, input_file, input_units,
-        isotopologue, atoms, rotors; rotors is a list with one dict per
+    metadata: JSON-safe dict (version, molecule, input_file, input_format,
+        input_frame, input_units, isotopologue, atoms, rotors; rotors is a list with one dict per
         rotor, empty if none)
     values: {key: float}, ordered, in canonical units
     """
@@ -179,7 +182,8 @@ def to_record(result):
                     'axis_definition': rot.axis_definition,
                     'axis_definition_requested': rot.axis_definition_requested} for rot in rotors]
     metadata = {'version': __version__, 'molecule': result.name,
-                'input_file': Path(result.input_file).name, 'input_units': result.input_units,
+                'input_file': Path(result.input_file).name, 'input_format': result.input_format,
+                'input_frame': result.input_frame, 'input_units': result.input_units,
                 'isotopologue': isotopologue_label(result.atoms),
                 'atoms': [{'symbol': a.symbol, 'mass_number': int(a.mass_number)} for a in result.atoms],
                 'rotors': rotors_meta}
@@ -387,7 +391,7 @@ def batch_table(records, labels=None):
     symbols = [a['symbol'] for a in first['atoms']]
     for r in recs[1:]:
         m = r.metadata
-        diff = [f for f in SHARED_FIELDS if m[f] != first[f]]
+        diff = [f for f in SHARED_FIELDS if m.get(f) != first.get(f)]
         if [a['symbol'] for a in m['atoms']] != symbols:
             diff.append('atoms')
         if diff:
@@ -396,7 +400,7 @@ def batch_table(records, labels=None):
     df = pd.DataFrame({l: [r.values.get(k, np.nan) for k in keys] for l, r in zip(labels, recs)},
                       index=pd.Index(keys, name='key'))
     df.insert(0, 'unit', [param_info(k)[0] for k in keys])
-    df.attrs['metadata'] = {'version': first['version'], **{f: first[f] for f in SHARED_FIELDS},
+    df.attrs['metadata'] = {'version': first['version'], **{f: first[f] for f in SHARED_FIELDS if f in first},
                             'isotopologues': labels}
     return df
 
@@ -416,7 +420,8 @@ def write_csv(obj, path):
             df.to_csv(f, lineterminator='\n')
         else:
             rec = recs[0]
-            f.write(_header([('schema', SCHEMA), *((k, rec.metadata[k]) for k in SINGLE_FIELDS)]))
+            f.write(_header([('schema', SCHEMA), *((k, rec.metadata[k]) for k in SINGLE_FIELDS
+                                                           if k in rec.metadata or k not in OPTIONAL_FIELDS)]))
             w = csv.writer(f, lineterminator='\n')
             w.writerow(['key', 'value', 'unit', 'description'])
             for k, x in rec.values.items():

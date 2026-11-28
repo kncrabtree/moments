@@ -4,6 +4,8 @@
     "version": "0+unknown",
     "molecule": "methyl acetate MP2/6-311++G(d,p), Tudorie et al. 2011 SI Table S1",
     "input_file": "ma_mp2_6311ppgdp.xyz",
+    "input_format": "xyz",
+    "input_frame": 0,
     "input_units": "angstrom",
     "isotopologue": "Parent",
     "atoms": [

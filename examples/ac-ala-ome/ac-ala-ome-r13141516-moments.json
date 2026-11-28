@@ -4,6 +4,8 @@
     "version": "0+unknown",
     "molecule": "ac-ala-ome",
     "input_file": "ac-ala-ome.xyz",
+    "input_format": "xyz",
+    "input_frame": 0,
     "input_units": "angstrom",
     "isotopologue": "Parent",
     "atoms": [

@@ -4,6 +4,8 @@
     "version": "0+unknown",
     "molecule": "dimethyl selenide r_s (Pandey & Dreizler 1977 Table 2), PAS of (CH3)2-80Se",
     "input_file": "dmse_rs.xyz",
+    "input_format": "xyz",
+    "input_frame": 0,
     "input_units": "angstrom",
     "isotopologue": "Parent",
     "atoms": [

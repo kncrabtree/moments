@@ -2,6 +2,8 @@
 # version: "0+unknown"
 # molecule: "dimethyl selenide r_s (Pandey & Dreizler 1977 Table 2), PAS of (CH3)2-80Se"
 # input_file: "dmse_rs.xyz"
+# input_format: "xyz"
+# input_frame: 0
 # input_units: "angstrom"
 # isotopologue: "Parent"
 # atoms: [{"symbol": "Se", "mass_number": 80}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}]

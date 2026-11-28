@@ -7,6 +7,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "Parent",
         "atoms": [
@@ -114,6 +116,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13",
         "atoms": [
@@ -221,6 +225,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13,O1-18",
         "atoms": [
@@ -328,6 +334,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "O1-18",
         "atoms": [
@@ -435,6 +443,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13,O1-17",
         "atoms": [
@@ -542,6 +552,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "O1-17",
         "atoms": [
@@ -649,6 +661,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13,S2-34",
         "atoms": [
@@ -756,6 +770,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13,O1-18,S2-34",
         "atoms": [
@@ -863,6 +879,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "O1-18,S2-34",
         "atoms": [
@@ -970,6 +988,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13,O1-17,S2-34",
         "atoms": [
@@ -1077,6 +1097,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "O1-17,S2-34",
         "atoms": [
@@ -1184,6 +1206,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "S2-34",
         "atoms": [
@@ -1291,6 +1315,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13,S2-33",
         "atoms": [
@@ -1398,6 +1424,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13,O1-18,S2-33",
         "atoms": [
@@ -1505,6 +1533,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "O1-18,S2-33",
         "atoms": [
@@ -1612,6 +1642,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13,O1-17,S2-33",
         "atoms": [
@@ -1719,6 +1751,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "O1-17,S2-33",
         "atoms": [
@@ -1826,6 +1860,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "S2-33",
         "atoms": [
@@ -1933,6 +1969,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13,S2-36",
         "atoms": [
@@ -2040,6 +2078,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "O1-18,S2-36",
         "atoms": [
@@ -2147,6 +2187,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "O1-17,S2-36",
         "atoms": [
@@ -2254,6 +2296,8 @@
         "version": "0+unknown",
         "molecule": "ocs",
         "input_file": "ocs.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "S2-36",
         "atoms": [

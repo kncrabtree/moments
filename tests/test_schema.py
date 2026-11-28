@@ -184,3 +184,22 @@ def test_printed_batch_table_fits_long_keys(capsys):
     # the key column is as wide as the longest key, so no key runs into its values
     assert all(l[longest] == ' ' and l[longest - 1] != ' ' or len(l.split()[0]) < longest for l in rows)
     assert all(l.split()[1].replace('.', '', 1).replace('-', '', 1).isdigit() for l in rows)
+
+
+def test_input_format_and_frame_metadata(tmp_path):
+    rec = to_record(compute(str(DATA / 'inputs' / 'orca-scan.out'), frame=1))
+    assert rec.metadata['input_format'] == 'orca' and rec.metadata['input_frame'] == 1
+    write_csv(rec, tmp_path / 'a.csv')
+    to_json(rec, tmp_path / 'a.json')
+    assert read_csv(tmp_path / 'a.csv') == rec and from_json(tmp_path / 'a.json') == rec
+    assert read_csv(tmp_path / 'a.csv').metadata['input_frame'] == 1
+
+
+def test_files_without_input_format_read_and_round_trip(tmp_path):
+    rec = read_csv(V1 / 'ocs-moments.csv')
+    assert 'input_format' not in rec.metadata and 'input_frame' not in rec.metadata
+    write_csv(rec, tmp_path / 'a.csv')
+    assert 'input_format' not in (tmp_path / 'a.csv').read_text()
+    assert read_csv(tmp_path / 'a.csv') == rec
+    to_json(rec, tmp_path / 'a.json')
+    assert from_json(tmp_path / 'a.json') == rec

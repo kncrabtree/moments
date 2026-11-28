@@ -7,6 +7,8 @@
         "version": "0+unknown",
         "molecule": "acetaldehyde",
         "input_file": "acetaldehyde.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "Parent",
         "atoms": [
@@ -466,6 +468,8 @@
         "version": "0+unknown",
         "molecule": "acetaldehyde",
         "input_file": "acetaldehyde.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C0-13",
         "atoms": [
@@ -925,6 +929,8 @@
         "version": "0+unknown",
         "molecule": "acetaldehyde",
         "input_file": "acetaldehyde.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "C1-13",
         "atoms": [
@@ -1384,6 +1390,8 @@
         "version": "0+unknown",
         "molecule": "acetaldehyde",
         "input_file": "acetaldehyde.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "O2-18",
         "atoms": [
@@ -1843,6 +1851,8 @@
         "version": "0+unknown",
         "molecule": "acetaldehyde",
         "input_file": "acetaldehyde.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "H3-2",
         "atoms": [
@@ -2302,6 +2312,8 @@
         "version": "0+unknown",
         "molecule": "acetaldehyde",
         "input_file": "acetaldehyde.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "H4-2",
         "atoms": [
@@ -2761,6 +2773,8 @@
         "version": "0+unknown",
         "molecule": "acetaldehyde",
         "input_file": "acetaldehyde.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "H5-2",
         "atoms": [
@@ -3220,6 +3234,8 @@
         "version": "0+unknown",
         "molecule": "acetaldehyde",
         "input_file": "acetaldehyde.xyz",
+        "input_format": "xyz",
+        "input_frame": 0,
         "input_units": "angstrom",
         "isotopologue": "H6-2",
         "atoms": [

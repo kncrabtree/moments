@@ -4,6 +4,8 @@
     "version": "0+unknown",
     "molecule": "cl-succinimide",
     "input_file": "cl-succinimide.xyz",
+    "input_format": "xyz",
+    "input_frame": 0,
     "input_units": "angstrom",
     "isotopologue": "Parent",
     "atoms": [

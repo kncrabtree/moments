@@ -48,7 +48,7 @@ from .inertia import amuMHz, vec_align
 from .results import REPRESENTATIONS as REP_AXES
 from .results import rho_direction
 from .rotor import xiam_angles, xiam_model_coupling
-from .tidy import REPRESENTATIONS, Record, _record
+from .tidy import REPRESENTATIONS, SHARED_FIELDS, Record, _record
 
 XIAM_REPRESENTATIONS = REPRESENTATIONS
 KINETICS = ('model', 'exact')
@@ -334,7 +334,7 @@ def _records(objs):
         objs = objs[0]
     if isinstance(objs, pd.DataFrame) and 'value' not in objs.columns:
         meta = objs.attrs['metadata']
-        shared = {k: meta[k] for k in ('version', 'molecule', 'input_file', 'input_units', 'rotors')}
+        shared = {k: meta[k] for k in ('version', *SHARED_FIELDS) if k in meta}
         return [Record({**shared, 'isotopologue': label}, objs[label].dropna().to_dict())
                 for label in meta['isotopologues']]
     if isinstance(objs, (list, tuple)):
