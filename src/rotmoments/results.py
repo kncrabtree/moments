@@ -1,6 +1,7 @@
 """compute: rotational and internal-rotation constants for one geometry, held
 in a Result; moments_calc turns it into tables, files, text and plots."""
 import numbers
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import numpy.linalg as la
 
-from .elements import Atom, elements
+from .elements import Atom, IsotopeWarning, elements, unabundant_isotopes
 from .inertia import abc, amuMHz, com, distance, vec_align
 from .inertia import bohr as bohr_radius
 from .geometry import Geometry, read_geometry
@@ -422,7 +423,8 @@ def _read_input(xyzfile,bohr,frame,input_format):
 
 def _isotope_atoms(geometry,isotopes):
     """The atoms of geometry with the mass numbers in isotopes (atom index ->
-    mass number) applied on top of the geometry's own."""
+    mass number) applied on top of the geometry's own. An IsotopeWarning names
+    each requested isotope that has no natural abundance."""
     mass_numbers = list(geometry.mass_numbers)
     n = len(mass_numbers)
     for idx,mn in (isotopes or {}).items():
@@ -434,6 +436,8 @@ def _isotope_atoms(geometry,isotopes):
         if isinstance(mn,bool) or not isinstance(mn,numbers.Integral) or int(mn) not in elements[sym]['isotopes']:
             raise ValueError(f'{sym} has no isotope with mass number {mn!r} (atom {idx})')
         mass_numbers[idx] = int(mn)
+    for msg in unabundant_isotopes(geometry.symbols, {i: mass_numbers[i] for i in (isotopes or {})}):
+        warnings.warn(IsotopeWarning(msg), stacklevel=3)
     return [Atom(s,mn) for s,mn in zip(geometry.symbols,mass_numbers)]
 
 

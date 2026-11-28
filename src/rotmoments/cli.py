@@ -11,7 +11,7 @@ from .report import print_batch_table
 from .results import compute, moments_calc
 from .selection import SelectionError, atom_label, resolve_atoms, resolve_isotope_sets, resolve_isotopes, uses_labels
 from .tidy import REPRESENTATIONS, batch_table, isotopologue_label, output_paths, to_json, write_csv
-from .elements import Atom
+from .elements import Atom, IsotopeWarning
 
 
 def close_figures(figs):
@@ -185,11 +185,25 @@ def main(argv=None):
         except ValueError as e:
             parser.error(str(e))
 
+    told = set()
+
     def calculate(**kw):
         """moments_calc on the run's geometry; with --one-based, a
-        rotor-validation error says that its atom labels are 0-based."""
+        rotor-validation error says that its atom labels are 0-based. Each
+        IsotopeWarning is printed once per run."""
         try:
-            return moments_calc(geometry,**kw)
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter('always',IsotopeWarning)
+                try:
+                    return moments_calc(geometry,**kw)
+                finally:
+                    for w in caught:
+                        if issubclass(w.category,IsotopeWarning):
+                            if str(w.message) not in told:
+                                told.add(str(w.message))
+                                print(f'warning: {w.message}',file=sys.stderr)
+                        else:
+                            warnings.showwarning(w.message,w.category,w.filename,w.lineno)
         except ValueError as e:
             if not args.one_based:
                 raise

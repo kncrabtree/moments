@@ -5,7 +5,7 @@ try:
 except ImportError:  # running from a source tree without a build
     __version__ = '0+unknown'
 
-from .elements import Atom, elements
+from .elements import Atom, IsotopeWarning, elements
 from .fitinput import xiam_block, xiam_blocks, xiam_representation
 from .geometry import Geometry, GeometryError, GeometryWarning, read_frames, read_geometry
 from .inertia import abc, amu, amuMHz, bohr, calc_I, com, distance, hbar, vec_align
@@ -16,7 +16,7 @@ from .tidy import (PARAMS, ROTOR_PARAMS, Record, atoms_table, batch_table, from_
                    to_record, to_table, upgrade_v1, write_csv)
 
 __all__ = ['Atom', 'elements', 'abc', 'amu', 'amuMHz', 'bohr', 'calc_I', 'com',
-           'distance', 'hbar', 'vec_align', 'readjmol', 'Geometry', 'GeometryError', 'GeometryWarning',
+           'distance', 'hbar', 'vec_align', 'readjmol', 'Geometry', 'GeometryError', 'GeometryWarning', 'IsotopeWarning',
            'read_frames', 'read_geometry', 'moments_calc',
            'compute', 'Result', 'RotorResult', 'TorsionCoupling', 'XiamRepresentation',
            'PARAMS', 'ROTOR_PARAMS', 'Record', 'atoms_table', 'batch_table', 'from_json', 'read_csv', 'to_json',

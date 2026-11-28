@@ -22,6 +22,22 @@ def _load():
 elements, sources = _load()
 
 
+class IsotopeWarning(UserWarning):
+    """A requested isotope that is in the mass table but not found in nature."""
+
+
+def unabundant_isotopes(symbols, isotopes):
+    """Warning texts for the entries of isotopes (atom index -> mass number)
+    whose isotope has no natural abundance, in atom order."""
+    out = []
+    for idx, mn in sorted(isotopes.items()):
+        sym = symbols[idx]
+        if not elements[sym]['isotopes'][mn]['abundance']:
+            out.append(f'{sym}-{mn} has no natural abundance (atom {sym}{idx}); '
+                       'check the mass number')
+    return out
+
+
 class Atom:
     def __init__(self,symbol,mass_number = None):
         self.symbol = symbol

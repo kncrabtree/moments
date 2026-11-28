@@ -1,13 +1,14 @@
 """Input plumbing: Geometry or path into compute/moments_calc, frames, units, isotope indices."""
 import shutil
 import subprocess
+import warnings
 import sys
 
 import numpy as np
 import pytest
 
 from conftest import DATA, ROOT
-from rotmoments import GeometryWarning, compute, moments_calc, read_geometry
+from rotmoments import GeometryWarning, IsotopeWarning, compute, moments_calc, read_geometry
 from rotmoments.tidy import to_record
 
 XYZ = DATA / 'acetaldehyde.xyz'
@@ -143,3 +144,23 @@ def test_cli_skip_warning_uses_the_chosen_base(tmp_path):
     shutil.copy(DATA / 'ocs.xyz', tmp_path / 'ocs.xyz')
     proc = cli(tmp_path, 'ocs.xyz', '--one-based', '-q', '-s', '-m', '1-12', '-bo', 'all.csv')
     assert 'warning: skipping 1-12: identical to the parent' in proc.stderr
+
+
+def test_isotope_without_natural_abundance_warns():
+    with pytest.warns(IsotopeWarning, match=r'H-6 has no natural abundance \(atom H3\); check the mass number'):
+        res = compute(XYZ, isotopes={3: 6})
+    base = values(compute(XYZ))
+    assert values(res)['A'] != base['A']
+    with warnings.catch_warnings():
+        warnings.simplefilter('error')
+        compute(XYZ, isotopes={3: 2, 0: 13})
+
+
+def test_cli_isotope_without_natural_abundance_warns_once(tmp_path):
+    shutil.copy(XYZ, tmp_path / 'ac.xyz')
+    proc = cli(tmp_path, 'ac.xyz', '-i', '3-6', '-d', '-s', '-q')
+    assert proc.returncode == 0
+    assert proc.stderr.count('warning: H-6 has no natural abundance (atom H3)') == 1
+    proc = cli(tmp_path, 'ac.xyz', '-c', '3-6,3-2,0-13', '-q', '-s', '-bo', 'all.csv')
+    assert proc.returncode == 0
+    assert proc.stderr.count('H-6 has no natural abundance (atom H3)') == 1
