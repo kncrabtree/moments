@@ -359,8 +359,8 @@ def xiam_blocks(objs, representation='auto', kinetics='model', tops=None):
 
 BELGI_VARIANTS = ('cs', 'c1')
 BELGI_C1_FRAMES = ('minimal', 'reduced')
-#A: 'auto' chooses BELGI-Cs when every atom lies this close to the mirror image of an atom of the same
-#symbol and mass, for a mirror plane that contains the top axis. Unsymmetrized optimizations and quoted
+#A: 'auto' chooses BELGI-Cs when the largest atom-image mismatch |sigma r_i - r_j| (the mirror image of
+#an atom against the nearest atom of the same symbol and mass) is within this value, for a mirror plane that contains the top axis. Unsymmetrized optimizations and quoted
 #literature structures deviate by 1e-4 to 1e-3 A; distinct C1 conformers by tenths of an angstrom.
 BELGI_MIRROR_TOL = 0.01
 CM_MHZ = 29979.2458
@@ -369,6 +369,10 @@ _PLANE_TIE = 1e-6
 #the axis line of a top that maps onto itself lies in the mirror plane (|lambda.n| = 0) or along its
 #normal (|lambda.n| = 1); a distortion within BELGI_MIRROR_TOL moves these by far less than this
 _AXIS_IN_PLANE = 0.5
+#a candidate normal is refined when its worst atom-image mismatch is within this multiple of BELGI_MIRROR_TOL
+_NEAR_MIRROR = 5.0
+#direction cosine below which a component does not fix the sign of a normal
+_SIGN_TOL = 1e-6
 
 
 def _belgi_num(x):
@@ -429,46 +433,78 @@ def _plane_frame(rho):
     return _normal_frame(a, np.eye(3)[g]), g
 
 
+def _mirror_atoms(rec):
+    """(kinds, principal-axis coordinates) of the atoms in a record's atom
+    keys, kinds being (symbol, mass) pairs, or None when it has none. A batch
+    table keeps no per-isotopologue atom metadata, so the symbols come from
+    the keys."""
+    v = rec.values
+    atoms = sorted((int(m.group(2)), m.group(1)) for m in map(ATOM_KEY.match, v)
+                   if m is not None and m.group(3) == 'mass')
+    if not atoms:
+        return None
+    pre = [f'atom.{sym}{i}.' for i, sym in atoms]
+    X = np.array([[v[p + g] for g in AXES] for p in pre])
+    return [(sym, v[p + 'mass']) for (_, sym), p in zip(atoms, pre)], X
+
+
 def _mirror_plane(rec, k):
     """The mirror plane of the isotopologue that contains the axis line of
-    rotor k, as (normal, largest atom deviation in A, principal axis index or
-    None), or None when there is none within BELGI_MIRROR_TOL.
+    rotor k, as (normal, largest atom-image mismatch in A, principal axis
+    index or None), or None when there is none within BELGI_MIRROR_TOL. The
+    record must hold atom keys.
 
-    The plane passes through the center of mass. Every atom must lie within
-    the tolerance of the mirror image of an atom with the same symbol and
-    mass, the pairing must be one to one and map the top onto itself, and the
-    axis must lie in the plane. The test reads only the record: principal-axis
-    coordinates and masses of the atoms, the top's atoms and lambda.
+    The plane passes through the center of mass. The mismatch of an atom i is
+    |sigma r_i - r_j| for the atom j of the same symbol and mass nearest the
+    mirror image sigma r_i; the pairing must be one to one and map the top
+    onto itself, and the axis must lie in the plane. The test reads only the
+    record: principal-axis coordinates and masses of the atoms, the top's
+    atoms and lambda.
 
     Candidate normals are the principal axes, which hold every normal unless
     two moments are degenerate; among those that pass, the one nearest
     perpendicular to rho is returned (ties to c, then b, then a). If none
-    passes, r_i - r_j of each pair of like atoms is tried: a plane with an atom
-    off it has such a pair, and a plane holding every atom is the molecular
-    plane, whose normal is a principal axis."""
+    passes, the candidates come from the top alone: an exact plane maps an
+    off-plane top atom onto another top atom, so the normal is r_i - r_j of
+    a pair of like top atoms, and when every top atom lies in the plane it is
+    lambda x r_i. Each candidate that nearly passes is refined to the plane that
+    best maps every atom onto its partner, and the
+    passing plane with the smallest mismatch is returned, its sign fixed by n.c >= 0, else n.b >= 0,
+    else n.a > 0."""
     v = rec.values
-    #a batch table keeps no per-isotopologue atom metadata, so the symbols come from the keys
-    atoms = sorted((int(m.group(2)), m.group(1)) for m in map(ATOM_KEY.match, v)
-                   if m is not None and m.group(3) == 'mass')
-    pre = [f'atom.{sym}{i}.' for i, sym in atoms]
-    X = np.array([[v[p + g] for g in AXES] for p in pre])
-    kinds = [(sym, v[p + 'mass']) for (_, sym), p in zip(atoms, pre)]
+    kinds, X = _mirror_atoms(rec)
     like = np.array([[ki == kj for kj in kinds] for ki in kinds])
-    top = np.zeros(len(pre), bool)
+    top = np.zeros(len(X), bool)
     top[rec.metadata['rotors'][k]['atoms']] = True
     lam = _lambda(v, _prefix(k))
     lam = lam / np.linalg.norm(lam)
 
-    def deviation(n):
-        if abs(lam @ n) >= _AXIS_IN_PLANE:
-            return None
+    def pairing(n):
         Y = X - 2.0 * np.outer(X @ n, n)
         D = np.where(like, np.linalg.norm(Y[:, None, :] - X[None, :, :], axis=2), np.inf)
         j = D.argmin(axis=1)
-        dev = D[np.arange(len(j)), j].max()
-        if dev > BELGI_MIRROR_TOL or len(set(j)) != len(j) or np.any(top[j] != top):
+        return j, D[np.arange(len(j)), j].max()
+
+    def deviation(n, tol=BELGI_MIRROR_TOL):
+        if abs(lam @ n) >= _AXIS_IN_PLANE:
+            return None
+        j, dev = pairing(n)
+        if dev > tol or len(set(j)) != len(j) or np.any(top[j] != top):
             return None
         return dev
+
+    def refined(n):
+        #A plane that maps atom i onto its partner j has the midpoint m = (r_i + r_j)/2 in the plane and the
+        #half difference h = (r_i - r_j)/2 along n (m = r_i, h = 0 for an atom in the plane). The normal that
+        #best does so minimizes sum (n.m)^2 - (n.h)^2 with the pairing of the candidate it refines. The
+        #axis is left free: a distortion within the tolerance tilts it out of the plane by a similar angle.
+        for _ in range(2):
+            if deviation(n, _NEAR_MIRROR * BELGI_MIRROR_TOL) is None:
+                return None
+            Z = X[pairing(n)[0]]
+            m, h = (X + Z) / 2, (X - Z) / 2
+            n = np.linalg.eigh(m.T @ m - h.T @ h)[1][:, 0]
+        return n
 
     rho = rho_direction(_exact_rho(v, _prefix(k)))
     found = [(g, dev) for g in (2, 1, 0) if (dev := deviation(np.eye(3)[g])) is not None]
@@ -476,22 +512,44 @@ def _mirror_plane(rec, k):
         mag = min(abs(rho[g]) for g, _ in found)
         g, dev = next((g, dev) for g, dev in found if abs(rho[g]) <= mag + _PLANE_TIE)
         return np.eye(3)[g], dev, g
-    for i in range(len(X)):
-        for j in range(i + 1, len(X)):
+    ti = np.flatnonzero(top)
+    cand = []
+    for i in ti:
+        for j in ti[ti > i]:
             d = X[i] - X[j]
             r = np.linalg.norm(d)
-            if like[i, j] and r > 2.0 * BELGI_MIRROR_TOL and (dev := deviation(d / r)) is not None:
-                return d / r, dev, None
-    return None
+            if like[i, j] and r > 2.0 * BELGI_MIRROR_TOL:
+                cand.append(d / r)
+        d = np.cross(lam, X[i])
+        r = np.linalg.norm(d)
+        if r > 2.0 * BELGI_MIRROR_TOL:
+            cand.append(d / r)
+    best = None
+    for n in cand:
+        n = refined(n)
+        if n is not None and (dev := deviation(n)) is not None and (best is None or dev < best[1]):
+            best = (n, dev)
+    if best is None:
+        return None
+    n = best[0]
+    n = n * next(np.sign(n[g]) for g in (2, 1, 0) if abs(n[g]) > _SIGN_TOL or g == 0)
+    return n, best[1], None
 
 
 def _reduce_bc(T):
-    """The rotation about a (3 x 3) that makes D_bc of the tensor T vanish,
-    the smaller of the two such rotations."""
+    """The rotation about a (3 x 3) that makes D_bc of the tensor T vanish.
+    Of the two such rotations, a quarter turn apart, the one with B >= C is
+    returned (the smaller turn when they tie), so the labels do not swap
+    between isotopologues."""
     d = T[1, 1] - T[2, 2]
-    phi = 0.5 * np.arctan(2.0 * T[1, 2] / d) if d != 0.0 else np.copysign(np.pi / 4, T[1, 2])
-    c, s = np.cos(phi), np.sin(phi)
-    return np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])
+    phi = 0.5 * np.arctan(2.0 * T[1, 2] / d) if d != 0.0 else (np.copysign(np.pi / 4, T[1, 2]) if T[1, 2] else 0.0)
+    def turn(p):
+        c, s = np.cos(p), np.sin(p)
+        return np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])
+
+    R = turn(phi)
+    U = R.T @ T @ R
+    return R if U[1, 1] - U[2, 2] >= -1e-9 * np.abs(T).max() else turn(phi + np.pi / 2)
 
 
 def _belgi_values(rec, k, variant, c1_frame):
@@ -510,13 +568,17 @@ def _belgi_values(rec, k, variant, c1_frame):
     if not np.isfinite(norm) or norm == 0.0:
         raise ValueError('BELGI needs a nonzero rho')
     tensor = lambda R: R.T @ np.diag(abc) @ R
-    mirror = _mirror_plane(rec, k)
+    tested = _mirror_atoms(rec) is not None
+    if not tested and variant != 'c1':
+        raise ValueError('the mirror-symmetry test needs the atom.* keys, which this record lacks; '
+                         'write the block from a Result, or force variant="c1"')
+    mirror = _mirror_plane(rec, k) if tested else None
     if mirror is None:
         R, g = _plane_frame(rho)
     else:
         R, g = _normal_frame(rho_direction(rho), mirror[0]), mirror[2]
     T = tensor(R)
-    info = {'angle': np.degrees(np.arcsin(np.abs(rho_direction(rho)).min())), 'mirror': mirror,
+    info = {'tested': tested, 'angle': np.degrees(np.arcsin(np.abs(rho_direction(rho)).min())), 'mirror': mirror,
             'normal': None if g is None else AXES[g], 'dropped': (T[0, 2], T[1, 2])}
     resolved = variant
     if variant == 'auto':
@@ -549,13 +611,15 @@ def _belgi_block(rec, variant, rotor, c1_frame):
             f'I_alpha {v[p + "I_alpha"]:.6f} amu A^2; exact kinetics F {v[p + "F"]:.4f} MHz',
             f'rho {vals["RHORHO"]:.9f}; angle to the nearest principal plane {info["angle"]:.6f} deg']
     mirror = info['mirror']
-    if mirror is None:
+    if not info['tested']:
+        head.append('symmetry: not tested (the record has no atom coordinates)')
+    elif mirror is None:
         head.append(f'symmetry: no mirror plane of this isotopologue contains the top axis '
-                    f'(atom tolerance {BELGI_MIRROR_TOL} A)')
+                    f'(atom-image tolerance {BELGI_MIRROR_TOL} A)')
     else:
         where = (f'normal along principal axis {info["normal"]}' if info['normal'] is not None else
                  'normal ({:.6f}, {:.6f}, {:.6f}) in the principal axes'.format(*mirror[0]))
-        head.append(f'symmetry: mirror plane containing the top axis, {where}; largest atom deviation '
+        head.append(f'symmetry: mirror plane containing the top axis, {where}; largest atom-image mismatch '
                     f'{mirror[1]:.1e} A (tolerance {BELGI_MIRROR_TOL} A)')
     nrot = len(meta['rotors'])
     if nrot > 1:
@@ -596,8 +660,9 @@ def _belgi_block(rec, variant, rotor, c1_frame):
 def belgi_variant(obj, rotor=None):
     """The variant ('cs' or 'c1') that belgi_block's 'auto' resolves to: 'cs'
     when the isotopologue, with its own masses, has a mirror plane that
-    contains the axis line of the top, within BELGI_MIRROR_TOL angstrom per
-    atom; 'c1' otherwise. rotor: as for belgi_block."""
+    contains the axis line of the top, with every atom within
+    BELGI_MIRROR_TOL angstrom of the mirror image of an atom of its kind;
+    'c1' otherwise. Raises ValueError for a record without atom keys. rotor: as for belgi_block."""
     rec = _record(obj)
     return _belgi_values(rec, _belgi_rotor(rec, rotor), 'auto', 'reduced')[0]
 

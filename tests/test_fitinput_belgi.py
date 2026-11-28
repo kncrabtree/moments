@@ -26,7 +26,7 @@ ACET_BLOCK = """\
 ! cm-1 (MHz divided by 29979.2458) for the CM-1 units line; paste inside the CSTE namelist group, after any earlier values of the same names
 ! top: rotor atoms 1 4 5 6; axis principal; I_alpha 3.191302 amu A^2; exact kinetics F 230823.9395 MHz
 ! rho 0.331378528; angle to the nearest principal plane 0.000002 deg
-! symmetry: mirror plane containing the top axis, normal along principal axis c; largest atom deviation 3.5e-04 A (tolerance 0.01 A)
+! symmetry: mirror plane containing the top axis, normal along principal axis c; largest atom-image mismatch 3.5e-04 A (tolerance 0.01 A)
 ! RAM frame: a along rho; c along principal axis c, the normal of the mirror plane (the rotmoments RAM frame when that is c)
 ! not written (no static term in BELGI-Cs): D_ac 0.002026 MHz and D_bc -0.000150 MHz
 ! not set: V3 and all higher-order and distortion terms
@@ -269,10 +269,10 @@ def test_planar_cs_top_without_he(tmp_path):
 def test_symmetry_line():
     assert symmetry_line(rm.belgi_block(acet())) == (
         '! symmetry: mirror plane containing the top axis, normal along principal axis c; '
-        'largest atom deviation 3.5e-04 A (tolerance 0.01 A)')
+        'largest atom-image mismatch 3.5e-04 A (tolerance 0.01 A)')
     for text in (rm.belgi_block(calc(TAPE5, TAPE5_ROTOR)), rm.belgi_block(calc(TAPE5, TAPE5_ROTOR), 'cs')):
         assert symmetry_line(text) == ('! symmetry: no mirror plane of this isotopologue contains the top axis '
-                                       '(atom tolerance 0.01 A)')
+                                       '(atom-image tolerance 0.01 A)')
     #a forced c1 block still reports the plane
     assert 'normal along principal axis c' in symmetry_line(rm.belgi_block(acet(), 'c1'))
 
@@ -293,23 +293,33 @@ def test_exactly_symmetric_structure(tmp_path):
     res = calc(sym_acetaldehyde(tmp_path), ROTOR)
     line = symmetry_line(rm.belgi_block(res))
     assert 'normal along principal axis c' in line
-    dev = float(re.search(r'deviation (\S+) A', line).group(1))
+    dev = float(re.search(r'mismatch (\S+) A', line).group(1))
     assert dev < 1e-9
     #the Cs frame then drops only round-off
     assert re.search(r'D_ac -?0\.000000 MHz and D_bc -?0\.000000 MHz', rm.belgi_block(res))
 
 
-@pytest.mark.parametrize('shift, variant', [(0.009, 'cs'), (0.0105, 'c1'), (-0.009, 'cs'), (-0.0105, 'c1')])
+@pytest.mark.parametrize('shift, variant', [(0.009, 'cs'), (0.02, 'c1'), (-0.009, 'cs'), (-0.02, 'c1')])
 def test_tolerance_edge(tmp_path, shift, variant):
     res = calc(sym_acetaldehyde(tmp_path, shift), ROTOR)
     assert rm.belgi_variant(res) == variant
     text = rm.belgi_block(res)
     if variant == 'cs':
         #H5 sits shift away from the image of H6; the principal axes move by far less
-        dev = float(re.search(r'deviation (\S+) A', symmetry_line(text)).group(1))
+        dev = float(re.search(r'mismatch (\S+) A', symmetry_line(text)).group(1))
         assert dev == pytest.approx(abs(shift), rel=0.05)
     else:
         assert 'no mirror plane' in symmetry_line(text)
+
+
+def test_refined_plane_passes_where_the_principal_axis_does_not(tmp_path):
+    #H5 sits 0.0105 A from the image of H6, past the tolerance for the plane normal c itself, but the plane
+    #that best maps the atoms onto their partners tilts to a smaller largest mismatch
+    res = calc(sym_acetaldehyde(tmp_path, 0.0105), ROTOR)
+    n, dev, g = rm.fitinput._mirror_plane(rm.to_record(res), 0)
+    assert g is None and dev < rm.fitinput.BELGI_MIRROR_TOL
+    assert n[2] > 0.9999 and abs(n[0]) > 1e-4
+    assert rm.belgi_variant(res) == 'cs'
 
 
 def test_top_must_map_onto_itself():
@@ -322,10 +332,10 @@ def test_top_must_map_onto_itself():
     assert rm.belgi_variant(both, rotor=1) == rm.belgi_variant(both, rotor=2) == 'cs'
 
 
-def degenerate_acetaldehyde(tmp_path):
+def degenerate_acetaldehyde(tmp_path, shift=1e-4):
     """Cs acetaldehyde plus He atoms at (0.3, 0.2, +-d), d chosen so that the moment about the
-    plane normal equals an in-plane moment, with H5 moved by 1e-4 A so that the principal axes of
-    the degenerate pair are no longer the plane normal."""
+    plane normal equals an in-plane moment, with H5 moved by shift so that the principal axes of
+    the degenerate pair are no longer the plane normal (shift, in A)."""
     def ab(d):
         res = calc(sym_acetaldehyde(tmp_path, extra=(('He', [0.3, 0.2, d]), ('He', [0.3, 0.2, -d]))), ROTOR)
         v = rm.to_record(res).values
@@ -337,7 +347,7 @@ def degenerate_acetaldehyde(tmp_path):
         a, b = ab(mid)
         lo, hi = (mid, hi) if b == pytest.approx(normal_b, rel=1e-12) and a > b else (lo, mid)
     he = (('He', [0.3, 0.2, lo]), ('He', [0.3, 0.2, -lo]))
-    return calc(sym_acetaldehyde(tmp_path, 1e-4, he), ROTOR)
+    return calc(sym_acetaldehyde(tmp_path, shift, he), ROTOR)
 
 
 def test_degenerate_moments(tmp_path):
@@ -360,7 +370,74 @@ def test_degenerate_moments(tmp_path):
     T = tensor(text)
     assert np.sort(np.linalg.eigvalsh(T * CM))[::-1] == pytest.approx(abc_of(res), rel=1e-6)
     dac, dbc = (float(x) for x in re.search(r'D_ac (\S+) MHz and D_bc (\S+) MHz', text).groups())
-    assert max(abs(dac), abs(dbc)) < 0.05
+    #(the best-fit plane of the 1e-4 A distortion tilts the frame by 1e-5 rad, which moves D by 0.1 MHz)
+    assert max(abs(dac), abs(dbc)) < 0.2
+
+def permuted(path, rotor, order, tmp_path):
+    """The calculation of the xyz file at path with its atoms reordered by order (a permutation that keeps
+    the rotor atoms, indices 0-5 here, in place)."""
+    syms, xyz = read_xyz(path)
+    return calc(write_xyz(tmp_path / 'perm.xyz', [syms[i] for i in order], xyz[order]), rotor)
+
+
+@pytest.mark.parametrize('shift', [1e-4, 0.009])
+def test_pair_derived_plane_ignores_atom_order(tmp_path, shift):
+    res = degenerate_acetaldehyde(tmp_path, shift)
+    syms, xyz = read_xyz(tmp_path / f'sym{shift}-2.xyz')
+    n0, dev0, g = rm.fitinput._mirror_plane(rm.to_record(res), 0)
+    assert g is None and dev0 < rm.fitinput.BELGI_MIRROR_TOL
+    #the sign convention: n.c >= 0
+    assert n0[2] > 0
+    rng = np.random.default_rng(3)
+    for _ in range(4):
+        order = list(range(7)) + list(rng.permutation(np.arange(7, len(syms))))
+        path = write_xyz(tmp_path / 'perm.xyz', [syms[i] for i in order], xyz[order])
+        n, dev, g = rm.fitinput._mirror_plane(rm.to_record(calc(path, ROTOR)), 0)
+        assert g is None
+        assert n == pytest.approx(n0, abs=1e-8)
+        assert dev == pytest.approx(dev0, abs=1e-8)
+
+
+def test_pair_derived_plane_is_the_best_fit(tmp_path):
+    #H5 and H6 differ from exact mirror images by 0.009 A: the raw H5-H6 direction misses the plane by more than
+    #the tolerance, the refined normal does not
+    res = degenerate_acetaldehyde(tmp_path, 0.009)
+    n, dev, g = rm.fitinput._mirror_plane(rm.to_record(res), 0)
+    assert g is None and dev < rm.fitinput.BELGI_MIRROR_TOL
+    assert rm.belgi_variant(res) == 'cs'
+    assert abs(n @ rho_vec(res)) / np.linalg.norm(rho_vec(res)) < 1e-2
+
+
+def test_cost_of_a_large_c1_molecule(tmp_path):
+    import time
+    rng = np.random.default_rng(1)
+    top = [[0, 0, 0], [1.5, 0, 0], [1.86, 1.03, 0], [1.86, -0.51, 0.89], [1.86, -0.51, -0.89]]
+    pts = []
+    while len(pts) < 200:
+        p = rng.uniform(-12, 0, 3)
+        p[1:] = rng.uniform(-6, 6, 2)
+        if (np.linalg.norm(p) > 1.2 and np.linalg.norm(p - top[1]) > 3
+                and all(np.linalg.norm(p - q) > 1.0 for q in pts)):
+            pts.append(p)
+    syms = ['C', 'C', 'H', 'H', 'H'] + list(rng.choice(['C', 'H'], 200))
+    path = write_xyz(tmp_path / 'big.xyz', syms, np.vstack([top, pts]))
+    res = calc(path, [1, 2, 3, 4])
+    t = time.perf_counter()
+    text = rm.belgi_block(res)
+    assert time.perf_counter() - t < 1.0
+    assert 'BELGI-C1' in text.split('\n')[0]
+
+
+def test_record_without_atoms(tmp_path):
+    rec = rm.to_record(acet())
+    bare = rm.Record(rec.metadata, {k: x for k, x in rec.values.items() if not k.startswith('atom.')})
+    for variant in ('auto', 'cs'):
+        with pytest.raises(ValueError, match='atom'):
+            rm.belgi_block(bare, variant)
+    text = rm.belgi_block(bare, 'c1')
+    assert '! symmetry: not tested' in symmetry_line(text)
+    assert entries(text) == pytest.approx(entries(rm.belgi_block(acet(), 'c1')), abs=1e-12)
+
 
 def test_forced_variants():
     res = calc(TAPE5, TAPE5_ROTOR)
@@ -464,6 +541,34 @@ def test_rotation_translation_invariance(tmp_path, rng):
     want = entries(rm.belgi_block(calc(TAPE5, TAPE5_ROTOR)))
     path = write_xyz(tmp_path / 't.xyz', syms, c @ random_rotation(rng).T + 3.0)
     assert entries(rm.belgi_block(rm.compute(str(path), rotor_atoms=TAPE5_ROTOR))) == pytest.approx(want, abs=1e-10)
+
+
+def test_reduce_bc_keeps_b_at_least_c():
+    rng = np.random.default_rng(5)
+    reduce = rm.fitinput._reduce_bc
+    for _ in range(50):
+        abc = np.sort(rng.uniform(1.0, 10.0, 3))[::-1]
+        R = random_rotation(rng)
+        T = R.T @ np.diag(abc) @ R
+        U = reduce(T).T @ T @ reduce(T)
+        assert abs(U[1, 2]) < 1e-12
+        assert U[1, 1] >= U[2, 2]
+        assert np.sort(np.diag(U)[1:])[::-1] == pytest.approx(np.sort(np.linalg.eigvalsh(T[1:, 1:]))[::-1])
+    #B = C with D_bc = 0 is left alone; D_bc nonzero at B = C needs the 45 degree turn
+    assert reduce(np.diag([3.0, 2.0, 2.0])) == pytest.approx(np.eye(3))
+    U = reduce(np.array([[3.0, 0, 0], [0, 2.0, 0.5], [0, 0.5, 2.0]]))
+    assert U.T @ np.array([[3.0, 0, 0], [0, 2.0, 0.5], [0, 0.5, 2.0]]) @ U == pytest.approx(
+        np.diag([3.0, 2.5, 1.5]))
+    #the quarter-turn partner of an already diagonal tensor with B < C is chosen
+    T = np.diag([3.0, 1.0, 2.0])
+    assert (reduce(T).T @ T @ reduce(T)) == pytest.approx(np.diag([3.0, 2.0, 1.0]))
+
+
+def test_reduced_c1_block_has_b_at_least_c():
+    for case in (TAPE5, DMSE, ACET):
+        rotor = TAPE5_ROTOR if case == TAPE5 else [1, 2, 3, 4] if case == DMSE else ROTOR
+        d = entries(rm.belgi_block(calc(case, rotor), 'c1'))
+        assert d['DBCI'] == 0.0 and d['B'] >= d['C']
 
 
 def test_atom_permutation_changes_only_signs(tmp_path, rng):
