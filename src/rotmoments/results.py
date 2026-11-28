@@ -182,6 +182,7 @@ class Result:
     input_file: the path of the input file as given to compute
     input_format: the reader format name ('xyz', 'orca', ...), '' if unknown
     input_frame: 0-based index of the frame read from the input file, None if unknown
+    input_nframes: number of frames in the input file, None if unknown
     input_units: 'angstrom' or 'bohr', the units of the input coordinates
     coupling: TorsionCoupling of two or more rotors, else None
     """
@@ -199,6 +200,7 @@ class Result:
     input_units: str = 'angstrom'
     input_format: str = ''
     input_frame: int = None
+    input_nframes: int = None
     coupling: TorsionCoupling = None
 
     @property
@@ -559,10 +561,11 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
                   rotational_constants=rc,principal_moments=pmoi,principal_axes=pax,
                   abundance=abundance,rotors=rotors,
                   input_file=geometry.path,input_units=geometry.units,
-                  input_format=geometry.format,input_frame=int(geometry.frame),coupling=coupling)
+                  input_format=geometry.format,input_frame=int(geometry.frame),
+                  input_nframes=int(geometry.nframes),coupling=coupling)
 
 
-def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False,plot_shading='flat'):
+def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False,plot_shading='flat',command=None,one_based=False):
     """
     Computes spectroscopic parameters from atomic coordinates
     with any number of internal rotors.
@@ -627,6 +630,11 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         Resolution of PNG files
     plot_transparent : bool
         Transparent figure background
+    command : string
+        The command line shown in the header of the printed report; omitted
+        from the header if None
+    one_based : bool
+        Show the input frame number counted from 1 in the header of the report
     bohr : bool
         If true, coordinates in xyzfile are converted from Bohr to Angstrom.
         Only xyz input can be in Bohr; a Geometry carries its own units, and
@@ -680,7 +688,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     csv_path,json_file = output_paths(outfile_default,formats)
     result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def,frame=frame,input_format=input_format)
     if not quiet:
-        print_result(result)
+        print_result(result,command,one_based)
     figs,axes = [],[]
     if not noplots:
         figs,axes = plot_result(result,plot3d,layout=plot_layout,oblique=plot_oblique,preset=plot_preset,

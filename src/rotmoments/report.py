@@ -1,5 +1,11 @@
 """Printed reports and tables."""
+import platform
+from importlib import metadata
+
 import numpy as np
+
+from . import __version__
+from .tidy import isotopologue_label
 
 #MHz per cm-1
 CM1 = 29979.2458
@@ -8,8 +14,55 @@ CM1 = 29979.2458
 XIAM_ROWS = [('Ir','IIr','IIIr'),('Il','IIl','IIIl')]
 
 
-def print_result(result):
-    """Print the report for one Result (see results.compute)."""
+#the Zenodo record that always resolves to the latest release
+CITATION = 'https://zenodo.org/badge/latestdoi/674807150'
+AUTHOR = 'Kyle N. Crabtree'
+
+
+def _author():
+    """The package author from the installed metadata (AUTHOR in a source tree)."""
+    try:
+        return metadata.metadata('rotmoments')['Author'] or AUTHOR
+    except (metadata.PackageNotFoundError, KeyError):
+        return AUTHOR
+
+
+def print_header(input_file, input_format, frame, nframes, units, name, isotopologue=None, abundance=None,
+                 isotopologues=None, command=None, one_based=False):
+    """Print the program, author, citation and environment lines, the command as
+    invoked (if given) and the input summary. frame is the 0-based frame index
+    (shown from 1 with one_based). The isotopologue label and abundance belong
+    to a single calculation; a batch gives isotopologues, their number."""
+    print(f'rotmoments {__version__}')
+    print(f'Author:  {_author()}')
+    print(f'Cite:    {CITATION}')
+    print(f'Python {platform.python_version()}, numpy {np.__version__}')
+    if command is not None:
+        print(f'Command: {command}')
+    parts = [f'{input_file} ({input_format or "unknown format"})']
+    if frame is not None:
+        text = f'frame {frame + 1 if one_based else frame}'
+        if nframes is not None:
+            text += f' of {nframes}'
+        parts.append(text + ('' if one_based else ' (numbered from 0)'))
+    parts += [f'{units} coordinates', f'molecule {name}']
+    if isotopologue is not None:
+        parts.append(f'isotopologue {isotopologue}')
+    if abundance is not None:
+        parts.append(f'natural abundance {abundance:.6g}')
+    if isotopologues is not None:
+        parts.append(f'{isotopologues} isotopologues')
+    print('Input:   ' + '; '.join(parts))
+    print('')
+
+
+def print_result(result, command=None, one_based=False):
+    """Print the report for one Result (see results.compute). command is the
+    command line shown in the header (None omits it); one_based numbers the
+    input frame from 1."""
+    print_header(result.input_file, result.input_format, result.input_frame, result.input_nframes,
+                 result.input_units, result.name, isotopologue_label(result.atoms), result.abundance,
+                 command=command, one_based=one_based)
     a = result.atoms
     rc = result.rotational_constants
     paa,pbb,pcc = result.second_moments

@@ -2,6 +2,7 @@
 import argparse
 import dataclasses
 import re
+import shlex
 import sys
 import warnings
 from pathlib import Path
@@ -10,7 +11,7 @@ from .fitinput import (BELGI_C1_FRAMES, BELGI_MIRROR_TOL, ERHAM_ISCD, ERHAM_PLAN
                        erham_block, erham_blocks, xiam_block, xiam_blocks, xiam_representation)
 from .geometry import INPUT_FORMATS, GeometryError, GeometryWarning, read_geometry
 from .isotopologues import batch_isotopes
-from .report import print_batch_table
+from .report import print_batch_table, print_header
 from .results import compute, moments_calc
 from .selection import SelectionError, atom_label, resolve_atoms, resolve_isotope_sets, resolve_isotopes, uses_labels
 from .tidy import REPRESENTATIONS, batch_table, isotopologue_label, output_paths, to_json, write_csv
@@ -158,7 +159,9 @@ def main(argv=None):
     isogroup.add_argument('-c','--combo-subs',dest='combosubs',help='Perform calculation for parent and every combination of the indicated substitutions. The format is the same as for --isotopes, with the exception that the same atom may apper multiple times. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atom 0 is C, atom 1 is D, and atom 2 is S. Passing -c 0-13,1-2,2-33,2-34 will perform the calculations 12-1-32 (parent), 13-1-32, 12-2-32, 12-1-33, 12-1-34, 13-2-32, 13-1-33, 13-1-34, 12-2-33, 12-2-34, 13-2-33, and 13-2-34.')
 
 
-    args = parser.parse_args(join_negative_view(sys.argv[1:] if argv is None else list(argv)))
+    raw_args = sys.argv[1:] if argv is None else list(argv)
+    command = shlex.join([Path(sys.argv[0]).name if argv is None else 'moments', *raw_args])
+    args = parser.parse_args(join_negative_view(raw_args))
 
     formats = tuple(x.strip() for x in args.formats.split(','))
     if not formats or set(formats) - {'csv','json'}:
@@ -389,6 +392,8 @@ def main(argv=None):
                      quiet=args.quiet,
                      noplots=args.noplots,
                      molname=args.molname,
+                     command=command,
+                     one_based=args.one_based,
                      **plot_kw)
         close_figures(figs)
 
@@ -488,6 +493,9 @@ def main(argv=None):
                 to_json(out_dfs,json_file)
 
         if not args.quiet:
+            print_header(geometry.path,geometry.format,geometry.frame,geometry.nframes,geometry.units,
+                         args.molname or geometry.name,isotopologues=len(out_dfs),command=command,
+                         one_based=args.one_based)
             print_batch_table(table)
 
         if want_xiam:

@@ -56,7 +56,10 @@ def test_wrong_ra_count_is_an_error(dmse, tmp_path, ras, nr):
 def test_single_rotor_report_keeps_its_layout(dmse, tmp_path):
     single = run(tmp_path, dmse.name, '-r', '1,2,3,4', '-s', '-d').stdout
     assert 'Rotor atoms: [' in single and 'Rotor 1' not in single and 'Torsional coupling' not in single
-    assert run(tmp_path, dmse.name, '-r', '1,2,3,4', '-ra', 'auto', '-s', '-d').stdout == single
+    auto = run(tmp_path, dmse.name, '-r', '1,2,3,4', '-ra', 'auto', '-s', '-d').stdout
+    #the report differs only in the Command line of the header
+    drop = lambda text: [l for l in text.splitlines() if not l.startswith('Command:')]
+    assert drop(auto) == drop(single) and auto != single
 
 
 def numbers(text):
