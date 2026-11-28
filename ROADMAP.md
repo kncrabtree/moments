@@ -4,13 +4,11 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 ## Order of work
 
-1. `Result` dataclass (see Output).
-2. Tidy output (see Output).
-3. Fitting-program input files and multiple rotors (see Output and Internal rotors).
-4. Input parsing.
-5. Rendering and figures.
-6. Documentation.
-7. Merge `packaging` into `main` and release.
+1. Fitting-program input files and multiple rotors (see Output and Internal rotors).
+2. Input parsing.
+3. Rendering and figures.
+4. Documentation.
+5. Merge `packaging` into `main` and release.
 
 ## Release
 
@@ -60,15 +58,8 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 ## Output
 
-- **Separate computing from reporting:** a compute-only function returns a `Result` dataclass. Printing, plotting and file writing become separate functions with no side effects in the compute path.
-- **Tidy tables:**
-  - a unique `(param, unit)` key per row and numeric values only;
-  - metadata (molecule, input file, version, atoms, rotor definition, isotopes) kept separately, for example in a JSON header;
-  - batch tables joined on the key, not on row position (joining by position breaks when isotopologues produce different rows).
-- **Formats:**
-  - CSV;
-  - JSON, which round-trips;
-  - Markdown and LaTeX tables for supplementary information, with sensible significant figures per unit.
+- **Supplementary tables:** Markdown and LaTeX tables, with sensible significant figures per unit.
+- **Unit options:** an output option that rescales the MHz keys to cm⁻¹ on write.
 - **Fitting-program input files:** XIAM first, then BELGI `&CSTE`, then ERHAM; also SPFIT/SPCAT `.par` stubs and PGOPHER and RAM36 starting values. Program conventions follow Kisiel's PROSPE (http://info.ifpan.edu.pl/~kisiel/prospe.htm); validate BELGI output against PROSPE's `abc.for` and the BELGI `TAPE5` example.
 - **File handling:** an output directory option, consistent naming, no silent overwrites, and verbosity levels instead of only `-q`.
 
