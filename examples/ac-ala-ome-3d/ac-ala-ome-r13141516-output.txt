@@ -134,7 +134,7 @@ Pbb      131.098991636 amu A^2
 Pcc       36.550390296 amu A^2
 Delta    -73.100780593 amu A^2
 
-Natural Abundance:      0.926227
+Natural Abundance:      0.926115
 
 Rotor atoms: ['C13', 'H14', 'H15', 'H16']
 

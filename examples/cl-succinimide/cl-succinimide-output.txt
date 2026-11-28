@@ -75,4 +75,4 @@ Pbb      225.823322051 amu A^2
 Pcc        3.474959422 amu A^2
 Delta     -6.949918844 amu A^2
 
-Natural Abundance:      0.719682
+Natural Abundance:      0.719209

@@ -28,7 +28,7 @@ moments.py -h                                                       # full optio
 
 ## Layout of `src/rotmoments/`
 
-- `elements.py`: the isotope table `elements` (mass, abundance, color, vdW radius per element) and `Atom`. The table is a dump of mendeleev 0.12–0.14: AME2020 masses, CIAAW abundances (range midpoints), CRC vdW radii and Jmol colors. It is large data, so don't read it in full. It is due to be replaced by our own data file.
+- `elements.py`: loads `data/elements.json` into the `elements` dict (mass, abundance, color, vdW radius per element) and defines `Atom`. The JSON comes from `tools/element-data/build.py`: AME2020 masses, NIST SRD 144 abundances (PI decision, 2026-11-27), CRC vdW radii and Jmol colors. Sources and provenance are in `tools/element-data/README.md`. Don't hand-edit the JSON.
 - `io.py`: `readjmol`. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
 - `inertia.py`: CODATA 2022 constants (`amuMHz`, `bohr`), `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`, `rx/ry/rz`.
 - `rotor.py`: `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red).

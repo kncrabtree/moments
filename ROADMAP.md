@@ -16,14 +16,7 @@ Decisions made 2026-11-27:
 - **Layout:** `src/rotmoments/` with modules `elements`, `io`, `inertia`, `rotor`, `isotopologues`, `results`, `report`, `plot` and `cli`.
   - Keep `moments_calc()` as a compatibility wrapper.
   - Keep a `moments.py` shim at the repo root so existing symlinks keep working.
-- **Element data:** decided to maintain our own data file, based on primary sources. The current table is a dump of mendeleev 0.12–0.14 (identified 2026-11-27):
-  - masses: AME2020;
-  - abundances: CIAAW, with range midpoints for elements given as ranges (hence H-1 99.9855);
-  - vdW radii: CRC Handbook 95th ed.;
-  - colors: Jmol (from mendeleev), with `'pink'` filled in for Ds–Og;
-  - known errors: Te-126 is 8.84 instead of 18.84, and Ta-180 is missing.
-
-  Candidate replacement: AME2020 masses directly from IAEA AMDC, plus NIST SRD 144 representative abundances (or current CIAAW). The abundance source is still the PI's decision.
+- **Element data:** done 2026-11-27. `src/rotmoments/data/elements.json` is built by `tools/element-data/build.py` from AME2020 masses (IAEA AMDC), NIST SRD 144 abundances, CRC 95th-ed. vdW radii and Jmol colors. Provenance is in `tools/element-data/README.md`. It replaced a copy of the mendeleev 0.12–0.14 database; the masses are identical, 97 abundances changed, and no default isotope changed.
 - **Order of work:**
   1. Settle the physics: the literature structure checks and the rotor-axis benchmark.
   2. Then freeze golden tests: example outputs plus property tests (invariance under rotation, translation and atom reordering; symmetric-top and linear limits; isotopologue round-trips).

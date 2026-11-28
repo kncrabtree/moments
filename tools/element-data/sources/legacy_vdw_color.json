@@ -1,0 +1,474 @@
+{
+ "H": {
+  "vdw": 1.1,
+  "color": "#FFFFFF"
+ },
+ "He": {
+  "vdw": 1.4,
+  "color": "#D9FFFF"
+ },
+ "Li": {
+  "vdw": 1.82,
+  "color": "#CC80FF"
+ },
+ "Be": {
+  "vdw": 1.53,
+  "color": "#C2FF00"
+ },
+ "B": {
+  "vdw": 1.92,
+  "color": "#FFB5B5"
+ },
+ "C": {
+  "vdw": 1.7,
+  "color": "#909090"
+ },
+ "N": {
+  "vdw": 1.55,
+  "color": "#3050F8"
+ },
+ "O": {
+  "vdw": 1.52,
+  "color": "#FF0D0D"
+ },
+ "F": {
+  "vdw": 1.47,
+  "color": "#90E050"
+ },
+ "Ne": {
+  "vdw": 1.54,
+  "color": "#B3E3F5"
+ },
+ "Na": {
+  "vdw": 2.27,
+  "color": "#AB5CF2"
+ },
+ "Mg": {
+  "vdw": 1.73,
+  "color": "#8AFF00"
+ },
+ "Al": {
+  "vdw": 1.84,
+  "color": "#BFA6A6"
+ },
+ "Si": {
+  "vdw": 2.1,
+  "color": "#F0C8A0"
+ },
+ "P": {
+  "vdw": 1.8,
+  "color": "#FF8000"
+ },
+ "S": {
+  "vdw": 1.8,
+  "color": "#FFFF30"
+ },
+ "Cl": {
+  "vdw": 1.75,
+  "color": "#1FF01F"
+ },
+ "Ar": {
+  "vdw": 1.88,
+  "color": "#80D1E3"
+ },
+ "K": {
+  "vdw": 2.75,
+  "color": "#8F40D4"
+ },
+ "Ca": {
+  "vdw": 2.31,
+  "color": "#3DFF00"
+ },
+ "Sc": {
+  "vdw": 2.15,
+  "color": "#E6E6E6"
+ },
+ "Ti": {
+  "vdw": 2.11,
+  "color": "#BFC2C7"
+ },
+ "V": {
+  "vdw": 2.07,
+  "color": "#A6A6AB"
+ },
+ "Cr": {
+  "vdw": 2.06,
+  "color": "#8A99C7"
+ },
+ "Mn": {
+  "vdw": 2.05,
+  "color": "#9C7AC7"
+ },
+ "Fe": {
+  "vdw": 2.04,
+  "color": "#E06633"
+ },
+ "Co": {
+  "vdw": 2.0,
+  "color": "#F090A0"
+ },
+ "Ni": {
+  "vdw": 1.97,
+  "color": "#50D050"
+ },
+ "Cu": {
+  "vdw": 1.96,
+  "color": "#C88033"
+ },
+ "Zn": {
+  "vdw": 2.01,
+  "color": "#7D80B0"
+ },
+ "Ga": {
+  "vdw": 1.87,
+  "color": "#C28F8F"
+ },
+ "Ge": {
+  "vdw": 2.11,
+  "color": "#668F8F"
+ },
+ "As": {
+  "vdw": 1.85,
+  "color": "#BD80E3"
+ },
+ "Se": {
+  "vdw": 1.9,
+  "color": "#FFA100"
+ },
+ "Br": {
+  "vdw": 1.85,
+  "color": "#A62929"
+ },
+ "Kr": {
+  "vdw": 2.02,
+  "color": "#5CB8D1"
+ },
+ "Rb": {
+  "vdw": 3.03,
+  "color": "#702EB0"
+ },
+ "Sr": {
+  "vdw": 2.49,
+  "color": "#00FF00"
+ },
+ "Y": {
+  "vdw": 2.32,
+  "color": "#94FFFF"
+ },
+ "Zr": {
+  "vdw": 2.23,
+  "color": "#94E0E0"
+ },
+ "Nb": {
+  "vdw": 2.18,
+  "color": "#73C2C9"
+ },
+ "Mo": {
+  "vdw": 2.17,
+  "color": "#54B5B5"
+ },
+ "Tc": {
+  "vdw": 2.16,
+  "color": "#3B9E9E"
+ },
+ "Ru": {
+  "vdw": 2.13,
+  "color": "#248F8F"
+ },
+ "Rh": {
+  "vdw": 2.1,
+  "color": "#0A7D8C"
+ },
+ "Pd": {
+  "vdw": 2.1,
+  "color": "#006985"
+ },
+ "Ag": {
+  "vdw": 2.11,
+  "color": "#C0C0C0"
+ },
+ "Cd": {
+  "vdw": 2.18,
+  "color": "#FFD98F"
+ },
+ "In": {
+  "vdw": 1.93,
+  "color": "#A67573"
+ },
+ "Sn": {
+  "vdw": 2.17,
+  "color": "#668080"
+ },
+ "Sb": {
+  "vdw": 2.06,
+  "color": "#9E63B5"
+ },
+ "Te": {
+  "vdw": 2.06,
+  "color": "#D47A00"
+ },
+ "I": {
+  "vdw": 1.98,
+  "color": "#940094"
+ },
+ "Xe": {
+  "vdw": 2.16,
+  "color": "#429EB0"
+ },
+ "Cs": {
+  "vdw": 3.43,
+  "color": "#57178F"
+ },
+ "Ba": {
+  "vdw": 2.68,
+  "color": "#00C900"
+ },
+ "La": {
+  "vdw": 2.43,
+  "color": "#70D4FF"
+ },
+ "Ce": {
+  "vdw": 2.42,
+  "color": "#FFFFC7"
+ },
+ "Pr": {
+  "vdw": 2.4,
+  "color": "#D9FFC7"
+ },
+ "Nd": {
+  "vdw": 2.39,
+  "color": "#C7FFC7"
+ },
+ "Pm": {
+  "vdw": 2.38,
+  "color": "#A3FFC7"
+ },
+ "Sm": {
+  "vdw": 2.36,
+  "color": "#8FFFC7"
+ },
+ "Eu": {
+  "vdw": 2.35,
+  "color": "#61FFC7"
+ },
+ "Gd": {
+  "vdw": 2.34,
+  "color": "#45FFC7"
+ },
+ "Tb": {
+  "vdw": 2.33,
+  "color": "#30FFC7"
+ },
+ "Dy": {
+  "vdw": 2.31,
+  "color": "#1FFFC7"
+ },
+ "Ho": {
+  "vdw": 2.3,
+  "color": "#00FF9C"
+ },
+ "Er": {
+  "vdw": 2.29,
+  "color": "#00E675"
+ },
+ "Tm": {
+  "vdw": 2.27,
+  "color": "#00D452"
+ },
+ "Yb": {
+  "vdw": 2.26,
+  "color": "#00BF38"
+ },
+ "Lu": {
+  "vdw": 2.24,
+  "color": "#00AB24"
+ },
+ "Hf": {
+  "vdw": 2.23,
+  "color": "#4DC2FF"
+ },
+ "Ta": {
+  "vdw": 2.22,
+  "color": "#4DA6FF"
+ },
+ "W": {
+  "vdw": 2.18,
+  "color": "#2194D6"
+ },
+ "Re": {
+  "vdw": 2.16,
+  "color": "#267DAB"
+ },
+ "Os": {
+  "vdw": 2.16,
+  "color": "#266696"
+ },
+ "Ir": {
+  "vdw": 2.13,
+  "color": "#175487"
+ },
+ "Pt": {
+  "vdw": 2.13,
+  "color": "#D0D0E0"
+ },
+ "Au": {
+  "vdw": 2.14,
+  "color": "#FFD123"
+ },
+ "Hg": {
+  "vdw": 2.23,
+  "color": "#B8B8D0"
+ },
+ "Tl": {
+  "vdw": 1.96,
+  "color": "#A6544D"
+ },
+ "Pb": {
+  "vdw": 2.02,
+  "color": "#575961"
+ },
+ "Bi": {
+  "vdw": 2.07,
+  "color": "#9E4FB5"
+ },
+ "Po": {
+  "vdw": 1.97,
+  "color": "#AB5C00"
+ },
+ "At": {
+  "vdw": 2.02,
+  "color": "#754F45"
+ },
+ "Rn": {
+  "vdw": 2.2,
+  "color": "#428296"
+ },
+ "Fr": {
+  "vdw": 3.48,
+  "color": "#420066"
+ },
+ "Ra": {
+  "vdw": 2.83,
+  "color": "#007D00"
+ },
+ "Ac": {
+  "vdw": 2.47,
+  "color": "#70ABFA"
+ },
+ "Th": {
+  "vdw": 2.45,
+  "color": "#00BAFF"
+ },
+ "Pa": {
+  "vdw": 2.43,
+  "color": "#00A1FF"
+ },
+ "U": {
+  "vdw": 2.41,
+  "color": "#008FFF"
+ },
+ "Np": {
+  "vdw": 2.39,
+  "color": "#0080FF"
+ },
+ "Pu": {
+  "vdw": 2.43,
+  "color": "#006BFF"
+ },
+ "Am": {
+  "vdw": 2.44,
+  "color": "#545CF2"
+ },
+ "Cm": {
+  "vdw": 2.45,
+  "color": "#785CE3"
+ },
+ "Bk": {
+  "vdw": 2.44,
+  "color": "#8A4FE3"
+ },
+ "Cf": {
+  "vdw": 2.45,
+  "color": "#A136D4"
+ },
+ "Es": {
+  "vdw": 2.45,
+  "color": "#B31FD4"
+ },
+ "Fm": {
+  "vdw": 2.45,
+  "color": "#B31FBA"
+ },
+ "Md": {
+  "vdw": 2.46,
+  "color": "#B30DA6"
+ },
+ "No": {
+  "vdw": 2.46,
+  "color": "#BD0D87"
+ },
+ "Lr": {
+  "vdw": 2.46,
+  "color": "#C70066"
+ },
+ "Rf": {
+  "vdw": null,
+  "color": "#CC0059"
+ },
+ "Db": {
+  "vdw": null,
+  "color": "#D1004F"
+ },
+ "Sg": {
+  "vdw": null,
+  "color": "#D90045"
+ },
+ "Bh": {
+  "vdw": null,
+  "color": "#E00038"
+ },
+ "Hs": {
+  "vdw": null,
+  "color": "#E6002E"
+ },
+ "Mt": {
+  "vdw": null,
+  "color": "#EB0026"
+ },
+ "Ds": {
+  "vdw": null,
+  "color": "pink"
+ },
+ "Rg": {
+  "vdw": null,
+  "color": "pink"
+ },
+ "Cn": {
+  "vdw": null,
+  "color": "pink"
+ },
+ "Nh": {
+  "vdw": null,
+  "color": "pink"
+ },
+ "Fl": {
+  "vdw": null,
+  "color": "pink"
+ },
+ "Mc": {
+  "vdw": null,
+  "color": "pink"
+ },
+ "Lv": {
+  "vdw": null,
+  "color": "pink"
+ },
+ "Ts": {
+  "vdw": null,
+  "color": "pink"
+ },
+ "Og": {
+  "vdw": null,
+  "color": "pink"
+ }
+}
