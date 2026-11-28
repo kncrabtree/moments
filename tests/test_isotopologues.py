@@ -106,3 +106,18 @@ def test_batch_matches_single(tmp_path):
         key = (r['param'], r['unit'])
         if key in single and r['unit'] not in ('index', ''):
             assert np.isclose(float(r['H4-2']), float(single[key]), rtol=1e-12), key
+
+
+def test_auto_subs_exact_symbols(tmp_path):
+    """-a Cl must not also substitute C (symbols are matched exactly)."""
+    got = run_batch(tmp_path, 'cl-succinimide.xyz', '-a', 'Cl')
+    assert got == {subs((1, 37))}
+
+
+def test_batch_folder_plot_names(tmp_path):
+    shutil.copy(DATA / 'ocs.xyz', tmp_path / 'ocs.xyz')
+    cmd = [sys.executable, str(ROOT / 'moments.py'), 'ocs.xyz', '-q', '-m', '2-34', '-bf', 'out']
+    subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
+    names = sorted(p.name for p in (tmp_path / 'out').iterdir())
+    assert names == ['ocs1-ab.png', 'ocs1-ac.png', 'ocs1-bc.png', 'ocs1.csv',
+                     'ocs2-ab.png', 'ocs2-ac.png', 'ocs2-bc.png', 'ocs2.csv']

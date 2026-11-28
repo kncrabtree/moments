@@ -21,8 +21,8 @@ moments.py -h                                                       # full optio
 **Tests:** `python -m pytest tests` (about 20 s). `tests/test_invariance.py`, `test_physics.py` and `test_isotopologues.py` hold the property tests: invariance, limits, textbook rotor kinetics and the batch modes. `tests/test_golden.py` is the regression check:
 - It reruns the `run_examples.sh` commands with `-s` and compares them against `examples/`.
 - It also reruns the literature cases in `tests/golden/` (`cases.py`).
-- Printed output must be byte-identical; CSVs must match to rtol 1e-12. PNGs are not compared.
-- The goldens were frozen on 2026-11-27 with the PI's approval. Regenerate them (`./run_examples.sh`, `python tests/golden/regen.py`) only for an intended output change, and `git diff` the result.
+- **Golden comparison is numeric, not byte-for-byte (PI decision, 2026-11-27).** Values are matched by key, (param, unit[, isotopologue column]), at rtol 1e-10 with small absolute floors. Printed text, row order and PNGs are free to change; a missing key or a changed number fails.
+- The goldens were frozen on 2026-11-27 with the PI's approval. Regenerate them (`./run_examples.sh`, `python tests/golden/regen.py`) only for an intended change in the numbers, and `git diff` the result.
 
 `run_examples.sh` must run from the repo root with a `moments` command on PATH that runs this working tree. A useful extra check is to run `git show HEAD:moments.py` and the working copy on the same inputs and `diff -r`.
 
@@ -78,4 +78,4 @@ Sign conventions:
 
 The first rotor atom must be the rotor atom closest to the frame, and moments raises an error otherwise.
 
-Non-default choices add the angles to the other definitions to the printed output and the CSV. The default output must stay byte-identical, so check it against `git show HEAD:moments.py` as described above.
+Non-default choices add the angles to the other definitions to the printed output and the CSV. The default numbers must not change; the golden tests check this.

@@ -4809,7 +4809,7 @@ if __name__ == '__main__':
         name,atoms,_,_ = readjmol(args.filename)
         if args.autosubs is not None:
             for i,a in enumerate(atoms):
-                if a.symbol in args.autosubs:
+                if a.symbol in [s.strip() for s in args.autosubs.split(',')]:
                     k = a.element_dict['isotopes'].keys()
                     abundances = [ x['abundance'] for x in a.element_dict['isotopes'].values() if x['abundance'] is not None ]
                     mns = [ key for key in k if a.element_dict['isotopes'][key]['abundance'] is not None ]
@@ -4905,7 +4905,7 @@ if __name__ == '__main__':
         if ofbase:
             of = str(p / f'{Path(ofbase).stem}1.csv')
         if pfbase:
-            pf = str(p / f'{Path(pfbase).stem}1.png')
+            pf = str(p / f'{Path(pfbase).stem}1')
 
         df,figs,_ = moments_calc(args.filename,
                      rotor_atoms=rotor_atoms,
@@ -4924,7 +4924,7 @@ if __name__ == '__main__':
             plt.close(f)
         for n,i in enumerate(isotopes):
             of = str(p / f'{Path(ofbase).stem}{n+2}.csv') if ofbase else None
-            pf = str(p / f'{Path(pfbase).stem}{n+2}.png') if pfbase else None
+            pf = str(p / f'{Path(pfbase).stem}{n+2}') if pfbase else None
             df,figs,_ = moments_calc(args.filename,
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=args.rotor_axis_def,

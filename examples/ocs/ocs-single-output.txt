@@ -1,0 +1,37 @@
+Command: moments.py ocs.xyz > ocs-single-output.txt
+
+Initial coordinates
+Atom   Mass        X (A)         Y (A)         Z (A)
+C     12.000000    0.00000000    0.00000000    0.52499056
+O     15.994915    0.00000000    0.00000000    1.69499056
+S     31.972071    0.00000000    0.00000000   -1.04500944
+
+Principal Axis Coordinates
+Atom   Mass        a (A)         b (A)         c (A)
+C     12.000000    0.52499056    0.00000000    0.00000000
+O     15.994915    1.69499056    0.00000000    0.00000000
+S     31.972071   -1.04500944    0.00000000    0.00000000
+
+Interatomic Distance Matrix (A)
+
+        C0     O1     S2   
+C0     0.000  1.170  1.570
+O1     1.170  0.000  2.740
+S2     1.570  2.740  0.000
+
+Principal Axis Rotational Constants
+A               inf MHz
+B         6003.8665 MHz
+C         6003.8665 MHz
+------------------------
+A               inf cm-1
+B       0.200267430 cm-1
+C       0.200267430 cm-1
+
+Second moments and Inertial Defect
+Paa       84.175590592 amu A^2
+Pbb        0.000000000 amu A^2
+Pcc        0.000000000 amu A^2
+Delta      0.000000000 amu A^2
+
+Natural Abundance:      0.936165

@@ -11,6 +11,5 @@ MOMENTS = HERE.parents[1] / 'moments.py'
 
 for d, xyz, args, stem in LITERATURE:
     cmd = [sys.executable, str(MOMENTS), *literature_args(xyz, args, stem)]
-    out = subprocess.run(cmd, cwd=HERE / d, check=True, capture_output=True, text=True).stdout
-    (HERE / d / f'{stem}-output.txt').write_text(out)
+    subprocess.run(cmd, cwd=HERE / d, check=True, capture_output=True)
     print(f'{d}/{stem}')

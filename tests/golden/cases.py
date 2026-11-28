@@ -6,7 +6,8 @@ examples/. LITERATURE cases live in tests/golden/<dir>/ and were frozen on
 `python tests/golden/regen.py` only for an intended change in output.
 
 Each case: (directory, xyz file, CLI args, output stem).
-Plots are always suppressed (-s): PNGs are not part of the golden set.
+Plots are always suppressed (-s). Only the CSV numbers are golden (compared
+within tolerance by key); printed text and PNGs are not.
 """
 
 EXAMPLES = [
@@ -14,6 +15,7 @@ EXAMPLES = [
     ('acetaldehyde-subs', 'acetaldehyde.xyz', ['-r', '1,4,5,6', '-a', 'C,H,O', '-bf', 'outputs'], 'acetaldehyde'),
     ('cl-succinimide', 'cl-succinimide.xyz', [], 'cl-succinimide'),
     ('ocs', 'ocs.xyz', ['-t', '1e-8'], 'ocs'),
+    ('ocs', 'ocs.xyz', [], 'ocs'),
 ] + [
     ('ac-ala-ome', 'ac-ala-ome.xyz', ['-r', r, '-o', f'ac-ala-ome-{t}-moments.csv'], f'ac-ala-ome-{t}')
     for r, t in [('0,1,2,3', 'r0123'), ('13,14,15,16', 'r13141516'), ('17,18,19,20', 'r17181920')]

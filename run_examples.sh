@@ -27,6 +27,14 @@ do
     cd $based
 done
 
+# single-isotopologue OCS run (linear molecule) alongside the -t batch run
+echo "Running examples/ocs single"
+cd examples/ocs
+echo "Command: moments.py ocs.xyz > ocs-single-output.txt" > ocs-single-output.txt
+echo "" >> ocs-single-output.txt
+moments ocs.xyz >> ocs-single-output.txt
+cd $based
+
 for (( i=0; i<${num2}; i++ ));
 do
     d="${acarrd[$i]}"
