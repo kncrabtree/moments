@@ -83,5 +83,6 @@ The current renderer draws flat vdW/6 circles with z-order depth tricks (2D) and
   - The axis line is built from parent masses for all isotopologues.
   - F and ρ are computed exactly for rigid rotation about that line. This matches the phenol OH/OD F ratio: 0.5333 against 0.5331 required, where com-frame gave 0.5487.
   - Added the `centroid` and `normal` axis options and the rotor connectivity checks.
+- **3-atom rotors** (e.g. NH₂, or a CH₂X group as a rotor): none known in practice. `-ra auto` treats them like 2-atom rotors (`com-frame`); `principal` and `centroid` are available explicitly. Benchmark them if a case turns up.
 - **Multiple rotors:** not supported now. Consider it, since XIAM, BELGI-2tops and ERHAM inputs for two-top molecules need relative signs (now consistent with XIAM: λ points from the frame toward the rotor).
 - **Documentation to add:** F vs F0 for 2-fold tops, and the RAM b/c axis choice for D_ac/D_bc in C1 molecules.
