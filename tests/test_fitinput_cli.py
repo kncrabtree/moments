@@ -1,0 +1,81 @@
+"""The --xiam, --xiam-rep and --xiam-kinetics command-line options."""
+import pytest
+
+import rotmoments as rm
+from conftest import DATA
+from rotmoments.cli import main
+
+ACET = DATA / 'acetaldehyde.xyz'
+
+
+def acet(**kw):
+    return rm.compute(str(ACET), rotor_atoms=[1, 4, 5, 6], **kw)
+
+
+@pytest.fixture
+def acet_copy(tmp_path):
+    p = tmp_path / 'acetaldehyde.xyz'
+    p.write_text(ACET.read_text())
+    return p
+
+
+def cli(*args):
+    main([*args])
+
+
+def test_cli_default_writes_nothing(acet_copy, tmp_path):
+    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-q')
+    assert not list(tmp_path.glob('*xiam*'))
+
+
+def test_cli_xiam_default_path(acet_copy, tmp_path, capsys):
+    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '--xiam')
+    out = tmp_path / 'acetaldehyde-xiam.txt'
+    assert out.read_text() == rm.xiam_block(acet())
+    assert f'XIAM block written to {out}' in capsys.readouterr().out
+
+
+def test_cli_xiam_explicit_path_stdout_and_rep(acet_copy, tmp_path, capsys):
+    out = tmp_path / 'sub.txt'
+    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q', '--xiam', str(out), '--xiam-rep', 'IIIr')
+    assert out.read_text() == rm.xiam_block(acet(), 'IIIr')
+    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q', '--xiam', '-')
+    assert capsys.readouterr().out == rm.xiam_block(acet())
+    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q', '--xiam', '-', '--xiam-kinetics', 'exact')
+    assert capsys.readouterr().out == rm.xiam_block(acet(), kinetics='exact')
+
+
+def test_cli_rigid_and_linear(acet_copy, tmp_path, capsys):
+    cli(str(acet_copy), '-s', '-d', '-q', '--xiam', '-')
+    assert capsys.readouterr().out == rm.xiam_block(rm.compute(str(ACET)))
+    ocs = tmp_path / 'ocs.xyz'
+    ocs.write_text((DATA / 'ocs.xyz').read_text())
+    with pytest.raises(ValueError, match='linear'):
+        cli(str(ocs), '-s', '-d', '-q', '--xiam', '-')
+
+
+def test_cli_batch(acet_copy, tmp_path, capsys):
+    cli(str(acet_copy), '-r', '1,4,5,6', '-a', 'H,C', '-q', '--xiam')
+    text = (tmp_path / 'acetaldehyde-all-xiam.txt').read_text()
+    blocks = text.split('\n\n')
+    labels = [b.split('\n')[0].rsplit(', ', 1)[1] for b in blocks]
+    assert labels[0] == 'Parent' and 'C1-13' in labels
+    assert [l for l, b in zip(labels, blocks) if 'unequal masses' in b] == ['H4-2', 'H5-2', 'H6-2']
+    assert text.count('\\ representation Ir (') == len(blocks)
+    #the per-calculation files exist only with --batch-folder
+    assert not list(tmp_path.glob('*1-xiam.txt'))
+    capsys.readouterr()
+    cli(str(acet_copy), '-r', '1,4,5,6', '-a', 'C', '-q', '--xiam', '-')
+    out = capsys.readouterr().out
+    assert out.count('XIAM parameter block') == 3
+
+
+def test_cli_batch_folder_and_names(acet_copy, tmp_path):
+    folder = tmp_path / 'calcs'
+    custom = tmp_path / 'tab.csv'
+    cli(str(acet_copy), '-r', '1,4,5,6', '-a', 'C', '-q', '-s', '-bf', str(folder), '-bo', str(custom),
+        '--xiam', '--xiam-rep', 'IIr')
+    allx = (tmp_path / 'tab-xiam.txt').read_text()
+    assert allx.count('\\ representation IIr (') == 3
+    per = [(folder / f'acetaldehyde{n}-xiam.txt').read_text() for n in (1, 2, 3)]
+    assert '\n'.join(per) == allx

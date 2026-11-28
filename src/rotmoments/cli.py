@@ -5,11 +5,12 @@ from pathlib import Path
 
 import numpy as np
 
+from .fitinput import KINETICS, xiam_block, xiam_blocks, xiam_representation
 from .io import readjmol
 from .isotopologues import batch_isotopes
 from .report import print_batch_table
 from .results import moments_calc
-from .tidy import batch_table, isotopologue_label, output_paths, to_json, write_csv
+from .tidy import REPRESENTATIONS, batch_table, isotopologue_label, output_paths, to_json, write_csv
 from .elements import Atom
 
 
@@ -60,6 +61,11 @@ def main(argv=None):
     opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of the csv output file for a batch calculation; the json file is written beside it. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
     opt_group.add_argument('-bf','--batch-folder',dest='boutfolder',help='If provided, output files for each individual calculation in a batch will be generated and stored in the indidated folder. The folder will be created if it does not exist')
 
+    xiam_group = parser.add_argument_group('XIAM parameter block','Write the XIAM block-3 parameter lines (BJ BK B- and, for a rotor, F0_1 delta_1 epsil_1). Give the xyz file name before --xiam, which takes an optional PATH.')
+    xiam_group.add_argument('--xiam',dest='xiam',nargs='?',const='',metavar='PATH',help='Write the XIAM parameter block to PATH; "-" prints it to stdout. Default path: {input_filebase}-xiam.txt, or for a batch the batch output name with -xiam.txt in place of .csv (default {input_filebase}-all-xiam.txt). With --batch-folder, each calculation also gets {base}N-xiam.txt. Nothing is written unless this option is given')
+    xiam_group.add_argument('--xiam-rep',dest='xiam_rep',default='auto',choices=['auto',*REPRESENTATIONS],help='Axis representation of the XIAM block. auto (default): the right-handed representation whose z axis is nearest the rho vector (Ir for a rigid molecule); in a batch it is chosen from the parent and used for every isotopologue')
+    xiam_group.add_argument('--xiam-kinetics',dest='xiam_kinetics',default='model',choices=KINETICS,help="model (default): write F0_1, delta_1 and epsil_1 and let XIAM derive F, rho, beta and gamma with its symmetric-top model. exact: write the exact F_1, rho_1, beta_1 and gamma_1 instead")
+
     isogroup = parser.add_mutually_exclusive_group()
     isogroup.add_argument('-i','--isotopes',dest='isotopes',help='Use nonstandard isotopes. Specify as list of index-massnumber (example: -i 0-18,1-2,2-2,3-13 for ^18O,D,D,^13C, if those are the first 4 atoms in the file). Alternatively, add the mass number to the end of the respective line in the input file. Isotopes specified on the command line will supersede those specified in the input file. An atom may only appear once (if the same atom is indicated multiple times, only the last entry will be used).')
     isogroup.add_argument('-t','--threshold-subs',type=float,dest='thresholdsubs',help='Perform calculation for parent and every isotopologue whose natural abundance is above the indicated threshold. The threshold may be entered in either floating point or scientific notation. Note that the fractional abundance calculation is for the whole molecule, not the individual nucleus. For instance, for a hydrocarbon, a threshold of 0.01 will include all single-13C substitutions, while for a Cl-containing molecule it would not include any 13-C substitutions owing to the abundances of the two primary Cl isotopes. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile).')
@@ -81,6 +87,13 @@ def main(argv=None):
             except ValueError as e:
                 parser.error(str(e))
 
+    def emit_xiam(text,path):
+        """Print the block (path '-') or write it to path."""
+        if path == '-':
+            print(text,end='')
+        else:
+            Path(path).write_text(text)
+
     #construct rotor_atoms and isotopes if needed
     rotor_atoms = args.rotor_atoms
     if rotor_atoms is not None:
@@ -98,7 +111,7 @@ def main(argv=None):
                 i = l.split('-')
                 isotopes[int(i[0])]=int(i[1])
 
-        moments_calc(args.filename,
+        df,figs,_ = moments_calc(args.filename,
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=args.rotor_axis_def,
                      isotopes=isotopes,
@@ -111,6 +124,13 @@ def main(argv=None):
                      plotfile=args.plotfile,
                      bohr=args.bohr,
                      molname=args.molname)
+        close_figures(figs)
+
+        if args.xiam is not None:
+            path = args.xiam or str(Path(args.filename).with_suffix(''))+'-xiam.txt'
+            emit_xiam(xiam_block(df,args.xiam_rep,args.xiam_kinetics),path)
+            if path != '-' and not args.quiet:
+                print(f'XIAM block written to {path}')
 
     else:
         #generate a list of isotopes, perform calculation for each; collecting output.
@@ -203,6 +223,16 @@ def main(argv=None):
 
         if not args.quiet:
             print_batch_table(table)
+
+        if args.xiam is not None:
+            path = args.xiam or str(Path(boutfile).with_suffix(''))+'-xiam.txt'
+            emit_xiam(xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics),path)
+            if path != '-' and not args.quiet:
+                print(f'XIAM blocks written to {path}')
+            if ofbase:
+                rep = xiam_representation(out_dfs[0],args.xiam_kinetics) if args.xiam_rep == 'auto' else args.xiam_rep
+                for n,d in enumerate(out_dfs):
+                    emit_xiam(xiam_block(d,rep,args.xiam_kinetics),str(p / f'{ofname}{n+1}-xiam.txt'))
 
 
 if __name__ == '__main__':
