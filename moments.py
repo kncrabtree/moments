@@ -612,6 +612,17 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         axis_angles = {k : np.degrees(np.arctan2(la.norm(np.cross(v[0],rotor_axis)),abs(v[0]@rotor_axis)))
                        for k,v in axes_def.items() if k != rotor_axis_def}
 
+        #a linear (or nearly linear) group has no atom off the axis to turn; a bent C#N or C#CH
+        #that an optimization leaves a degree or two off the line has a small but nonzero moment,
+        #so the I_alpha floor below cannot catch it. The smallest real top has an atom 0.5 A or
+        #more off the axis (the hydroxyl hydrogen)
+        rel = pcoords[rotor_atoms]-axis_point
+        offset = la.norm(rel-np.outer(rel @ rotor_axis,rotor_axis),axis=1)
+        if offset.max() < 0.15:
+            raise ValueError(f'Every rotor atom lies within 0.15 A of the rotor axis (largest offset '
+                             f'{offset.max():.3f} A); a linear or nearly linear group such as C#N or C#CH '
+                             'cannot be an internal rotor.')
+
         #exact rigid-rotation kinetics about the chosen line (see rotor_kinetics)
         i_alpha,L_tors,rho,i_red = rotor_kinetics(pcoords,m,rotor_atoms,rotor_axis,axis_point)
         rho = np.where(np.abs(rho) < 1e-12, 0.0, rho)
