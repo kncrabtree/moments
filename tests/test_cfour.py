@@ -20,6 +20,7 @@ GHOST_JMOL = INPUTS / 'cfour-ghost.jmolplot'
 ISO = INPUTS / 'cfour-iso.out'
 FINDIF = INPUTS / 'cfour-findif.out'
 VPT2 = INPUTS / 'cfour-vpt2.out'
+MASSLESS = INPUTS / 'cfour-massless.out'
 
 
 def constants(source, **kw):
@@ -390,3 +391,15 @@ def test_cfour_1x_masses_read_from_zmat_are_reported_as_ignored(tmp_path):
     _, msgs = caught(read_geometry, p)
     assert len(msgs) == 1 and 'read masses from the ZMAT file' in msgs[0]
     assert 'does not print them' in msgs[0]
+
+
+def test_massless_atom_is_dropped_like_a_ghost():
+    # %isotopes counts real atoms only, so the 0 meant for the dummy landed on the first
+    # H: CFOUR keeps that atom in the table but gives it no mass.
+    g, msgs = caught(read_geometry, MASSLESS)
+    assert g.symbols == ('O', 'C', 'H') and g.dropped == ((2, 'X'), (3, 'H'))
+    assert any('mass 0 to H (atom 3)' in m for m in msgs)
+    assert any('X (atom 2), H (atom 3)' in m for m in msgs)
+    assert any('13C to atom 1; 2H to atom 2' in m and 'a mass of 0' not in m for m in msgs)
+    ratio = constants(MASSLESS, isotopes={1: 13, 2: 2}) / printed_mhz(MASSLESS, 0)
+    assert np.all(abs(ratio - 1) < 2e-6)

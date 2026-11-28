@@ -21,6 +21,8 @@ CF_JMOL = INPUTS / 'cfour-acetaldehyde.jmolplot'
 CF_GHOST = INPUTS / 'cfour-ghost.molden'
 CF_GHOST_OUT = INPUTS / 'cfour-ghost.out'
 FINDIF = INPUTS / 'cfour-findif.molden'
+MASSLESS = INPUTS / 'cfour-massless.molden'
+MASSLESS_OUT = INPUTS / 'cfour-massless.out'
 NH3_FINDIF = INPUTS / 'cfour-nh3-findif.molden'
 EXACT = INPUTS / 'cfour-exact.molden'
 ORCA_GHOST = INPUTS / 'orca-ghost.molden'
@@ -306,3 +308,44 @@ def test_cfour_signature_needs_the_whole_layout(tmp_path):
         p.write_text(text)
         g, msgs = caught(read_geometry, p)
         assert msgs == [] and g.program is None, name
+
+
+def test_massless_atom_missing_from_fr_coord_is_paired_and_dropped():
+    frames, msgs = caught(read_frames, MASSLESS)
+    assert [f.symbols for f in frames] == [('O', 'C', 'H')] * 2
+    assert frames[0].dropped == ((2, 'H'),) and frames[1].dropped == ()
+    assert len([m for m in msgs if 'mass 0' in m]) == 1 and 'H (atom 2)' in msgs[0]
+    g, msgs = caught(read_geometry, MASSLESS)
+    assert g.frame == 1 and not any('differ' in m for m in msgs)
+    out, _ = caught(read_geometry, MASSLESS_OUT)
+    assert g.symbols == out.symbols
+    assert np.allclose(angstrom(g), angstrom(out), rtol=0, atol=2e-7)
+    iso = {1: 13, 2: 2}
+    assert np.allclose(constants(MASSLESS, isotopes=iso), constants(MASSLESS_OUT, isotopes=iso),
+                       rtol=1e-6, atol=0)
+
+
+def test_massless_pairing_ignores_the_orientation_of_fr_coord(tmp_path):
+    lines = MASSLESS.read_text().splitlines()
+    k = lines.index(' [FR-COORD]')
+    for i in range(k + 1, k + 4):
+        sym, x, y, z = lines[i].split()
+        lines[i] = f'{sym} {-float(y)} {float(x)} {z}'
+    p = tmp_path / 'rot.molden'
+    p.write_text('\n'.join(lines) + '\n')
+    frames, _ = caught(read_frames, p)
+    assert frames[0].symbols == ('O', 'C', 'H') and frames[0].dropped == ((2, 'H'),)
+
+
+def test_unpairable_atom_count_still_raises(tmp_path):
+    lines = MASSLESS.read_text().splitlines()
+    k = lines.index(' [FR-COORD]')
+    lines[k + 3] = 'H 9.0 9.0 9.0'
+    p = tmp_path / 'bad.molden'
+    p.write_text('\n'.join(lines) + '\n')
+    with pytest.raises(GeometryError, match=r'\[FR-COORD\] holds 3 atoms'):
+        read_frames(p)
+    plain = molden(tmp_path, '[Atoms] AU\nO 1 8 0 0 0\nH 2 1 0 0 1\nH 3 1 0 1 0\n'
+                             '[FR-COORD]\nO 0 0 0\nH 0 0 1\n', 'plain.molden')
+    with pytest.raises(GeometryError, match=r'\[FR-COORD\] holds 2 atoms'):
+        read_frames(plain)

@@ -9,6 +9,7 @@ atomic numbers 0, 998 and 999, Gaussian's Z = -1 and 0) are removed, so atom
 indices count only real nuclei and match the `atom.<Sym><i>` keys. `READERS`
 maps a format name to its frame reader, the plug point for further formats.
 """
+import itertools
 import re
 import warnings
 from dataclasses import dataclass
@@ -476,14 +477,31 @@ _GHOST_Z_MIN = 998
 _ISOTOPE_MASS_TOL = 1e-3
 
 
-def _cfour_frame(rows, path):
+def _cfour_massless(masses, zs):
+    """Row indices of the Z-matrix atoms whose mass in the mass table is 0, else
+    an empty set. The table is ignored if it describes another molecule (`zs`
+    are the atomic numbers of the geometry rows).
+
+    A `%isotopes` or `%masses` entry of 0 on a real atom gives it no mass:
+    CFOUR keeps it in the geometry tables and the Molden [Atoms] section but
+    leaves it out of [FR-COORD].
+    """
+    if masses is None or [z for z, _ in masses] != zs:
+        return frozenset()
+    return frozenset(i for i, (z, m) in enumerate(masses) if 0 < z < _GHOST_Z_MIN and m == 0.0)
+
+
+def _cfour_frame(rows, path, masses=None):
     """(symbols, coords in bohr, dropped) of one geometry table.
 
     Rows are `ZSYM AtNr x y z`. AtNr 0 is a Z-matrix dummy, 998 and 999 are the
     ghosts GX and GH (no nucleus), and 1-118 is the element; the symbol column
-    is not consulted because CFOUR rewrites it in upper case.
+    is not consulted because CFOUR rewrites it in upper case. A real atom with
+    mass 0 in `masses` (see `_cfour_massless`) is dropped like a ghost.
     """
     syms, xyz, dropped = [], [], []
+    massless = _cfour_massless(masses, [int(r.split()[1]) for _, r in rows
+                                        if len(r.split()) == 5 and r.split()[1].isdigit()])
     for idx, (ln, row) in enumerate(rows):
         t = row.split()
         try:
@@ -494,7 +512,7 @@ def _cfour_frame(rows, path):
         except ValueError:
             raise GeometryError(f"expected 'symbol atomic-number x y z', got {row.strip()!r}",
                                 path, ln) from None
-        if z == 0 or z >= _GHOST_Z_MIN:
+        if z == 0 or z >= _GHOST_Z_MIN or idx in massless:
             dropped.append((idx, t[0]))
             continue
         try:
@@ -541,7 +559,8 @@ def _cfour_stated_isotopes(masses, symbols, zs_rows):
     ghosts included, and is ignored if it describes another molecule."""
     if masses is None or [z for z, _ in masses] != zs_rows:
         return []
-    real = [m for z, m in masses if 0 < z < _GHOST_Z_MIN]
+    real = [m for i, (z, m) in enumerate(masses)
+            if 0 < z < _GHOST_Z_MIN and i not in _cfour_massless(masses, zs_rows)]
     stated = []
     for k, (sym, mass) in enumerate(zip(symbols, real)):
         mn = _nearest_isotope(sym, mass)
@@ -581,6 +600,7 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
     except OSError as e:
         raise GeometryError(f'cannot read file ({e.strerror})', path) from e
     heads = _cfour_tables(lines)
+    masses = _cfour_masses(lines)
     frames, starts, first_zs = [], [], None
     for k, a in enumerate(heads):
         stop = heads[k + 1] if k + 1 < len(heads) else len(lines)
@@ -592,7 +612,7 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
                                     'rule', path, a + 1)
             _warn_truncated(path, a + 1, len(frames), one_based, stacklevel=4)
             break
-        frames.append(_cfour_frame(rows, path))
+        frames.append(_cfour_frame(rows, path, masses))
         starts.append(a)
         if first_zs is None:
             first_zs = [int(r.split()[1]) for _, r in rows]
@@ -606,7 +626,12 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
                       stacklevel=3)
     if 'Job has terminated with error flag' in text or 'The final electronic energy is' not in text:
         warnings.warn(GeometryWarning(f'{path}: CFOUR did not terminate normally'), stacklevel=3)
-    masses = _cfour_masses(lines)
+    gone = _cfour_massless(masses, first_zs)
+    if gone:
+        listing = ', '.join(f'{t} (atom {i})' for i, t in frames[0][2] if i in gone)
+        warnings.warn(GeometryWarning(
+            f'{path}: CFOUR gives mass 0 to {listing}; it treats a massless atom as absent '
+            '(it is left out of the Molden [FR-COORD]), so it is removed'), stacklevel=3)
     _stated_isotope_warning(path, frames[0][0],
                             _cfour_stated_isotopes(masses, frames[0][0], first_zs),
                             one_based, 'CFOUR')
@@ -640,6 +665,7 @@ _BOHR_ANGSTROM = _bohr_m * 1e10
 # the coordinates. Beyond _MOLDEN_DISPLACED_TOL they are not a finite-difference
 # displacement of each other: CFOUR's steps move a distance by about 1e-4 A,
 # while a unit mix-up moves distances by tenths of an angstrom.
+_MASSLESS_MAX = 3
 _MOLDEN_AGREE_TOL = 1e-5
 _MOLDEN_DISPLACED_TOL = 1e-2
 
@@ -764,6 +790,8 @@ def _read_molden_frames(path, units='angstrom', one_based=False):
     if 'FR-COORD' in names:
         _, _, fr_rows = sections[names.index('FR-COORD')]
         fr = _molden_table(fr_rows, path, False)
+        if fr[0] != tables[0][0] and cfour:
+            tables[0] = _drop_massless(tables[0], fr, path)
         if fr[0] != tables[0][0]:
             raise GeometryError(f'[FR-COORD] holds {len(fr[0])} atoms ({" ".join(fr[0])}) but '
                                 f'[Atoms] holds {len(tables[0][0])} ({" ".join(tables[0][0])})',
@@ -781,6 +809,44 @@ def _read_molden_frames(path, units='angstrom', one_based=False):
         out.append(Geometry(syms, (None,) * len(syms), coords, u, stem, str(path), 'molden', k,
                             len(tables), dropped, program='CFOUR' if cfour else None))
     return out
+
+
+def _drop_massless(atoms, fr, path):
+    """The [Atoms] table of a CFOUR Molden file without the massless atoms that
+    [FR-COORD] omits, or `atoms` unchanged when no such pairing exists.
+
+    CFOUR leaves an atom of mass 0 out of [FR-COORD] only. The omitted atoms are
+    those whose removal leaves the symbols of [FR-COORD] and the interatomic
+    distances closest to its own (distances do not depend on the orientation,
+    which can differ between the sections). At most _MASSLESS_MAX atoms are
+    tried, and the best pairing must agree within _MOLDEN_DISPLACED_TOL.
+    """
+    syms, xyz, dropped, unit = atoms
+    n, m = len(syms), len(fr[0])
+    if not 0 < n - m <= _MASSLESS_MAX:
+        return atoms
+    scale = _BOHR_ANGSTROM if unit == 'bohr' else 1.0
+    best = None
+    for gone in itertools.combinations(range(n), n - m):
+        keep = [i for i in range(n) if i not in gone]
+        if tuple(syms[i] for i in keep) != fr[0]:
+            continue
+        a = Geometry(fr[0], (None,) * m, xyz[keep] * scale, 'angstrom', '', '', 'molden', 0, 1)
+        b = Geometry(fr[0], (None,) * m, fr[1] * _BOHR_ANGSTROM, 'angstrom', '', '', 'molden', 0, 1)
+        d = _distance_difference(a, b)
+        if best is None or d < best[0]:
+            best = (d, gone, keep)
+    if best is None or best[0] > _MOLDEN_DISPLACED_TOL:
+        return atoms
+    _, gone, keep = best
+    rows = [r for r in range(n + len(dropped)) if r not in {k for k, _ in dropped}]
+    labels = ', '.join(f'{syms[i]} (atom {rows[i]})' for i in gone)
+    warnings.warn(GeometryWarning(
+        f'{path}: [Atoms] holds {n} atoms and [FR-COORD] {m}; CFOUR omits atoms of mass 0 from '
+        f'[FR-COORD]. Removed from [Atoms], as the atoms left unpaired when the interatomic '
+        f'distances are matched: {labels}'), stacklevel=4)
+    dropped = tuple(sorted(tuple(dropped) + tuple((rows[i], syms[i]) for i in gone)))
+    return tuple(syms[i] for i in keep), xyz[keep], dropped, unit
 
 
 def _distance_difference(g1, g2):
