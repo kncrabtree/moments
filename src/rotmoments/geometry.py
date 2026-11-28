@@ -176,7 +176,13 @@ class _Strict(Exception):
 
 
 def _strict_frames(lines):
-    """[(comment, [(lineno, line)])] for count-delimited frames, else _Strict."""
+    """([(comment, [(lineno, line)])], truncated) for count-delimited frames.
+
+    `truncated` is the (count line number, atoms declared, atom lines present)
+    of a last frame cut short by the end of the file, else None. Only a short
+    frame after at least one complete frame, with no count line or '>' after
+    it, counts as truncated; any other short frame raises _Strict.
+    """
     frames = []
     i = 0
     n_lines = len(lines)
@@ -192,6 +198,9 @@ def _strict_frames(lines):
             raise _Strict(f'frame {len(frames)} declares {n} atoms', i + 1)
         have = n_lines - (i + 2)
         if have < n:
+            tail = (ln.strip() for ln in lines[i + 2:])
+            if frames and not any(t == '>' or t.isdigit() for t in tail):
+                return frames, (i + 1, n, max(have, 0))
             raise _Strict(f'frame {len(frames)} declares {n} atoms but {max(have, 0)} '
                           'atom lines follow', i + 1)
         rows = [(i + 3 + k, lines[i + 2 + k]) for k in range(n)]
@@ -199,7 +208,7 @@ def _strict_frames(lines):
         i += 2 + n
     if not frames:
         raise _Strict('no frames', 1)
-    return frames
+    return frames, None
 
 
 def _read_xyz_frames(path, units='angstrom', one_based=False):
@@ -215,7 +224,7 @@ def _read_xyz_frames(path, units='angstrom', one_based=False):
         lines.pop()
     stem = Path(path).stem
     try:
-        frames = _strict_frames(lines)
+        frames, truncated = _strict_frames(lines)
     except _Strict as err:
         first = lines[0].split() if lines else []
         if len(lines) < 3:
@@ -234,6 +243,12 @@ def _read_xyz_frames(path, units='angstrom', one_based=False):
             stacklevel=3)
     else:
         parsed = [_parse_atoms(rows, path) for _, rows in frames]
+        if truncated is not None:
+            line, n, have = truncated
+            warnings.warn(GeometryWarning(
+                f'{path}:{line}: the last frame declares {n} atoms but only {have} atom lines '
+                f'follow; it was skipped, leaving {len(frames)} '
+                f'frame{"s" if len(frames) != 1 else ""}'), stacklevel=3)
     nframes = len(frames)
     out = []
     for k, ((comment, _), (syms, mns, coords, dropped)) in enumerate(zip(frames, parsed)):

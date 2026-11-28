@@ -240,10 +240,33 @@ def test_legacy_fallback_missing_count(tmp_path):
 
 
 def test_bad_count_in_multiframe_reports_strict_error(tmp_path):
-    p = write(tmp_path, frame_text(WATER) + '4\nc\n' + '\n'.join(WATER) + '\n')
+    p = write(tmp_path, frame_text(WATER) + '9\nc\n' + '\n'.join(WATER) + '\n'
+              + frame_text(WATER))
     with pytest.raises(GeometryError,
-                       match=r't\.xyz:6: frame 1 declares 4 atoms but 3 atom lines follow'):
+                       match=r't\.xyz:6: frame 1 declares 9 atoms but 8 atom lines follow'):
         read_geometry(p)
+
+
+@pytest.mark.parametrize('sep', ['', '>\n'])
+def test_truncated_last_frame_is_skipped(tmp_path, sep):
+    full = multi(tmp_path, sep, nframes=2)
+    cut = Path(full).read_text() + sep + '3\nE cut\nO 0 0 0.2\nH 0 0.75\n'
+    p = write(tmp_path, cut, 'cut.xyz')
+    with pytest.warns(GeometryWarning, match=r'cut\.xyz:\d+: the last frame declares 3 atoms '
+                                             r'but only 2 atom lines follow; it was skipped, '
+                                             r'leaving 2 frames'):
+        frames = read_frames(p)
+    assert [f.frame for f in frames] == [0, 1] and all(f.nframes == 2 for f in frames)
+    with pytest.warns(GeometryWarning):
+        g = read_geometry(p, frame=-1)
+    assert g.coords[0, 2] == 0.1
+
+
+def test_truncated_last_frame_with_only_its_count_line(tmp_path):
+    p = write(tmp_path, frame_text(WATER) + '3\n', 'cut.xyz')
+    with pytest.warns(GeometryWarning, match='only 0 atom lines follow'):
+        frames = read_frames(p)
+    assert len(frames) == 1
 
 
 def test_unreadable_atom_line(tmp_path):
