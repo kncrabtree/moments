@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Trim a quantum-chemistry output to an anonymous fixture.
 
-Usage: trim.py SRC DST --format {orca,cfour,molden} [--blocks I,J,...]
+Usage: trim.py SRC DST --format {orca,cfour,molden,gaussian} [--blocks I,J,...]
 
 The output holds only allowlisted lines, so nothing else of the source (paths,
 host names, user names, job settings) survives:
@@ -21,6 +21,20 @@ For `--format cfour` the output holds:
 - the `Summary of Optimization Cycle`, `Convergence criterion satisfied`,
   `@GEOPT-F`, `Job has terminated with error flag` and `The final electronic
   energy is` lines.
+
+For `--format gaussian` the output holds:
+- ` Entering Gaussian System` (the source line may carry a Link 0 path) and the
+  copyright line ` Gaussian, Inc.  All Rights Reserved.`;
+- the route line `#...` with its continuation lines;
+- each orientation table (Input, Standard, Z-Matrix) of the kept steps, from
+  its header through the third dashed rule;
+- the `IAtWgt=`, `-- Stationary point found.`, `Optimization completed.`,
+  `Optimization stopped.`, `Number of steps exceeded`, `Normal termination of
+  Gaussian` and `Error termination` lines, and the `Step number` and
+  `Rotational constants (GHZ)` lines of the kept steps.
+
+`--blocks` indexes the steps, an Input or Z-Matrix table together with the
+Standard table that follows it.
 
 For `--format molden` the output holds every `[Section]` header line and the
 rows of `[Title]`, `[Atoms]`, `[FR-COORD]` and `[Pseudo]` only; `--blocks` is
@@ -136,6 +150,53 @@ def trim_cfour(lines, blocks=None):
     return [lines[i].rstrip() for i in sorted(keep)]
 
 
+GAUSS_ORIENT = re.compile(r'^\s*(Input|Standard|Z-Matrix) orientation:\s*$')
+GAUSS_LINES = ('IAtWgt=', '-- Stationary point found', 'Optimization completed',
+               'Optimization stopped', 'Number of steps exceeded', 'Normal termination of Gaussian',
+               'Error termination')
+
+
+def trim_gaussian(lines, blocks=None):
+    heads = [(i, GAUSS_ORIENT.match(ln).group(1)) for i, ln in enumerate(lines)
+             if GAUSS_ORIENT.match(ln)]
+    steps = []
+    for i, kind in heads:
+        if kind != 'Standard' or not steps or steps[-1][1] == 'Standard':
+            steps.append([[i], kind])
+        else:
+            steps[-1][0].append(i)
+            steps[-1][1] = 'Standard'
+    n = len(steps)
+    keep_steps = set(range(n)) if blocks is None else {range(n)[b] for b in blocks}
+    keep, windows = set(), []
+    for k, (tables, _) in enumerate(steps):
+        if k in keep_steps:
+            for a in tables:
+                keep.update(range(a, _ruled_end(lines, a)))
+            end = steps[k + 1][0][0] if k + 1 < n else len(lines)
+            windows.append((tables[0], end))
+    i = 0
+    while i < len(lines):
+        s = lines[i].strip()
+        if s.startswith('#'):
+            keep.add(i)
+            while i + 1 < len(lines) and not _is_rule(lines[i + 1]):
+                i += 1
+                keep.add(i)
+        elif s.startswith(GAUSS_LINES + ('Entering Gaussian System',)) or \
+                'Gaussian, Inc.  All Rights Reserved' in lines[i]:
+            keep.add(i)
+        elif s.startswith(('Rotational constants (GHZ)', 'Step number')) and any(a <= i < b for a, b in windows):
+            keep.add(i)
+        i += 1
+    out = []
+    for i in sorted(keep):
+        s = lines[i].strip()
+        out.append(' Entering Gaussian System' if s.startswith('Entering Gaussian System')
+                   else lines[i].rstrip())
+    return out
+
+
 MOLDEN_ROWS = ('[TITLE]', '[ATOMS]', '[FR-COORD]', '[PSEUDO]')
 
 
@@ -162,7 +223,8 @@ def check_clean(lines):
         raise SystemExit(f'trimmed output still contains: {", ".join(bad)}')
 
 
-FORMATS = {'orca': trim_orca, 'cfour': trim_cfour, 'molden': trim_molden}
+FORMATS = {'orca': trim_orca, 'cfour': trim_cfour, 'molden': trim_molden,
+           'gaussian': trim_gaussian}
 
 
 def main(argv=None):

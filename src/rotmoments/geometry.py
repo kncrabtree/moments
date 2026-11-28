@@ -1,13 +1,15 @@
 """Molecular geometries: the Geometry record and its readers.
 
-`read_geometry` and `read_frames` read xyz and allxyz files and program
-outputs. Atom identifiers in xyz files follow `elements.parse_atom_token`.
-Dummy atoms (X, XX) and ghost atoms (ORCA `Sym : x y z` and the labels GH, GX
-and Bq in xyz files, a zero nuclear charge in ORCA's A.U. table) are removed,
-so atom indices count only real nuclei and match the `atom.<Sym><i>` keys.
-`READERS` maps a format name to its frame reader, the plug point for further
-formats.
+`read_geometry` and `read_frames` read xyz and allxyz files and the geometries
+of ORCA, CFOUR and Gaussian outputs and of Molden files. Atom identifiers in
+xyz files follow `elements.parse_atom_token`. Dummy atoms (X, XX) and ghost
+atoms (ORCA `Sym : x y z` and the labels GH, GX and Bq in xyz files, a zero
+nuclear charge in ORCA's A.U. table, CFOUR's atomic numbers 0, 998 and 999,
+Gaussian's Z = -1 and 0) are removed, so atom indices count only real nuclei
+and match the `atom.<Sym><i>` keys. `READERS` maps a format name to its frame
+reader, the plug point for further formats.
 """
+import re
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
@@ -100,7 +102,7 @@ def detect_format(path):
     if len(first) == 1 and first[0].isdigit():
         found.append('xyz')
     if len(found) == 1:
-        return found[0] if found[0] in ('xyz', 'orca', 'cfour', 'molden') else _unsupported(found[0], path)
+        return found[0] if found[0] in READERS else _unsupported(found[0], path)
     what = 'matches several formats' if found else 'matches no known format'
     raise GeometryError(f"cannot tell the format from the extension {ext!r} or the contents "
                         f"({what}); pass the input format explicitly", path)
@@ -735,8 +737,152 @@ def _read_molden_frames(path, units='angstrom', one_based=False):
     return out
 
 
+_GAUSS_ORIENT = re.compile(r'^\s*(Input|Standard|Z-Matrix) orientation:\s*$')
+_GAUSS_STATIONARY = '-- Stationary point found.'
+
+
+def _gaussian_table(rows, path):
+    """(symbols, coords, dropped) of one orientation table.
+
+    Rows are `center Z [type] x y z`. Z = -1 is a Z-matrix dummy and Z = 0 a Bq
+    ghost; both are dropped, recorded by their 0-based row in the table. Z = -2
+    is a periodic-system translation vector, which has no molecular geometry.
+    """
+    syms, xyz, dropped = [], [], []
+    for idx, (ln, row) in enumerate(rows):
+        t = row.split()
+        try:
+            if len(t) not in (5, 6):
+                raise ValueError
+            z = int(t[1])
+            x = [float(v) for v in t[-3:]]
+        except ValueError:
+            raise GeometryError("expected 'center atomic-number [type] x y z', got "
+                                f'{row.strip()!r}', path, ln) from None
+        if z == -2:
+            raise GeometryError('translation vectors (periodic system) are not supported',
+                                path, ln)
+        if z in (-1, 0):
+            dropped.append((idx, 'X' if z == -1 else 'Bq'))
+            continue
+        try:
+            if z < 0:
+                raise ValueError(f'atomic number {z} is not an element')
+            sym = parse_atom_token(str(z))[0]
+        except ValueError as e:
+            raise GeometryError(str(e), path, ln) from e
+        syms.append(sym)
+        xyz.append(x)
+    if not syms:
+        raise GeometryError('no atoms in the frame', path, rows[0][0] if rows else None)
+    return tuple(syms), np.asarray(xyz, dtype=np.float64).reshape(-1, 3), tuple(dropped)
+
+
+def _gaussian_steps(lines, path):
+    """([(start line index, (symbols, coords, dropped))], truncated header or None).
+
+    An Input or Z-Matrix orientation table starts a step; a Standard table
+    that follows it before the next step starts supplies the step's
+    coordinates (the dummies and ghosts stay those of the first table). A
+    Standard table with no table before it starts a step of its own.
+    """
+    heads = [(i, _GAUSS_ORIENT.match(ln).group(1)) for i, ln in enumerate(lines)
+             if _GAUSS_ORIENT.match(ln)]
+    steps, truncated = [], None
+    for k, (a, kind) in enumerate(heads):
+        stop = heads[k + 1][0] if k + 1 < len(heads) else len(lines)
+        rows, complete = _ruled_table(lines[:stop], a, path=path)
+        if not complete:
+            if k + 1 < len(heads):
+                raise GeometryError(f'{kind} orientation table at line {a + 1} is not closed '
+                                    'by a dashed rule', path, a + 1)
+            truncated = a + 1
+            break
+        syms, coords, dropped = _gaussian_table(rows, path)
+        if kind != 'Standard' or not steps or steps[-1][2] == 'Standard':
+            steps.append([a, (syms, coords, dropped), kind])
+            continue
+        start, (paired, _, first_dropped), first_kind = steps[-1]
+        if len(syms) != len(paired):
+            raise GeometryError(f'the Standard orientation table at line {a + 1} has '
+                                f'{len(syms)} atoms but the {first_kind} table before it has '
+                                f'{len(paired)} (without dummies and ghosts)', path, a + 1)
+        steps[-1] = [start, (syms, coords, first_dropped), 'Standard']
+    return [(s, f) for s, f, _ in steps], truncated
+
+
+def _gaussian_stated_isotopes(lines, symbols, dropped):
+    """[(atom index, mass number)] for the atoms of the first `IAtWgt=` listing
+    whose mass number is not the most abundant isotope's. The listing is
+    ignored when its length matches neither the real atoms nor all table rows."""
+    nums, seen = [], False
+    for ln in lines:
+        if ln.strip().startswith('IAtWgt='):
+            seen = True
+            nums += [int(v) for v in ln.split('=', 1)[1].split()]
+        elif seen:
+            break
+    n = len(symbols)
+    if len(nums) == n + len(dropped):
+        gone = {i for i, _ in dropped}
+        nums = [v for i, v in enumerate(nums) if i not in gone]
+    elif len(nums) != n:
+        return []
+    return [(k, mn) for k, (sym, mn) in enumerate(zip(symbols, nums))
+            if mn != elements[sym]['default']]
+
+
+def _read_gaussian_frames(path, units='angstrom', one_based=False):
+    """Every geometry step of a Gaussian log.
+
+    Each step takes its Standard orientation when printed, else its Input or
+    Z-Matrix orientation; both give the same rotational constants to the
+    six-decimal print. `converged_frame` is the last step that starts before
+    the last `Stationary point found` line (Gaussian reprints that geometry
+    after it). Isotopes in the `IAtWgt=` listing are not read (see
+    _stated_isotope_warning).
+    """
+    try:
+        with open(path, 'r', errors='replace') as f:
+            lines = f.read().splitlines()
+    except OSError as e:
+        raise GeometryError(f'cannot read file ({e.strerror})', path) from e
+    steps, truncated = _gaussian_steps(lines, path)
+    if truncated is not None:
+        _warn_truncated(path, truncated, len(steps), one_based, stacklevel=4)
+    if not steps:
+        raise GeometryError("no geometry found (looked for 'Input orientation', 'Standard "
+                            "orientation', 'Z-Matrix orientation')", path)
+    text = '\n'.join(lines)
+    ends = [ln.strip() for ln in lines
+            if ln.strip().startswith(('Normal termination', 'Error termination'))]
+    if 'Optimization stopped' in text or 'Number of steps exceeded' in text:
+        warnings.warn(GeometryWarning(f'{path}: the geometry optimization did not finish'),
+                      stacklevel=3)
+    if not ends or not ends[-1].startswith('Normal termination') or \
+            any(e.startswith('Error termination') for e in ends):
+        warnings.warn(GeometryWarning(f'{path}: Gaussian did not terminate normally'),
+                      stacklevel=3)
+    syms0, _, dropped0 = steps[0][1]
+    _stated_isotope_warning(path, syms0, _gaussian_stated_isotopes(lines, syms0, dropped0),
+                            one_based, 'Gaussian')
+    marks = [i for i, ln in enumerate(lines) if _GAUSS_STATIONARY in ln]
+    converged = None
+    if marks:
+        before = [k for k, (a, _) in enumerate(steps) if a < marks[-1]]
+        converged = before[-1] if before else None
+    stem = Path(path).stem
+    out = []
+    for k, (_, (syms, coords, dropped)) in enumerate(steps):
+        coords.flags.writeable = False
+        out.append(Geometry(syms, (None,) * len(syms), coords, 'angstrom', stem, str(path),
+                            'gaussian', k, len(steps), dropped, converged))
+    return out
+
+
 READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames,
-           'cfour': _read_cfour_frames, 'molden': _read_molden_frames}
+           'cfour': _read_cfour_frames, 'molden': _read_molden_frames,
+           'gaussian': _read_gaussian_frames}
 # Program-output formats and the program named in messages about their numbering.
 PROGRAM_FORMATS = {'orca': 'ORCA', 'cfour': 'CFOUR', 'molden': "the Molden file",
                    'gaussian': 'Gaussian', 'fchk': 'Gaussian'}
