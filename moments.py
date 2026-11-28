@@ -4994,6 +4994,8 @@ if __name__ == '__main__':
                         this_row += list([ f' {x: >12.6g} ' for x in row[2:2+len(cols)] ])
                     elif row.unit == 'index':
                         this_row += list([ f' {str(x)[1:-1]: >12} ' for x in row[2:2+len(cols)] ])
+                    elif isinstance(row[2],str):
+                        this_row += list([ f' {x: >12} ' for x in row[2:2+len(cols)] ])
                     else:
                         this_row += list([ f' {x: >12.6g} ' for x in row[2:2+len(cols)] ])
                     this_row.append(row.unit)
