@@ -80,7 +80,7 @@ def erham_iscd(text):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='Moments Calculator',description='Computes rotational constants and optionally internal rotation constants from xyz coordinates.',epilog='For additional documentation, see https://github.com/kncrabtree/moments.\nAuthor: Kyle N. Crabtree, kncrabtree@ucdavis.edu')
 
-    parser.add_argument('filename',help='Name of the input geometry file (xyz, JMOLplot format)')
+    parser.add_argument('filename',help='Name of the input geometry file: xyz or JMOLplot, or the output of ORCA, CFOUR or Gaussian (log, fchk), or a Molden file')
 
     opt_group = parser.add_argument_group('Input/output options')
     opt_group.add_argument('-b','--bohr',dest='bohr',action='store_true',help='Atomic coordinates in the input file are in Bohr (xyz input only; other formats state their units)')

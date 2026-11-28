@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Trim a quantum-chemistry output to an anonymous fixture.
 
-Usage: trim.py SRC DST --format {orca,cfour,molden,gaussian} [--blocks I,J,...]
+Usage: trim.py SRC DST --format {orca,cfour,molden,gaussian,fchk} [--blocks I,J,...]
 
 The output holds only allowlisted lines, so nothing else of the source (paths,
 host names, user names, job settings) survives:
@@ -35,6 +35,12 @@ For `--format gaussian` the output holds:
 
 `--blocks` indexes the steps, an Input or Z-Matrix table together with the
 Standard table that follows it.
+
+For `--format fchk` the output holds a constant title line, the job-type line
+(line 2) and the sections `Number of atoms`, `Charge`, `Multiplicity`, `Atomic
+numbers`, `Nuclear charges`, `Current cartesian coordinates`, `Integer atomic
+weights` and `Real atomic weights` with their values; `--blocks` is not
+accepted.
 
 For `--format molden` the output holds every `[Section]` header line and the
 rows of `[Title]`, `[Atoms]`, `[FR-COORD]` and `[Pseudo]` only; `--blocks` is
@@ -197,6 +203,23 @@ def trim_gaussian(lines, blocks=None):
     return out
 
 
+FCHK_SECTIONS = ('Number of atoms', 'Charge', 'Multiplicity', 'Atomic numbers', 'Nuclear charges',
+                 'Current cartesian coordinates', 'Integer atomic weights', 'Real atomic weights')
+
+
+def trim_fchk(lines, blocks=None):
+    if blocks is not None:
+        raise SystemExit('--blocks does not apply to fchk')
+    out, on = ['Title Card Required'], False
+    out += [ln.rstrip() for ln in lines[1:2]]
+    for ln in lines[2:]:
+        if ln[:1].isalpha():
+            on = ln[:40].strip() in FCHK_SECTIONS
+        if on:
+            out.append(ln.rstrip())
+    return out
+
+
 MOLDEN_ROWS = ('[TITLE]', '[ATOMS]', '[FR-COORD]', '[PSEUDO]')
 
 
@@ -224,7 +247,7 @@ def check_clean(lines):
 
 
 FORMATS = {'orca': trim_orca, 'cfour': trim_cfour, 'molden': trim_molden,
-           'gaussian': trim_gaussian}
+           'gaussian': trim_gaussian, 'fchk': trim_fchk}
 
 
 def main(argv=None):

@@ -1,13 +1,13 @@
 """Molecular geometries: the Geometry record and its readers.
 
-`read_geometry` and `read_frames` read xyz and allxyz files and the geometries
-of ORCA, CFOUR and Gaussian outputs and of Molden files. Atom identifiers in
-xyz files follow `elements.parse_atom_token`. Dummy atoms (X, XX) and ghost
-atoms (ORCA `Sym : x y z` and the labels GH, GX and Bq in xyz files, a zero
-nuclear charge in ORCA's A.U. table, CFOUR's atomic numbers 0, 998 and 999,
-Gaussian's Z = -1 and 0) are removed, so atom indices count only real nuclei
-and match the `atom.<Sym><i>` keys. `READERS` maps a format name to its frame
-reader, the plug point for further formats.
+`read_geometry` and `read_frames` read xyz and allxyz files, the geometries of
+ORCA, CFOUR and Gaussian outputs, Gaussian formatted checkpoint files and
+Molden files. Atom identifiers in xyz files follow `elements.parse_atom_token`.
+Dummy atoms (X, XX) and ghost atoms (ORCA `Sym : x y z` and the labels GH, GX
+and Bq in xyz files, a zero nuclear charge in ORCA's A.U. table, CFOUR's
+atomic numbers 0, 998 and 999, Gaussian's Z = -1 and 0) are removed, so atom
+indices count only real nuclei and match the `atom.<Sym><i>` keys. `READERS`
+maps a format name to its frame reader, the plug point for further formats.
 """
 import re
 import warnings
@@ -80,7 +80,7 @@ def detect_format(path):
     if ext == '.molden':
         return 'molden'
     if ext in ('.fchk', '.fch'):
-        return _unsupported('fchk', path)
+        return 'fchk'
     try:
         with open(path, 'r', errors='replace') as f:
             head = [next(f, '') for _ in range(_SNIFF_LINES)]
@@ -102,14 +102,10 @@ def detect_format(path):
     if len(first) == 1 and first[0].isdigit():
         found.append('xyz')
     if len(found) == 1:
-        return found[0] if found[0] in READERS else _unsupported(found[0], path)
+        return found[0]
     what = 'matches several formats' if found else 'matches no known format'
     raise GeometryError(f"cannot tell the format from the extension {ext!r} or the contents "
                         f"({what}); pass the input format explicitly", path)
-
-
-def _unsupported(fmt, path):
-    raise GeometryError(f"{fmt} input is not supported yet", path)
 
 
 def _atom_line(tokens, path, lineno):
@@ -880,9 +876,89 @@ def _read_gaussian_frames(path, units='angstrom', one_based=False):
     return out
 
 
+def _fchk_section(lines, name):
+    """(header line index, header tokens after the name, [(line number, line)] of the
+    section's value lines), or None when the section is absent. A section
+    starts at a line whose first 40 characters are `name` and ends at the next
+    line that begins with a letter."""
+    for i, ln in enumerate(lines):
+        if ln[:40].strip() == name:
+            j = i + 1
+            while j < len(lines) and not lines[j][:1].isalpha():
+                j += 1
+            return i, ln[40:].split(), [(k + 1, lines[k]) for k in range(i + 1, j)]
+    return None
+
+
+def _fchk_values(lines, name, kind, path, expected=None):
+    """The values of the array section `name` ('Atomic numbers' is `I N= n`) as
+    ints or floats, checked against its declared length and `expected`."""
+    sec = _fchk_section(lines, name)
+    if sec is None:
+        return None
+    i, head, rows = sec
+    try:
+        if len(head) != 3 or head[1] != 'N=':
+            raise ValueError
+        n = int(head[2])
+        vals = [kind(v) for _, ln in rows for v in ln.split()]
+    except ValueError:
+        raise GeometryError(f'{name!r} is not a well-formed array section', path, i + 1) from None
+    if expected is not None and n != expected:
+        raise GeometryError(f'{name!r} declares N={n} values but the geometry needs {expected}',
+                            path, i + 1)
+    if len(vals) != n:
+        raise GeometryError(f'{name!r} declares N={n} values, found {len(vals)}', path, i + 1)
+    return vals
+
+
+def _read_fchk_frames(path, units='angstrom', one_based=False):
+    """The one geometry of a Gaussian formatted checkpoint file, in bohr.
+
+    The element comes from `Atomic numbers`; a nonpositive value (a ghost or
+    dummy) is an error because how an fchk writes those is not known.
+    `Integer atomic weights` are not read (see _stated_isotope_warning).
+    """
+    try:
+        with open(path, 'r', errors='replace') as f:
+            lines = f.read().splitlines()
+    except OSError as e:
+        raise GeometryError(f'cannot read file ({e.strerror})', path) from e
+    sec = _fchk_section(lines, 'Number of atoms')
+    if sec is None:
+        raise GeometryError("no geometry found (looked for 'Number of atoms', 'Atomic numbers', "
+                            "'Current cartesian coordinates')", path)
+    try:
+        natoms = int(sec[1][-1])
+    except (IndexError, ValueError):
+        raise GeometryError("'Number of atoms' has no integer value", path, sec[0] + 1) from None
+    zs = _fchk_values(lines, 'Atomic numbers', int, path, natoms)
+    xyz = _fchk_values(lines, 'Current cartesian coordinates', float, path, 3 * natoms)
+    for name, vals in (('Atomic numbers', zs), ('Current cartesian coordinates', xyz)):
+        if vals is None:
+            raise GeometryError(f'no geometry found (the {name!r} section is missing)', path)
+    syms = []
+    for k, z in enumerate(zs):
+        if z <= 0:
+            raise GeometryError(f'atom {k} has atomic number {z}; ghost and dummy atoms in a '
+                                'formatted checkpoint file are not supported', path)
+        try:
+            syms.append(parse_atom_token(str(z))[0])
+        except ValueError as e:
+            raise GeometryError(str(e), path) from e
+    weights = _fchk_values(lines, 'Integer atomic weights', int, path)
+    if weights is not None and len(weights) == natoms:
+        _stated_isotope_warning(path, syms, [(k, w) for k, (s, w) in enumerate(zip(syms, weights))
+                                             if w != elements[s]['default']], one_based, 'Gaussian')
+    coords = np.asarray(xyz, dtype=np.float64).reshape(-1, 3)
+    coords.flags.writeable = False
+    return [Geometry(tuple(syms), (None,) * natoms, coords, 'bohr', Path(path).stem, str(path),
+                     'fchk', 0, 1)]
+
+
 READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames,
            'cfour': _read_cfour_frames, 'molden': _read_molden_frames,
-           'gaussian': _read_gaussian_frames}
+           'gaussian': _read_gaussian_frames, 'fchk': _read_fchk_frames}
 # Program-output formats and the program named in messages about their numbering.
 PROGRAM_FORMATS = {'orca': 'ORCA', 'cfour': 'CFOUR', 'molden': "the Molden file",
                    'gaussian': 'Gaussian', 'fchk': 'Gaussian'}
@@ -901,8 +977,6 @@ def read_frames(path, input_format=None, units='angstrom', one_based=False):
         raise ValueError(f'input_format must be one of {INPUT_FORMATS}, got {input_format!r}')
     if units == 'bohr' and fmt != 'xyz':
         raise ValueError(f'--bohr applies only to xyz input; {fmt} files state their units')
-    if fmt not in READERS:
-        _unsupported(fmt, path)
     return READERS[fmt](path, units, int(bool(one_based)))
 
 

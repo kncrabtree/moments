@@ -314,3 +314,147 @@ def test_trim_refuses_a_leaking_route(tmp_path):
     src.write_text(' Entering Gaussian System\n #p hf/sto-3g extra=/home/someone/x/y\n')
     with pytest.raises(SystemExit, match='still contains'):
         trim.main([str(src), str(tmp_path / 'dst'), '--format', 'gaussian'])
+
+
+FCHK = INPUTS / 'gaussian-dvb-opt.fchk'
+FCHK_NOSYM = INPUTS / 'gaussian-dvb-nosym.fchk'
+BOHR = 0.529177210544
+
+
+def fchk_text(tmp_path, old=None, new=None, name='t.fchk'):
+    text = FCHK.read_text()
+    if old is not None:
+        assert old in text
+        text = text.replace(old, new, 1)
+    p = tmp_path / name
+    p.write_text(text)
+    return p
+
+
+def test_fchk_reads_one_bohr_frame():
+    g, msgs = caught(read_geometry, FCHK)
+    assert msgs == []
+    assert (g.format, g.units, g.nframes, g.frame, g.natoms) == ('fchk', 'bohr', 1, 0, 20)
+    assert g.name == 'gaussian-dvb-opt' and g.mass_numbers == (None,) * 20
+    assert g.symbols[:6] == ('C',) * 5 + ('H',) and g.coords[0, 0] == pytest.approx(0.509177602)
+    assert not g.coords.flags.writeable
+
+
+def test_fchk_agrees_with_the_log():
+    f = read_geometry(FCHK)
+    last = read_geometry(OPT)
+    assert f.symbols == last.symbols
+    assert np.allclose(f.coords * BOHR, last.coords, rtol=0, atol=1e-6)
+    assert np.allclose(constants(FCHK), constants(OPT), rtol=5e-7, atol=0)
+    assert np.allclose(constants(FCHK_NOSYM), constants(NOSYM), rtol=5e-7, atol=0)
+
+
+def test_fchk_frame_selection():
+    assert read_geometry(FCHK, frame=-1).frame == 0
+    with pytest.raises(GeometryError, match='frame 1 requested but the file has 1 frame '):
+        read_geometry(FCHK, frame=1)
+
+
+def test_fchk_bohr_flag_is_rejected():
+    with pytest.raises(ValueError, match='applies only to xyz'):
+        read_geometry(FCHK, units='bohr')
+
+
+def test_fchk_detected_by_extension_and_content(tmp_path):
+    assert detect_format(FCHK) == 'fchk'
+    p = tmp_path / 'check.dat'
+    p.write_text(FCHK.read_text())
+    assert detect_format(p) == 'fchk'
+
+
+def test_fchk_atom_count_mismatch_names_the_section(tmp_path):
+    p = fchk_text(tmp_path, 'Atomic numbers                             I   N=          20',
+                  'Atomic numbers                             I   N=          19')
+    with pytest.raises(GeometryError, match=r"t\.fchk:\d+: 'Atomic numbers' declares N=19"):
+        read_geometry(p)
+    p = fchk_text(tmp_path, 'Current cartesian coordinates              R   N=          60',
+                  'Current cartesian coordinates              R   N=          57')
+    with pytest.raises(GeometryError, match="'Current cartesian coordinates' declares N=57"):
+        read_geometry(p)
+
+
+def test_fchk_short_section_names_the_section(tmp_path):
+    lines = FCHK.read_text().splitlines()
+    k = next(i for i, ln in enumerate(lines) if ln.startswith('Current cartesian'))
+    lines[k + 1] = ' '.join(lines[k + 1].split()[:4])
+    p = tmp_path / 's.fchk'
+    p.write_text('\n'.join(lines) + '\n')
+    with pytest.raises(GeometryError, match=r"'Current cartesian coordinates' declares N=60 "
+                                            r"values, found 59"):
+        read_geometry(p)
+
+
+def test_fchk_zero_atomic_number_raises(tmp_path):
+    p = fchk_text(tmp_path, '           6           6           6           6           6           1',
+                  '           0           6           6           6           6           1')
+    with pytest.raises(GeometryError, match='atom 0 has atomic number 0'):
+        read_geometry(p)
+
+
+def test_fchk_missing_sections_raise(tmp_path):
+    p = tmp_path / 'e.fchk'
+    p.write_text('Title\nJob\nCharge                                     I                0\n')
+    with pytest.raises(GeometryError, match='no geometry found'):
+        read_geometry(p)
+    lines = [ln for ln in FCHK.read_text().splitlines() if not ln.startswith('Atomic numbers')]
+    p.write_text('\n'.join(lines) + '\n')
+    with pytest.raises(GeometryError, match="the 'Atomic numbers' section is missing"):
+        read_geometry(p)
+
+
+def test_fchk_stated_isotopes_are_ignored_with_a_matching_i_spec(tmp_path):
+    lines = FCHK.read_text().splitlines()
+    k = next(i for i, ln in enumerate(lines) if ln.startswith('Integer atomic weights'))
+    vals = lines[k + 1].split()
+    vals[0] = '13'
+    lines[k + 1] = ''.join(f'{v:>12}' for v in vals)
+    p = tmp_path / 'iso.fchk'
+    p.write_text('\n'.join(lines) + '\n')
+    g, msgs = caught(read_geometry, p)
+    assert g.mass_numbers == (None,) * 20
+    assert len(msgs) == 1 and '13C to atom 0' in msgs[0] and '-i 0-13' in msgs[0]
+    _, msgs = caught(read_geometry, FCHK)
+    assert msgs == []
+
+
+def test_fchk_cli_end_to_end(tmp_path):
+    p = tmp_path / 'dvb.fchk'
+    p.write_text(FCHK.read_text())
+    proc = subprocess.run([sys.executable, str(ROOT / 'moments.py'), str(p), '-s', '-q'],
+                          cwd=tmp_path, capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    table_ = read_csv(tmp_path / 'dvb-moments.csv')
+    assert table_.metadata['input_format'] == 'fchk' and table_.metadata['input_units'] == 'bohr'
+
+
+def test_trim_keeps_only_allowlisted_fchk_lines(tmp_path):
+    trim = load_trim()
+    src = tmp_path / 'src.fchk'
+    src.write_text('\n'.join([
+        'A title with /home/someone/secret/dir in it',
+        'SP        RHF                                                         STO-3G',
+        'Number of atoms                            I                1',
+        'Info1-9                                    I   N=           9',
+        '           1           2           3           4           5           6',
+        '           7           8           9',
+        'Atomic numbers                             I   N=           1',
+        '           8',
+        'Route                                      C   N=           1',
+        '#p hf/sto-3g',
+        'Current cartesian coordinates              R   N=           3',
+        '  0.00000000E+00  0.00000000E+00  1.00000000E+00',
+        'Integer atomic weights                     I   N=           1',
+        '          16']) + '\n')
+    dst = tmp_path / 'dst.fchk'
+    assert trim.main([str(src), str(dst), '--format', 'fchk']) == 0
+    text = dst.read_text()
+    assert text.splitlines()[0] == 'Title Card Required'
+    assert 'secret' not in text and 'Info1-9' not in text and '#p' not in text
+    assert read_geometry(dst).symbols == ('O',)
+    with pytest.raises(SystemExit, match='blocks'):
+        trim.main([str(src), str(dst), '--format', 'fchk', '--blocks', '0'])
