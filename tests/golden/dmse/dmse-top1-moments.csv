@@ -16,10 +16,10 @@ F0,155.6553616962868,GHz,CAM Rotor Rotational Constant (XIAM)
 F0,5.192103988696299,cm-1,CAM Rotor Rotational Constant
 I_alpha,3.2467818835655864,amu A^2,Rotor Moment of Inertia about the rotor axis
 Rotor axis,principal,,Rotor axis definition
-angle(com-frame),3.79890799225161,deg,Angle between principal and com-frame rotor axes
-angle(bond),3.8902488341299657,deg,Angle between principal and bond rotor axes
-angle(centroid),1.2613975539819773,deg,Angle between principal and centroid rotor axes
-angle(normal),0.22699855455092277,deg,Angle between principal and normal rotor axes
+angle(com-frame),3.7989079922515665,deg,Angle between principal and com-frame rotor axes
+angle(bond),3.8902488341299244,deg,Angle between principal and bond rotor axes
+angle(centroid),1.2613975539818651,deg,Angle between principal and centroid rotor axes
+angle(normal),0.22699855454953954,deg,Angle between principal and normal rotor axes
 lambda_a,0.7884978468378024,,Direction Cosine of Rotor
 lambda_b,-0.6150375155485635,,Direction Cosine of Rotor
 lambda_c,0.0,,Direction Cosine of Rotor
@@ -30,7 +30,7 @@ r,0.9380622478464865,,r Parameter for F Calculation
 rho,0.06339072977854938,,Magnitude of rho Vector
 F,165932.87071686922,MHz,RAM Torsion-Rotational Constant
 F (XIAM model),165932.87071686922,MHz,F0/r with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
-rho model angle,0.0,deg,Angle between exact rho and the XIAM-model rho
+rho model angle,1.205802014617213e-13,deg,Angle between exact rho and the XIAM-model rho
 A_ram,10466.946914812526,MHz,RAM Rotational Constant
 B_ram,7760.455865290995,MHz,RAM Rotational Constant
 C_ram,4550.702059341117,MHz,RAM Rotational Constant

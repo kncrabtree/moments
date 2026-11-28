@@ -21,7 +21,7 @@ EX = ROOT / 'examples'
 
 RTOL = 1e-10
 # absolute floors for values that are round-off limited near zero
-ATOL = {'deg': 1e-5, 'rad': 1e-8, 'MHz': 1e-6, 'GHz': 1e-9, 'cm-1': 1e-10,
+ATOL = {'deg': 1e-8, 'rad': 1e-8, 'MHz': 1e-6, 'GHz': 1e-9, 'cm-1': 1e-10,
         'amu A^2': 1e-9, '': 1e-10, 'amu': 1e-10}
 
 

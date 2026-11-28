@@ -113,6 +113,12 @@ def vec_align(vec1,vec2):
         return np.eye(3)
 
 
+def vec_angle(u,v):
+    """Angle between vectors u and v (rad). atan2 keeps full precision near
+    0 and pi, where arccos of the dot product does not."""
+    return np.arctan2(la.norm(np.cross(u,v)),np.dot(u,v))
+
+
 def xiam_angles(lam,rho,tol=1e-10):
     """
     XIAM/CAM angles for one axis representation.
@@ -126,9 +132,9 @@ def xiam_angles(lam,rho,tol=1e-10):
     """
     lam = np.where(np.abs(lam) < tol, 0.0, lam)
     rho = np.where(np.abs(rho) < tol*max(1.0,la.norm(rho)), 0.0, rho)
-    delta = np.arccos(np.clip(lam[2]/la.norm(lam),-1.,1.))
+    delta = np.arctan2(np.hypot(lam[0],lam[1]),lam[2])
     epsilon = np.arctan2(lam[1],lam[0])
-    beta = np.arccos(np.clip(rho[2]/la.norm(rho),-1.,1.))
+    beta = np.arctan2(np.hypot(rho[0],rho[1]),rho[2])
     gamma = np.arctan2(rho[1],rho[0])
     return delta,epsilon,beta,gamma
 
@@ -575,7 +581,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         rotor_axis /= la.norm(rotor_axis)
 
         #angles between the chosen axis and the other definitions (deg)
-        axis_angles = {k : np.degrees(np.arccos(np.clip(abs(v[0]@rotor_axis),0.,1.)))
+        axis_angles = {k : np.degrees(np.arctan2(la.norm(np.cross(v[0],rotor_axis)),abs(v[0]@rotor_axis)))
                        for k,v in axes_def.items() if k != rotor_axis_def}
 
         #exact rigid-rotation kinetics about the chosen line (see rotor_kinetics)
@@ -588,7 +594,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         #symmetric-top (XIAM) model: rho parallel to lambda_g*I_alpha/I_g.
         #Report how far the exact rho is from it.
         rho_sym = rotor_axis*i_alpha/pmoi
-        rho_model_angle = np.degrees(np.arccos(np.clip(rho@rho_sym/(la.norm(rho)*la.norm(rho_sym)),-1.,1.)))
+        rho_model_angle = np.degrees(vec_angle(rho,rho_sym))
         F_sym = amuMHz/(i_alpha*(1-i_alpha*np.sum(rotor_axis**2/pmoi)))
 
         rho_norm = rho/np.sqrt(np.sum(rho**2))

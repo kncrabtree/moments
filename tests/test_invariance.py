@@ -16,15 +16,12 @@ CASES = [
 
 
 # Round-off limits that are not relative to the value itself:
-# - angles computed with arccos lose precision near 0 deg (~1e-6 deg);
 # - small off-diagonal RAM constants carry round-off of order 1e-12 of A.
-ABS_TOL = {'deg': 1e-5, 'MHz': 1e-6, 'GHz': 1e-9, 'cm-1': 1e-6 / 29979.2458}
+ABS_TOL = {'MHz': 1e-6, 'GHz': 1e-9, 'cm-1': 1e-6 / 29979.2458}
 
 
 def abs_tol(k, atol):
     p, u = k
-    if u == 'deg' and (p == 'rho model angle' or p.startswith('angle(')):
-        return ABS_TOL['deg']
     if p.startswith('D_') and u in ABS_TOL:
         return ABS_TOL[u]
     return atol

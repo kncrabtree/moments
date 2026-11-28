@@ -16,7 +16,7 @@ F0,616.8139647302609,GHz,CAM Rotor Rotational Constant (XIAM)
 F0,20.574699205083434,cm-1,CAM Rotor Rotational Constant
 I_alpha,0.8193378187479269,amu A^2,Rotor Moment of Inertia about the rotor axis
 Rotor axis,bond,,Rotor axis definition
-angle(com-frame),2.209414381373024,deg,Angle between bond and com-frame rotor axes
+angle(com-frame),2.209414381372984,deg,Angle between bond and com-frame rotor axes
 lambda_a,0.9990934087675667,,Direction Cosine of Rotor
 lambda_b,-0.042571828210730765,,Direction Cosine of Rotor
 lambda_c,0.0,,Direction Cosine of Rotor
@@ -27,7 +27,7 @@ r,0.9554085277955309,,r Parameter for F Calculation
 rho,0.015141001419435267,,Magnitude of rho Vector
 F,645602.3227607893,MHz,RAM Torsion-Rotational Constant
 F (XIAM model),622528.2685558081,MHz,F0/r with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
-rho model angle,54.397914592336306,deg,Angle between exact rho and the XIAM-model rho
+rho model angle,54.39791459233632,deg,Angle between exact rho and the XIAM-model rho
 A_ram,3600.251459769493,MHz,RAM Rotational Constant
 B_ram,4693.0667365767895,MHz,RAM Rotational Constant
 C_ram,1794.4856443462008,MHz,RAM Rotational Constant
@@ -44,16 +44,16 @@ D_ac,0.0,cm-1,RAM Off-Diagonal Rotational Constant
 BJIr,2.2102202769764445,GHz,XIAM (Bx+By)/2 (Ir representation)
 BKIr,3.457143009763151,GHz,XIAM Bz-(Bx+By)/2 (Ir representation)
 B-Ir,0.4157346326302436,GHz,XIAM (Bx-By)/2 (Ir representation)
-dIr,0.0425846979599596,rad,CAM delta angle (Ir representation)
+dIr,0.042584697959960574,rad,CAM delta angle (Ir representation)
 eIr,3.141592653589793,rad,CAM epsilon angle (Ir representation)
-bIr,0.019740856838064574,rad,CAM beta angle (Ir representation)
+bIr,0.019740856838066416,rad,CAM beta angle (Ir representation)
 gIr,3.141592653589793,rad,CAM gamma angle (Ir representation)
 BJIr,0.07372501268782566,cm-1,XIAM (Bx+By)/2 (Ir representation)
 BKIr,0.11531787800222616,cm-1,XIAM Bz-(Bx+By)/2 (Ir representation)
 B-Ir,0.013867414657584334,cm-1,XIAM (Bx-By)/2 (Ir representation)
-dIr,2.439923464945052,deg,CAM delta angle (Ir representation)
+dIr,2.4399234649451076,deg,CAM delta angle (Ir representation)
 eIr,180.0,deg,CAM epsilon angle (Ir representation)
-bIr,1.1310677807930714,deg,CAM beta angle (Ir representation)
+bIr,1.1310677807931768,deg,CAM beta angle (Ir representation)
 gIr,180.0,deg,CAM gamma angle (Ir representation)
 BJIIr,3.7309244655428984,GHz,XIAM (Bx+By)/2 (IIr representation)
 BKIIr,-1.1049695559362103,GHz,XIAM Bz-(Bx+By)/2 (IIr representation)
@@ -86,16 +86,16 @@ gIIIr,-1.1310677807931768,deg,CAM gamma angle (IIIr representation)
 BJIl,2.2102202769764445,GHz,XIAM (Bx+By)/2 (Il representation)
 BKIl,3.457143009763151,GHz,XIAM Bz-(Bx+By)/2 (Il representation)
 B-Il,-0.4157346326302436,GHz,XIAM (Bx-By)/2 (Il representation)
-dIl,0.0425846979599596,rad,CAM delta angle (Il representation)
+dIl,0.042584697959960574,rad,CAM delta angle (Il representation)
 eIl,-1.5707963267948966,rad,CAM epsilon angle (Il representation)
-bIl,0.019740856838064574,rad,CAM beta angle (Il representation)
+bIl,0.019740856838066416,rad,CAM beta angle (Il representation)
 gIl,-1.5707963267948966,rad,CAM gamma angle (Il representation)
 BJIl,0.07372501268782566,cm-1,XIAM (Bx+By)/2 (Il representation)
 BKIl,0.11531787800222616,cm-1,XIAM Bz-(Bx+By)/2 (Il representation)
 B-Il,-0.013867414657584334,cm-1,XIAM (Bx-By)/2 (Il representation)
-dIl,2.439923464945052,deg,CAM delta angle (Il representation)
+dIl,2.4399234649451076,deg,CAM delta angle (Il representation)
 eIl,-90.0,deg,CAM epsilon angle (Il representation)
-bIl,1.1310677807930714,deg,CAM beta angle (Il representation)
+bIl,1.1310677807931768,deg,CAM beta angle (Il representation)
 gIl,-90.0,deg,CAM gamma angle (Il representation)
 BJIIl,3.7309244655428984,GHz,XIAM (Bx+By)/2 (IIl representation)
 BKIIl,-1.1049695559362103,GHz,XIAM Bz-(Bx+By)/2 (IIl representation)

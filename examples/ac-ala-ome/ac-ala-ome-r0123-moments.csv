@@ -16,10 +16,10 @@ F0,160.4411336876941,GHz,CAM Rotor Rotational Constant (XIAM)
 F0,5.351740159110143,cm-1,CAM Rotor Rotational Constant
 I_alpha,3.1499341647578714,amu A^2,Rotor Moment of Inertia about the rotor axis
 Rotor axis,principal,,Rotor axis definition
-angle(com-frame),2.605259170144377,deg,Angle between principal and com-frame rotor axes
-angle(bond),2.8073524051653473,deg,Angle between principal and bond rotor axes
-angle(centroid),1.4460656909308125,deg,Angle between principal and centroid rotor axes
-angle(normal),0.3064513167269975,deg,Angle between principal and normal rotor axes
+angle(com-frame),2.605259170144292,deg,Angle between principal and com-frame rotor axes
+angle(bond),2.8073524051654903,deg,Angle between principal and bond rotor axes
+angle(centroid),1.44606569093114,deg,Angle between principal and centroid rotor axes
+angle(normal),0.3064513167291919,deg,Angle between principal and normal rotor axes
 lambda_a,0.7141760180779305,,Direction Cosine of Rotor
 lambda_b,0.6838233351285771,,Direction Cosine of Rotor
 lambda_c,0.14945989942449855,,Direction Cosine of Rotor
@@ -30,7 +30,7 @@ r,0.988365372997339,,r Parameter for F Calculation
 rho,0.013735026935868925,,Magnitude of rho Vector
 F,162329.78013094157,MHz,RAM Torsion-Rotational Constant
 F (XIAM model),162329.78013094157,MHz,F0/r with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
-rho model angle,0.0,deg,Angle between exact rho and the XIAM-model rho
+rho model angle,1.6861493574288195e-14,deg,Angle between exact rho and the XIAM-model rho
 A_ram,2907.8067709893035,MHz,RAM Rotational Constant
 B_ram,777.920926765158,MHz,RAM Rotational Constant
 C_ram,603.4858432130164,MHz,RAM Rotational Constant
@@ -61,7 +61,7 @@ gIr,10.981859890035333,deg,CAM gamma angle (Ir representation)
 BJIIr,1.8069958128531498,GHz,XIAM (Bx+By)/2 (IIr representation)
 BKIIr,-1.1317738975919718,GHz,XIAM Bz-(Bx+By)/2 (IIr representation)
 B-IIr,-1.2075038686332131,GHz,XIAM (Bx-By)/2 (IIr representation)
-dIIr,0.8178064972824654,rad,CAM delta angle (IIr representation)
+dIIr,0.8178064972824655,rad,CAM delta angle (IIr representation)
 eIIr,1.3644976548776686,rad,CAM epsilon angle (IIr representation)
 bIIr,1.3597025571259735,rad,CAM beta angle (IIr representation)
 gIIr,1.529201724898881,rad,CAM gamma angle (IIr representation)
@@ -103,7 +103,7 @@ gIl,79.01814010996466,deg,CAM gamma angle (Il representation)
 BJIIl,1.8069958128531498,GHz,XIAM (Bx+By)/2 (IIl representation)
 BKIIl,-1.1317738975919718,GHz,XIAM Bz-(Bx+By)/2 (IIl representation)
 B-IIl,1.2075038686332131,GHz,XIAM (Bx-By)/2 (IIl representation)
-dIIl,0.8178064972824654,rad,CAM delta angle (IIl representation)
+dIIl,0.8178064972824655,rad,CAM delta angle (IIl representation)
 eIIl,0.20629867191722812,rad,CAM epsilon angle (IIl representation)
 bIIl,1.3597025571259735,rad,CAM beta angle (IIl representation)
 gIIl,0.041594601896015666,rad,CAM gamma angle (IIl representation)
@@ -117,14 +117,14 @@ gIIl,2.3831951391685497,deg,CAM gamma angle (IIl representation)
 BJIIIl,1.8448607983737706,GHz,XIAM (Bx+By)/2 (IIIl representation)
 BKIIIl,-1.245368854153834,GHz,XIAM Bz-(Bx+By)/2 (IIIl representation)
 B-IIIl,-1.1696388831125923,GHz,XIAM (Bx-By)/2 (IIIl representation)
-dIIIl,1.4207743126122434,rad,CAM delta angle (IIIl representation)
+dIIIl,1.4207743126122436,rad,CAM delta angle (IIIl representation)
 eIIIl,0.8071062671334261,rad,CAM epsilon angle (IIIl representation)
 bIIIl,1.5301255436652972,rad,CAM beta angle (IIIl representation)
 gIIIl,1.3595252047981126,rad,CAM gamma angle (IIIl representation)
 BJIIIl,0.06153793229760872,cm-1,XIAM (Bx+By)/2 (IIIl representation)
 BKIIIl,-0.0415410335023783,cm-1,XIAM Bz-(Bx+By)/2 (IIIl representation)
 B-IIIl,-0.0390149535754029,cm-1,XIAM (Bx-By)/2 (IIIl representation)
-dIIIl,81.40437175328219,deg,CAM delta angle (IIIl representation)
+dIIIl,81.4043717532822,deg,CAM delta angle (IIIl representation)
 eIIIl,46.24378272530371,deg,CAM epsilon angle (IIIl representation)
 bIIIl,87.66973577718208,deg,CAM beta angle (IIIl representation)
 gIIIl,77.89505637659074,deg,CAM gamma angle (IIIl representation)
