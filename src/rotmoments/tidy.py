@@ -86,8 +86,7 @@ def _build_params():
     q['F_xiam_model'] = ('MHz', 'F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)')
     q['rho_model_angle'] = ('deg', 'Angle between the exact rho and the XIAM-model rho')
     q['axis_angle_a'] = ('deg', 'Angle between the rotor axis line and the a axis, in [0, 90]')
-    q['rho_angle_a'] = ('deg', 'Angle between the rho line and the a axis, in [0, 90]')
-    q['theta_ram'] = ('deg', 'Angle of the PAM-RAM rotation: arccos(R_aa), the RAM a axis from the PAM a axis')
+    q['theta_ram'] = ('deg', 'Angle between the rho line (the RAM a axis) and the principal a axis, arccos(R_aa), in [0, 90]')
     for k in ('A_ram', 'B_ram', 'C_ram'):
         q[k] = ('MHz', 'RAM rotational constant')
     for k in ('D_ab', 'D_bc', 'D_ac'):
@@ -222,7 +221,6 @@ def to_record(result):
         v[p + 'F_xiam_model'] = rot.F_xiam_model
         v[p + 'rho_model_angle'] = rot.rho_model_angle
         v[p + 'axis_angle_a'] = rot.axis_angle_a
-        v[p + 'rho_angle_a'] = rot.rho_angle_a
         v[p + 'theta_ram'] = rot.theta_ram
         v[p + 'A_ram'] = rot.A_ram
         v[p + 'B_ram'] = rot.B_ram

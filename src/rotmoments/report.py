@@ -201,7 +201,6 @@ def _print_rotor(result,rot,number=None):
     print(f'rho_b      {rho[1]: 10.7f}')
     print(f'rho_c      {rho[2]: 10.7f}')
     print(f'|rho|      {rot.rho_magnitude: 10.7f}')
-    print(f'angle (rho, a)   {rot.rho_angle_a: 8.4f} deg')
     print(f'angle to XIAM-model rho {rot.rho_model_angle: 10.4f} deg   (F XIAM model {rot.F_xiam_model: >12.4f} MHz)')
 
     print('\nRAM frame: a along rho (rho_a >= 0), the minimal rotation from the principal axes.')
@@ -209,7 +208,7 @@ def _print_rotor(result,rot,number=None):
     print('R (PAM to RAM)')
     for row in rot.ram_rotation:
         print('  '+' '.join(f'{col: 12.9f}' for col in row))
-    print(f'theta_RAM  {rot.theta_ram: 10.5f} deg   (angle between the RAM a axis and the principal a axis)')
+    print(f'theta_RAM  {rot.theta_ram: 10.5f} deg   (angle between the rho line, the RAM a axis, and the principal a axis)')
 
     print('\nRho axis system parameters (BELGI, RAM36)')
     print(f'rho       {rot.rho_magnitude: >12.9f}')

@@ -100,7 +100,6 @@ rho_a       0.0134185
 rho_b       0.0028779
 rho_c       0.0005585
 |rho|       0.0137350
-angle (rho, a)    12.3239 deg
 angle to XIAM-model rho     0.0000 deg   (F XIAM model  162329.7801 MHz)
 
 RAM frame: a along rho (rho_a >= 0), the minimal rotation from the principal axes.
@@ -109,7 +108,7 @@ R (PAM to RAM)
    0.976956591 -0.209529515 -0.040659572
    0.209529515  0.977792827 -0.004309341
    0.040659572 -0.004309341  0.999163765
-theta_RAM    12.32391 deg   (angle between the RAM a axis and the principal a axis)
+theta_RAM    12.32391 deg   (angle between the rho line, the RAM a axis, and the principal a axis)
 
 Rho axis system parameters (BELGI, RAM36)
 rho        0.013735027

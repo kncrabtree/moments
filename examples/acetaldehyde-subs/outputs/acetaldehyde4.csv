@@ -40,8 +40,7 @@ rotor1.F,228729.091345639,MHz,"Internal-rotation constant F, exact kinetics, oth
 rotor1.F_xiam_model,228729.091345639,MHz,F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
 rotor1.rho_model_angle,4.794033358451149e-15,deg,Angle between the exact rho and the XIAM-model rho
 rotor1.axis_angle_a,23.67283733389873,deg,"Angle between the rotor axis line and the a axis, in [0, 90]"
-rotor1.rho_angle_a,4.2979123492664915,deg,"Angle between the rho line and the a axis, in [0, 90]"
-rotor1.theta_ram,4.2979123492664915,deg,"Angle of the PAM-RAM rotation: arccos(R_aa), the RAM a axis from the PAM a axis"
+rotor1.theta_ram,4.2979123492664915,deg,"Angle between the rho line (the RAM a axis) and the principal a axis, arccos(R_aa), in [0, 90]"
 rotor1.A_ram,55968.756513278,MHz,RAM rotational constant
 rotor1.B_ram,9901.01603815261,MHz,RAM rotational constant
 rotor1.C_ram,8668.790186182032,MHz,RAM rotational constant

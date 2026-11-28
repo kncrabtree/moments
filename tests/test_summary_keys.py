@@ -49,9 +49,9 @@ def test_rotor_summary_keys_acetaldehyde():
     assert v['rotor1.F'] == pytest.approx(amuMHz / v['rotor1.I_red'], rel=1e-12)
     assert v['rotor1.axis_angle_a'] == pytest.approx(np.degrees(np.arccos(abs(v['rotor1.lambda_a']))), abs=1e-9)
     rho = np.array([v[f'rotor1.rho_{k}'] for k in 'abc'])
-    assert v['rotor1.rho_angle_a'] == pytest.approx(np.degrees(np.arccos(abs(rho[0]) / np.linalg.norm(rho))), abs=1e-9)
     # the minimal rotation takes a onto the rho line, so R_aa = cos of that line's angle to a
-    assert v['rotor1.theta_ram'] == pytest.approx(v['rotor1.rho_angle_a'], abs=1e-9)
+    assert v['rotor1.theta_ram'] == pytest.approx(np.degrees(np.arccos(abs(rho[0]) / np.linalg.norm(rho))), abs=1e-9)
+    assert 'rotor1.rho_angle_a' not in v
     assert v['rotor1.theta_ram'] == pytest.approx(np.degrees(np.arccos(r.rotors[0].ram_rotation[0, 0])), abs=1e-12)
     # acetaldehyde: rho 4.3 degrees from a (the RAM rotation matrix of the report)
     assert v['rotor1.theta_ram'] == pytest.approx(4.3239, abs=1e-3)
@@ -60,10 +60,10 @@ def test_rotor_summary_keys_acetaldehyde():
 def test_rotor_summary_keys_per_rotor():
     v = values(str(DMSE), rotor_atoms=[[1, 2, 3, 4], [5, 6, 7, 8]])
     for n in (1, 2):
-        for k in ('I_red', 'axis_angle_a', 'rho_angle_a', 'theta_ram'):
+        for k in ('I_red', 'axis_angle_a', 'theta_ram'):
             assert f'rotor{n}.{k}' in v
         assert v[f'rotor{n}.I_red'] == pytest.approx(v[f'rotor{n}.r'] * v[f'rotor{n}.I_alpha'], rel=1e-12)
-        assert 0 <= v[f'rotor{n}.axis_angle_a'] <= 90 and 0 <= v[f'rotor{n}.rho_angle_a'] <= 90
+        assert 0 <= v[f'rotor{n}.axis_angle_a'] <= 90 and 0 <= v[f'rotor{n}.theta_ram'] <= 90
     # I_red of the coupled matrix diagonal is the same quantity
     assert v['coupling.I_red.1.1'] == pytest.approx(v['rotor1.I_red'], rel=1e-12)
 

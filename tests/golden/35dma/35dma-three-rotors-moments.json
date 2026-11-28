@@ -259,10 +259,6 @@
       "value": 78.44255947986244,
       "unit": "deg"
     },
-    "rotor1.rho_angle_a": {
-      "value": 71.958042359478,
-      "unit": "deg"
-    },
     "rotor1.theta_ram": {
       "value": 71.95804235947799,
       "unit": "deg"
@@ -367,10 +363,6 @@
       "value": 41.5057811005912,
       "unit": "deg"
     },
-    "rotor2.rho_angle_a": {
-      "value": 29.054497461442967,
-      "unit": "deg"
-    },
     "rotor2.theta_ram": {
       "value": 29.054497461442967,
       "unit": "deg"
@@ -473,10 +465,6 @@
     },
     "rotor3.axis_angle_a": {
       "value": 35.32462837307139,
-      "unit": "deg"
-    },
-    "rotor3.rho_angle_a": {
-      "value": 23.985246582653915,
       "unit": "deg"
     },
     "rotor3.theta_ram": {

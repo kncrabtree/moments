@@ -236,10 +236,6 @@
           "value": 46.93567542327618,
           "unit": "deg"
         },
-        "rotor1.rho_angle_a": {
-          "value": 12.96188107218659,
-          "unit": "deg"
-        },
         "rotor1.theta_ram": {
           "value": 12.96188107218659,
           "unit": "deg"
@@ -1007,10 +1003,6 @@
         },
         "rotor1.axis_angle_a": {
           "value": 46.56463547201575,
-          "unit": "deg"
-        },
-        "rotor1.rho_angle_a": {
-          "value": 12.593347245086635,
           "unit": "deg"
         },
         "rotor1.theta_ram": {
@@ -1782,10 +1774,6 @@
           "value": 46.92299541718044,
           "unit": "deg"
         },
-        "rotor1.rho_angle_a": {
-          "value": 12.871135315807598,
-          "unit": "deg"
-        },
         "rotor1.theta_ram": {
           "value": 12.871135315807598,
           "unit": "deg"
@@ -2553,10 +2541,6 @@
         },
         "rotor1.axis_angle_a": {
           "value": 46.932747575421295,
-          "unit": "deg"
-        },
-        "rotor1.rho_angle_a": {
-          "value": 12.980794463465429,
           "unit": "deg"
         },
         "rotor1.theta_ram": {
@@ -3328,10 +3312,6 @@
           "value": 46.970845040226685,
           "unit": "deg"
         },
-        "rotor1.rho_angle_a": {
-          "value": 12.953090097377562,
-          "unit": "deg"
-        },
         "rotor1.theta_ram": {
           "value": 12.953090097377533,
           "unit": "deg"
@@ -4101,10 +4081,6 @@
           "value": 46.98552025695659,
           "unit": "deg"
         },
-        "rotor1.rho_angle_a": {
-          "value": 12.77785686162677,
-          "unit": "deg"
-        },
         "rotor1.theta_ram": {
           "value": 12.777856861626741,
           "unit": "deg"
@@ -4872,10 +4848,6 @@
         },
         "rotor1.axis_angle_a": {
           "value": 46.92198780140916,
-          "unit": "deg"
-        },
-        "rotor1.rho_angle_a": {
-          "value": 13.203373243360625,
           "unit": "deg"
         },
         "rotor1.theta_ram": {

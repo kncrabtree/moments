@@ -107,14 +107,9 @@ class RotorResult:
         return line_angle_a(self.axis)
 
     @property
-    def rho_angle_a(self):
-        """Angle (deg, in [0, 90]) between the rho line and the a axis."""
-        return line_angle_a(self.rho)
-
-    @property
     def theta_ram(self):
-        """Angle (deg) of the PAM-to-RAM rotation: arccos of R_aa, the angle between the
-        RAM a axis and the principal a axis."""
+        """Angle (deg) between the rho line (the RAM a axis) and the principal a axis:
+        arccos of R_aa, in [0, 90]."""
         return float(np.degrees(np.arccos(np.clip(self.ram_rotation[0,0],-1.0,1.0))))
 
     @property

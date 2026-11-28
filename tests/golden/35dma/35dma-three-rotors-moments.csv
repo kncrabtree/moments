@@ -40,8 +40,7 @@ rotor1.F,161944.55505221456,MHz,"Internal-rotation constant F, exact kinetics, o
 rotor1.F_xiam_model,161944.55505221456,MHz,F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
 rotor1.rho_model_angle,2.7731503231303557e-13,deg,Angle between the exact rho and the XIAM-model rho
 rotor1.axis_angle_a,78.44255947986244,deg,"Angle between the rotor axis line and the a axis, in [0, 90]"
-rotor1.rho_angle_a,71.958042359478,deg,"Angle between the rho line and the a axis, in [0, 90]"
-rotor1.theta_ram,71.95804235947799,deg,"Angle of the PAM-RAM rotation: arccos(R_aa), the RAM a axis from the PAM a axis"
+rotor1.theta_ram,71.95804235947799,deg,"Angle between the rho line (the RAM a axis) and the principal a axis, arccos(R_aa), in [0, 90]"
 rotor1.A_ram,1154.7044252197477,MHz,RAM rotational constant
 rotor1.B_ram,1678.1606404710374,MHz,RAM rotational constant
 rotor1.C_ram,679.7494958834554,MHz,RAM rotational constant
@@ -67,8 +66,7 @@ rotor2.F,162246.00759879206,MHz,"Internal-rotation constant F, exact kinetics, o
 rotor2.F_xiam_model,162246.00759879206,MHz,F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
 rotor2.rho_model_angle,1.4316962245993538e-14,deg,Angle between the exact rho and the XIAM-model rho
 rotor2.axis_angle_a,41.5057811005912,deg,"Angle between the rotor axis line and the a axis, in [0, 90]"
-rotor2.rho_angle_a,29.054497461442967,deg,"Angle between the rho line and the a axis, in [0, 90]"
-rotor2.theta_ram,29.054497461442967,deg,"Angle of the PAM-RAM rotation: arccos(R_aa), the RAM a axis from the PAM a axis"
+rotor2.theta_ram,29.054497461442967,deg,"Angle between the rho line (the RAM a axis) and the principal a axis, arccos(R_aa), in [0, 90]"
 rotor2.A_ram,1587.5287161434783,MHz,RAM rotational constant
 rotor2.B_ram,1245.3363490098336,MHz,RAM rotational constant
 rotor2.C_ram,679.7494964209284,MHz,RAM rotational constant
@@ -94,8 +92,7 @@ rotor3.F,159099.74696856257,MHz,"Internal-rotation constant F, exact kinetics, o
 rotor3.F_xiam_model,159099.74696856257,MHz,F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
 rotor3.rho_model_angle,2.115822905603114e-13,deg,Angle between the exact rho and the XIAM-model rho
 rotor3.axis_angle_a,35.32462837307139,deg,"Angle between the rotor axis line and the a axis, in [0, 90]"
-rotor3.rho_angle_a,23.985246582653915,deg,"Angle between the rho line and the a axis, in [0, 90]"
-rotor3.theta_ram,23.985246582653883,deg,"Angle of the PAM-RAM rotation: arccos(R_aa), the RAM a axis from the PAM a axis"
+rotor3.theta_ram,23.985246582653883,deg,"Angle between the rho line (the RAM a axis) and the principal a axis, arccos(R_aa), in [0, 90]"
 rotor3.A_ram,1633.2602145183052,MHz,RAM rotational constant
 rotor3.B_ram,1199.6048512920943,MHz,RAM rotational constant
 rotor3.C_ram,679.749495763841,MHz,RAM rotational constant

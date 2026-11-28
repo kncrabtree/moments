@@ -200,7 +200,6 @@ def check_rotor(rec, bs, n, molecular):
     for k in 'abc':
         assert agree(row(rho, f'rho_{k}')[0], rec[p + f'rho_{k}'], 7)
     assert agree(row(rho, '|rho|')[0], rec[p + 'rho'], 7)
-    assert agree(row(rho, 'angle (rho, a)')[0], rec[p + 'rho_angle_a'], 4)
     ang, fm = nums([l for l in rho if l.startswith('angle to XIAM-model rho')][0])
     assert agree(ang, rec[p + 'rho_model_angle'], 4) and agree(fm, rec[p + 'F_xiam_model'], 4)
     ram = next(b for b in bs if b[0].startswith('RAM frame'))
