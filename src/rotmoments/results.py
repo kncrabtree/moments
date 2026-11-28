@@ -158,7 +158,7 @@ class Result:
     abundance: fractional natural abundance of this isotopologue
     rotors: tuple of RotorResult in input order, empty if no rotor was given
     input_file: the path of the input file as given to compute
-    input_format: the reader format name ('xyz', 'orca-out', ...), '' if unknown
+    input_format: the reader format name ('xyz', 'orca', ...), '' if unknown
     input_frame: 0-based index of the frame read from the input file, None if unknown
     input_units: 'angstrom' or 'bohr', the units of the input coordinates
     coupling: TorsionCoupling of two or more rotors, else None
