@@ -26,7 +26,8 @@ ACET_BLOCK = """\
 ! cm-1 (MHz divided by 29979.2458) for the CM-1 units line; paste inside the CSTE namelist group, after any earlier values of the same names
 ! top: rotor atoms 1 4 5 6; axis principal; I_alpha 3.191302 amu A^2; exact kinetics F 230823.9395 MHz
 ! rho 0.331378528; angle to the nearest principal plane 0.000002 deg
-! RAM frame: a along rho; c along principal axis c, the normal of the plane of the top (the rotmoments RAM frame when that is c)
+! symmetry: mirror plane containing the top axis, normal along principal axis c; largest atom deviation 3.5e-04 A (tolerance 0.01 A)
+! RAM frame: a along rho; c along principal axis c, the normal of the mirror plane (the rotmoments RAM frame when that is c)
 ! not written (no static term in BELGI-Cs): D_ac 0.002026 MHz and D_bc -0.000150 MHz
 ! not set: V3 and all higher-order and distortion terms
   OA     =      1.887358839720943,
@@ -112,6 +113,24 @@ def acetaldehyde_with_he(tmp_path, d):
     return path
 
 
+
+def sym_acetaldehyde(tmp_path, shift=0.0, extra=()):
+    """Acetaldehyde made exactly Cs (the plane z = 0 of the file; H5 and H6 mirror images),
+    with H5 moved by shift A along x, parallel to the plane, and extra atoms (symbol, xyz)."""
+    syms, xyz = read_xyz(ACET)
+    xyz = xyz.copy()
+    xyz[:5, 2] = 0.0
+    h = (xyz[5] + xyz[6] * [1, 1, -1]) / 2
+    xyz[5], xyz[6] = h, h * [1, 1, -1]
+    xyz[5, 0] += shift
+    path = tmp_path / f'sym{shift}-{len(extra)}.xyz'
+    return write_xyz(path, syms + [e[0] for e in extra], np.vstack([xyz] + [e[1] for e in extra]), name='sym')
+
+
+def symmetry_line(text):
+    return next(l for l in text.split('\n') if l.startswith('! symmetry: '))
+
+
 # ---- values and frames
 
 def test_acetaldehyde_block():
@@ -178,8 +197,8 @@ def test_abc_fixtures(case, ref):
 def test_c1_frames_give_the_same_principal_constants():
     res = calc(TAPE5, TAPE5_ROTOR)
     abc = abc_of(res)
-    tm = tensor(rm.belgi_block(res, 'c1'))
-    tr = tensor(rm.belgi_block(res, 'c1', c1_frame='reduced'))
+    tm = tensor(rm.belgi_block(res, 'c1', c1_frame='minimal'))
+    tr = tensor(rm.belgi_block(res, 'c1'))
     for T in (tm, tr):
         assert np.sort(np.linalg.eigvalsh(T * CM))[::-1] == pytest.approx(abc, rel=1e-12)
     assert tr[1, 2] == 0.0
@@ -189,13 +208,15 @@ def test_c1_frames_give_the_same_principal_constants():
     assert tr[0, 1] ** 2 + tr[0, 2] ** 2 == pytest.approx(tm[0, 1] ** 2 + tm[0, 2] ** 2, rel=1e-10)
     #the tensor is fixed only up to a rotation about a, which leaves every level unchanged but moves
     #the D's (and their product) continuously, so the two frames write different numbers
-    assert rm.belgi_block(res, 'c1', c1_frame='reduced') != rm.belgi_block(res, 'c1')
+    assert rm.belgi_block(res, 'c1', c1_frame='reduced') != rm.belgi_block(res, 'c1', c1_frame='minimal')
+    #the reduced frame is the default
+    assert rm.belgi_block(res) == rm.belgi_block(res, c1_frame='reduced')
 
 
 def test_c1_minimal_frame_is_the_ram_frame():
     res = calc(TAPE5, TAPE5_ROTOR)
     v = rm.to_record(res).values
-    d = entries(rm.belgi_block(res))
+    d = entries(rm.belgi_block(res, c1_frame='minimal'))
     assert d['DAB'] == pytest.approx(v['rotor1.D_ab'] / CM, rel=1e-10)
     assert d['DACI'] == pytest.approx(v['rotor1.D_ac'] / CM, rel=1e-10)
     assert d['DBCI'] == pytest.approx(v['rotor1.D_bc'] / CM, rel=1e-10)
@@ -244,12 +265,111 @@ def test_planar_cs_top_without_he(tmp_path):
     assert rm.belgi_variant(calc(path, rotor)) == 'cs'
 
 
+
+def test_symmetry_line():
+    assert symmetry_line(rm.belgi_block(acet())) == (
+        '! symmetry: mirror plane containing the top axis, normal along principal axis c; '
+        'largest atom deviation 3.5e-04 A (tolerance 0.01 A)')
+    for text in (rm.belgi_block(calc(TAPE5, TAPE5_ROTOR)), rm.belgi_block(calc(TAPE5, TAPE5_ROTOR), 'cs')):
+        assert symmetry_line(text) == ('! symmetry: no mirror plane of this isotopologue contains the top axis '
+                                       '(atom tolerance 0.01 A)')
+    #a forced c1 block still reports the plane
+    assert 'normal along principal axis c' in symmetry_line(rm.belgi_block(acet(), 'c1'))
+
+
+@pytest.mark.parametrize('isotopes, variant', [
+    ({}, 'cs'), ({0: 13}, 'cs'), ({1: 13}, 'cs'), ({2: 18}, 'cs'), ({3: 2}, 'cs'), ({4: 2}, 'cs'),
+    ({5: 2}, 'c1'), ({6: 2}, 'c1'), ({5: 2, 6: 2}, 'cs'), ({4: 2, 5: 2}, 'c1')])
+def test_isotopologue_keeps_or_breaks_the_plane(isotopes, variant):
+    #acetaldehyde's plane holds every atom but H5 and H6, which are mirror images
+    res = acet(isotopes=isotopes)
+    assert rm.belgi_variant(res) == variant
+    text = rm.belgi_block(res)
+    assert f'BELGI-{variant.capitalize()}' in text.split('\n')[0]
+    assert 'warning: cs forced' not in text
+
+
+def test_exactly_symmetric_structure(tmp_path):
+    res = calc(sym_acetaldehyde(tmp_path), ROTOR)
+    line = symmetry_line(rm.belgi_block(res))
+    assert 'normal along principal axis c' in line
+    dev = float(re.search(r'deviation (\S+) A', line).group(1))
+    assert dev < 1e-9
+    #the Cs frame then drops only round-off
+    assert re.search(r'D_ac -?0\.000000 MHz and D_bc -?0\.000000 MHz', rm.belgi_block(res))
+
+
+@pytest.mark.parametrize('shift, variant', [(0.009, 'cs'), (0.0105, 'c1'), (-0.009, 'cs'), (-0.0105, 'c1')])
+def test_tolerance_edge(tmp_path, shift, variant):
+    res = calc(sym_acetaldehyde(tmp_path, shift), ROTOR)
+    assert rm.belgi_variant(res) == variant
+    text = rm.belgi_block(res)
+    if variant == 'cs':
+        #H5 sits shift away from the image of H6; the principal axes move by far less
+        dev = float(re.search(r'deviation (\S+) A', symmetry_line(text)).group(1))
+        assert dev == pytest.approx(abs(shift), rel=0.05)
+    else:
+        assert 'no mirror plane' in symmetry_line(text)
+
+
+def test_top_must_map_onto_itself():
+    #dmse with D on H3 and H7: the plane through Se normal to a maps the molecule onto itself but swaps the
+    #tops, and the heavy-atom plane no longer maps H3 onto H4
+    res = calc(DMSE, [1, 2, 3, 4], isotopes={3: 2, 7: 2})
+    assert rm.belgi_variant(res) == 'c1'
+    assert rm.belgi_variant(calc(DMSE, [1, 2, 3, 4], isotopes={3: 2, 4: 2})) == 'cs'
+    both = rm.compute(str(DMSE), rotor_atoms=[[1, 2, 3, 4], [5, 6, 7, 8]])
+    assert rm.belgi_variant(both, rotor=1) == rm.belgi_variant(both, rotor=2) == 'cs'
+
+
+def degenerate_acetaldehyde(tmp_path):
+    """Cs acetaldehyde plus He atoms at (0.3, 0.2, +-d), d chosen so that the moment about the
+    plane normal equals an in-plane moment, with H5 moved by 1e-4 A so that the principal axes of
+    the degenerate pair are no longer the plane normal."""
+    def ab(d):
+        res = calc(sym_acetaldehyde(tmp_path, extra=(('He', [0.3, 0.2, d]), ('He', [0.3, 0.2, -d]))), ROTOR)
+        v = rm.to_record(res).values
+        return v['A'], v['B']
+    lo, hi = 2.25, 2.5
+    normal_b = ab(lo)[1]
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        a, b = ab(mid)
+        lo, hi = (mid, hi) if b == pytest.approx(normal_b, rel=1e-12) and a > b else (lo, mid)
+    he = (('He', [0.3, 0.2, lo]), ('He', [0.3, 0.2, -lo]))
+    return calc(sym_acetaldehyde(tmp_path, 1e-4, he), ROTOR)
+
+
+def test_degenerate_moments(tmp_path):
+    res = degenerate_acetaldehyde(tmp_path)
+    v = rm.to_record(res).values
+    assert v['A'] == pytest.approx(v['B'], rel=1e-5)
+    text = rm.belgi_block(res)
+    assert rm.belgi_variant(res) == 'cs'
+    line = symmetry_line(text)
+    assert 'normal (' in line and 'principal axis' not in line
+    n = rm.fitinput._mirror_plane(rm.to_record(res), 0)[0]
+    assert n == pytest.approx([float(x) for x in re.search(r'normal \((.*)\) in', line).group(1).split(',')],
+                              abs=1e-6)
+    #the plane normal is far from every principal axis, and rho lies in the plane
+    assert np.max(np.abs(n)) < 0.99
+    rho = rho_vec(res)
+    #(the 1e-4 A distortion tilts rho by 1e-5 rad)
+    assert abs(n @ rho) / np.linalg.norm(rho) < 1e-4
+    assert '! RAM frame: a along rho; c along the normal of the mirror plane' in text
+    T = tensor(text)
+    assert np.sort(np.linalg.eigvalsh(T * CM))[::-1] == pytest.approx(abc_of(res), rel=1e-6)
+    dac, dbc = (float(x) for x in re.search(r'D_ac (\S+) MHz and D_bc (\S+) MHz', text).groups())
+    assert max(abs(dac), abs(dbc)) < 0.05
+
 def test_forced_variants():
     res = calc(TAPE5, TAPE5_ROTOR)
     text = rm.belgi_block(res, 'cs')
     assert list(entries(text)) == NAMES['cs']
     warning = [l for l in text.split('\n') if l.startswith('! warning: cs forced')]
     assert len(warning) == 1 and 'D_ac -93.932769 MHz' in warning[0] and 'D_bc 19.502201 MHz' in warning[0]
+    assert 'no mirror plane contains the top axis' in warning[0]
+    assert '! RAM frame: a along rho; c along principal axis c, the one nearest perpendicular to rho' in text
     #forcing cs on a Cs molecule is silent, and so is the automatic choice
     assert 'warning' not in rm.belgi_block(acet(), 'cs')
     assert 'warning' not in rm.belgi_block(res)
@@ -259,8 +379,8 @@ def test_forced_variants():
     assert max(abs(d['DACI']), abs(d['DBCI'])) < 1e-7
 
 
-def test_tolerance_is_in_mhz():
-    assert rm.BELGI_CS_TOL == 1.0
+def test_tolerance_is_in_angstrom():
+    assert rm.BELGI_MIRROR_TOL == 0.01
 
 
 # ---- grammar
@@ -308,14 +428,14 @@ def batch_results():
 
 
 def test_all_input_paths_agree(tmp_path):
-    for res in (acet(), calc(TAPE5, TAPE5_ROTOR)):
+    for res in (acet(), calc(TAPE5, TAPE5_ROTOR), acet(isotopes={5: 2}), calc(sym_acetaldehyde(tmp_path), ROTOR)):
         want = rm.belgi_block(res)
         rec = rm.to_record(res)
         rm.write_csv(res, tmp_path / 'a.csv')
         rm.to_json(res, tmp_path / 'a.json')
         for obj in (rec, rm.to_table(res), rm.to_table(rec), rm.read_csv(tmp_path / 'a.csv'),
                     rm.from_json(tmp_path / 'a.json'), rm.from_json((tmp_path / 'a.json').read_text())):
-            for kw in ({}, {'variant': 'cs'}, {'variant': 'c1', 'c1_frame': 'reduced'}):
+            for kw in ({}, {'variant': 'cs'}, {'variant': 'c1', 'c1_frame': 'minimal'}):
                 assert rm.belgi_block(obj, **kw) == rm.belgi_block(res, **kw)
             assert rm.belgi_block(obj) == want
 
@@ -352,8 +472,8 @@ def test_atom_permutation_changes_only_signs(tmp_path, rng):
     #reverse the order of the frame atoms after the rotor
     perm = list(range(4)) + list(range(n - 1, 3, -1))
     path = write_xyz(tmp_path / 'p.xyz', [syms[i] for i in perm], c[perm])
-    base = entries(rm.belgi_block(calc(TAPE5, TAPE5_ROTOR)))
-    got = entries(rm.belgi_block(rm.compute(str(path), rotor_atoms=TAPE5_ROTOR)))
+    base = entries(rm.belgi_block(calc(TAPE5, TAPE5_ROTOR), c1_frame='minimal'))
+    got = entries(rm.belgi_block(rm.compute(str(path), rotor_atoms=TAPE5_ROTOR), c1_frame='minimal'))
     for k in ('OA', 'B', 'C', 'RHORHO', 'F'):
         assert got[k] == pytest.approx(base[k], abs=1e-10)
     for k in ('DAB', 'DACI', 'DBCI'):
@@ -534,14 +654,19 @@ def test_belgi_cs_plane_normal_b(tmp_path):
     check_belgi(BELGI_CS, calc(acetaldehyde_with_he(tmp_path, 2.0), ROTOR), 'cs', tmp_path)
 
 
+@needs_cs
+def test_belgi_cs_degenerate_moments(tmp_path):
+    check_belgi(BELGI_CS, degenerate_acetaldehyde(tmp_path), 'cs', tmp_path)
+
+
 @needs_c1
 def test_belgi_c1_tape5(tmp_path):
     check_belgi(BELGI_C1, calc(TAPE5, TAPE5_ROTOR), 'c1', tmp_path)
 
 
 @needs_c1
-def test_belgi_c1_reduced_frame(tmp_path):
-    check_belgi(BELGI_C1, calc(TAPE5, TAPE5_ROTOR), 'c1', tmp_path, c1_frame='reduced')
+def test_belgi_c1_minimal_frame(tmp_path):
+    check_belgi(BELGI_C1, calc(TAPE5, TAPE5_ROTOR), 'c1', tmp_path, c1_frame='minimal')
 
 
 @needs_c1

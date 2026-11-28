@@ -27,7 +27,10 @@ for BELGI-C1, DACI and DBCI. They come from the exact kinetics of one rotor and
 the rotational-constant tensor in a frame whose a axis lies along rho, so that
 F (p - rho Pa)^2 + A Pa^2 + ... reproduces the principal-axis Hamiltonian.
 DAC, DBC and RHO name different operators in BELGI and are never written.
-Header lines start with `! `, which the namelist reader skips.
+BELGI-Cs is the model of a molecule with a mirror plane that contains the top
+axis, so the automatic choice tests the structure (the isotopologue's
+principal-axis coordinates and masses) for that plane, not the size of the
+static terms a Cs block drops. Header lines start with `! `, which the namelist reader skips.
 
 ERHAM (one or two tops; P. Groner, J. Chem. Phys. 107, 4483 (1997),
 doi:10.1063/1.474810) reads RHO, BETA and ALPHA per top and A, B, C in MHz. They
@@ -48,7 +51,7 @@ from .inertia import amuMHz, vec_align
 from .results import REPRESENTATIONS as REP_AXES
 from .results import rho_direction
 from .rotor import xiam_angles, xiam_model_coupling
-from .tidy import REPRESENTATIONS, SHARED_FIELDS, Record, _record
+from .tidy import ATOM_KEY, REPRESENTATIONS, SHARED_FIELDS, Record, _record
 
 XIAM_REPRESENTATIONS = REPRESENTATIONS
 KINETICS = ('model', 'exact')
@@ -356,11 +359,16 @@ def xiam_blocks(objs, representation='auto', kinetics='model', tops=None):
 
 BELGI_VARIANTS = ('cs', 'c1')
 BELGI_C1_FRAMES = ('minimal', 'reduced')
-#MHz: 'auto' chooses BELGI-C1 when the D_ac or D_bc that BELGI-Cs cannot represent exceeds this
-BELGI_CS_TOL = 1.0
+#A: 'auto' chooses BELGI-Cs when every atom lies this close to the mirror image of an atom of the same
+#symbol and mass, for a mirror plane that contains the top axis. Unsymmetrized optimizations and quoted
+#literature structures deviate by 1e-4 to 1e-3 A; distinct C1 conformers by tenths of an angstrom.
+BELGI_MIRROR_TOL = 0.01
 CM_MHZ = 29979.2458
 #direction-cosine spread within which principal axes count as equally near the plane of the top
 _PLANE_TIE = 1e-6
+#the axis line of a top that maps onto itself lies in the mirror plane (|lambda.n| = 0) or along its
+#normal (|lambda.n| = 1); a distortion within BELGI_MIRROR_TOL moves these by far less than this
+_AXIS_IN_PLANE = 0.5
 
 
 def _belgi_num(x):
@@ -401,6 +409,14 @@ def _belgi_abc(rec):
     return abc
 
 
+def _normal_frame(a, n):
+    """Columns (a, b, c) of the frame with a along the unit vector a, c along
+    n orthogonalized against a, and b = c x a."""
+    c = n - (n @ a) * a
+    c /= np.linalg.norm(c)
+    return np.column_stack([a, np.cross(c, a), c])
+
+
 def _plane_frame(rho):
     """Columns (a, b, c) of the frame for BELGI-Cs: a along rho (rho_a >= 0)
     and c along the principal axis nearest perpendicular to rho (the normal of
@@ -410,11 +426,63 @@ def _plane_frame(rho):
     a = rho_direction(rho)
     mag = np.abs(a)
     g = next(i for i in (2, 1, 0) if mag[i] <= mag.min() + _PLANE_TIE)
-    c = np.zeros(3)
-    c[g] = 1.0
-    c -= (c @ a) * a
-    c /= np.linalg.norm(c)
-    return np.column_stack([a, np.cross(c, a), c]), g
+    return _normal_frame(a, np.eye(3)[g]), g
+
+
+def _mirror_plane(rec, k):
+    """The mirror plane of the isotopologue that contains the axis line of
+    rotor k, as (normal, largest atom deviation in A, principal axis index or
+    None), or None when there is none within BELGI_MIRROR_TOL.
+
+    The plane passes through the center of mass. Every atom must lie within
+    the tolerance of the mirror image of an atom with the same symbol and
+    mass, the pairing must be one to one and map the top onto itself, and the
+    axis must lie in the plane. The test reads only the record: principal-axis
+    coordinates and masses of the atoms, the top's atoms and lambda.
+
+    Candidate normals are the principal axes, which hold every normal unless
+    two moments are degenerate; among those that pass, the one nearest
+    perpendicular to rho is returned (ties to c, then b, then a). If none
+    passes, r_i - r_j of each pair of like atoms is tried: a plane with an atom
+    off it has such a pair, and a plane holding every atom is the molecular
+    plane, whose normal is a principal axis."""
+    v = rec.values
+    #a batch table keeps no per-isotopologue atom metadata, so the symbols come from the keys
+    atoms = sorted((int(m.group(2)), m.group(1)) for m in map(ATOM_KEY.match, v)
+                   if m is not None and m.group(3) == 'mass')
+    pre = [f'atom.{sym}{i}.' for i, sym in atoms]
+    X = np.array([[v[p + g] for g in AXES] for p in pre])
+    kinds = [(sym, v[p + 'mass']) for (_, sym), p in zip(atoms, pre)]
+    like = np.array([[ki == kj for kj in kinds] for ki in kinds])
+    top = np.zeros(len(pre), bool)
+    top[rec.metadata['rotors'][k]['atoms']] = True
+    lam = _lambda(v, _prefix(k))
+    lam = lam / np.linalg.norm(lam)
+
+    def deviation(n):
+        if abs(lam @ n) >= _AXIS_IN_PLANE:
+            return None
+        Y = X - 2.0 * np.outer(X @ n, n)
+        D = np.where(like, np.linalg.norm(Y[:, None, :] - X[None, :, :], axis=2), np.inf)
+        j = D.argmin(axis=1)
+        dev = D[np.arange(len(j)), j].max()
+        if dev > BELGI_MIRROR_TOL or len(set(j)) != len(j) or np.any(top[j] != top):
+            return None
+        return dev
+
+    rho = rho_direction(_exact_rho(v, _prefix(k)))
+    found = [(g, dev) for g in (2, 1, 0) if (dev := deviation(np.eye(3)[g])) is not None]
+    if found:
+        mag = min(abs(rho[g]) for g, _ in found)
+        g, dev = next((g, dev) for g, dev in found if abs(rho[g]) <= mag + _PLANE_TIE)
+        return np.eye(3)[g], dev, g
+    for i in range(len(X)):
+        for j in range(i + 1, len(X)):
+            d = X[i] - X[j]
+            r = np.linalg.norm(d)
+            if like[i, j] and r > 2.0 * BELGI_MIRROR_TOL and (dev := deviation(d / r)) is not None:
+                return d / r, dev, None
+    return None
 
 
 def _reduce_bc(T):
@@ -428,9 +496,9 @@ def _reduce_bc(T):
 
 def _belgi_values(rec, k, variant, c1_frame):
     """(variant, values, info) of one rotor: the values in cm-1 by BELGI name,
-    info with the angle of rho to the nearest principal plane (deg), the D_ac
-    and D_bc (MHz) that BELGI-Cs drops and the principal axis normal to the
-    Cs plane frame's plane."""
+    and info with the angle of rho to the nearest principal plane (deg), the
+    mirror plane (see _mirror_plane), and the Cs frame's normal (its principal
+    axis letter, or None) and the D_ac and D_bc (MHz) it drops."""
     if variant != 'auto' and variant not in BELGI_VARIANTS:
         raise ValueError(f'unknown variant {variant!r}; use auto or one of {", ".join(BELGI_VARIANTS)}')
     if c1_frame not in BELGI_C1_FRAMES:
@@ -442,13 +510,17 @@ def _belgi_values(rec, k, variant, c1_frame):
     if not np.isfinite(norm) or norm == 0.0:
         raise ValueError('BELGI needs a nonzero rho')
     tensor = lambda R: R.T @ np.diag(abc) @ R
-    R, g = _plane_frame(rho)
+    mirror = _mirror_plane(rec, k)
+    if mirror is None:
+        R, g = _plane_frame(rho)
+    else:
+        R, g = _normal_frame(rho_direction(rho), mirror[0]), mirror[2]
     T = tensor(R)
-    dropped = (T[0, 2], T[1, 2])
-    angle = np.degrees(np.arcsin(np.abs(rho_direction(rho)).min()))
+    info = {'angle': np.degrees(np.arcsin(np.abs(rho_direction(rho)).min())), 'mirror': mirror,
+            'normal': None if g is None else AXES[g], 'dropped': (T[0, 2], T[1, 2])}
     resolved = variant
     if variant == 'auto':
-        resolved = 'c1' if max(abs(dropped[0]), abs(dropped[1])) > BELGI_CS_TOL else 'cs'
+        resolved = 'c1' if mirror is None else 'cs'
     if resolved == 'c1':
         R = vec_align([1.0, 0.0, 0.0], rho_direction(rho))
         if c1_frame == 'reduced':
@@ -460,7 +532,7 @@ def _belgi_values(rec, k, variant, c1_frame):
     out = {name: x / CM_MHZ for name, x in out.items()}
     out['RHORHO'] = norm
     out['F'] = rec.values[p + 'F'] / CM_MHZ
-    return resolved, out, {'angle': angle, 'dropped': dropped, 'normal': AXES[g]}
+    return resolved, out, info
 
 
 def _belgi_block(rec, variant, rotor, c1_frame):
@@ -476,6 +548,15 @@ def _belgi_block(rec, variant, rotor, c1_frame):
             f'top: rotor atoms {atoms}; axis {meta["rotors"][k]["axis_definition"]}; '
             f'I_alpha {v[p + "I_alpha"]:.6f} amu A^2; exact kinetics F {v[p + "F"]:.4f} MHz',
             f'rho {vals["RHORHO"]:.9f}; angle to the nearest principal plane {info["angle"]:.6f} deg']
+    mirror = info['mirror']
+    if mirror is None:
+        head.append(f'symmetry: no mirror plane of this isotopologue contains the top axis '
+                    f'(atom tolerance {BELGI_MIRROR_TOL} A)')
+    else:
+        where = (f'normal along principal axis {info["normal"]}' if info['normal'] is not None else
+                 'normal ({:.6f}, {:.6f}, {:.6f}) in the principal axes'.format(*mirror[0]))
+        head.append(f'symmetry: mirror plane containing the top axis, {where}; largest atom deviation '
+                    f'{mirror[1]:.1e} A (tolerance {BELGI_MIRROR_TOL} A)')
     nrot = len(meta['rotors'])
     if nrot > 1:
         head.append(f'rotor {k + 1} of {nrot}: the other rotors are frozen in the frame and top-top coupling '
@@ -486,12 +567,19 @@ def _belgi_block(rec, variant, rotor, c1_frame):
                 head.append(f'coupling F({lo + 1},{hi + 1}) {v[f"coupling.F.{lo + 1}.{hi + 1}"]:.4f} MHz')
     dac, dbc = info['dropped']
     if var == 'cs':
-        head.append(f'RAM frame: a along rho; c along principal axis {info["normal"]}, the normal of the plane '
-                    'of the top (the rotmoments RAM frame when that is c)')
+        if mirror is None:
+            head.append(f'RAM frame: a along rho; c along principal axis {info["normal"]}, the one nearest '
+                        'perpendicular to rho')
+        elif info['normal'] is not None:
+            head.append(f'RAM frame: a along rho; c along principal axis {info["normal"]}, the normal of the '
+                        'mirror plane (the rotmoments RAM frame when that is c)')
+        else:
+            head.append('RAM frame: a along rho; c along the normal of the mirror plane')
         head.append(f'not written (no static term in BELGI-Cs): D_ac {dac:.6f} MHz and D_bc {dbc:.6f} MHz')
-        if variant == 'cs' and max(abs(dac), abs(dbc)) > BELGI_CS_TOL:
-            head.append(f'warning: cs forced although D_ac {dac:.6f} MHz and D_bc {dbc:.6f} MHz exceed '
-                        f'{BELGI_CS_TOL} MHz; the molecule is not Cs and the dropped terms shift its levels')
+        if mirror is None:
+            head.append(f'warning: cs forced although no mirror plane contains the top axis; the dropped '
+                        f'D_ac {dac:.6f} MHz and D_bc {dbc:.6f} MHz and the terms BELGI-Cs omits by symmetry '
+                        'shift its levels')
     elif c1_frame == 'minimal':
         head.append('RAM frame: a along rho; b and c by the minimal rotation from the principal axes')
         head.append('DAB DACI and DBCI are all written; a fit can determine only two of them')
@@ -506,36 +594,38 @@ def _belgi_block(rec, variant, rotor, c1_frame):
 
 
 def belgi_variant(obj, rotor=None):
-    """The variant ('cs' or 'c1') that belgi_block's 'auto' resolves to: 'c1'
-    when the D_ac or D_bc that BELGI-Cs cannot represent (in the frame with a
-    along rho and c along the principal axis normal to the plane of the top)
-    exceeds BELGI_CS_TOL MHz. rotor: as for belgi_block."""
+    """The variant ('cs' or 'c1') that belgi_block's 'auto' resolves to: 'cs'
+    when the isotopologue, with its own masses, has a mirror plane that
+    contains the axis line of the top, within BELGI_MIRROR_TOL angstrom per
+    atom; 'c1' otherwise. rotor: as for belgi_block."""
     rec = _record(obj)
-    return _belgi_values(rec, _belgi_rotor(rec, rotor), 'auto', 'minimal')[0]
+    return _belgi_values(rec, _belgi_rotor(rec, rotor), 'auto', 'reduced')[0]
 
 
-def belgi_block(obj, variant='auto', rotor=None, c1_frame='minimal'):
+def belgi_block(obj, variant='auto', rotor=None, c1_frame='reduced'):
     """BELGI &CSTE parameter lines (OA B C DAB RHORHO F, plus DACI DBCI for
     BELGI-C1) for one rotor of one calculation, newline-terminated, in cm-1.
 
     obj: a Result, a Record, a table from to_table, or a record read back from
         CSV or JSON.
-    variant: 'auto' (see belgi_variant), 'cs' or 'c1'. Forcing cs on a
-        molecule whose dropped D_ac, D_bc exceed BELGI_CS_TOL adds a warning.
+    variant: 'auto' (see belgi_variant), 'cs' or 'c1'. A Cs block has c along
+        the normal of the mirror plane. Forcing cs on a structure without such
+        a plane takes c along the principal axis nearest perpendicular to rho
+        and adds a warning naming the D_ac and D_bc it drops.
     rotor: the 1-based rotor number (as in the rotorN keys); the other rotors
         are frozen in the frame. May be omitted for one rotor.
-    c1_frame: the frame of a C1 block. 'minimal' is the rotmoments RAM frame
-        (the minimal rotation taking a onto rho) and writes all three of DAB,
-        DACI and DBCI, of which a fit can determine two; 'reduced' also turns
-        b and c about a so that DBCI is zero. Both give the same levels.
-    Header lines name the frame and the terms not set, and a warning follows
-    when the rho model angle shows the top is not a symmetric top. Raises
-    ValueError for an unknown option, no rotor, a linear molecule, a rotor
-    number out of range, or several rotors without rotor."""
+    c1_frame: the frame of a C1 block. 'reduced' turns b and c about a so
+        that DBCI is zero; 'minimal' is the rotmoments RAM frame (the minimal
+        rotation taking a onto rho) and writes all three of DAB, DACI and
+        DBCI, of which a fit can determine two. Both give the same levels.
+    Header lines name the symmetry test, the frame and the terms not set, and
+    a warning follows when the rho model angle shows the top is not a
+    symmetric top. Raises ValueError for an unknown option, no rotor, a linear
+    molecule, a rotor number out of range, or several rotors without rotor."""
     return _belgi_block(_record(obj), variant, rotor, c1_frame)
 
 
-def belgi_blocks(objs, variant='auto', rotor=None, c1_frame='minimal'):
+def belgi_blocks(objs, variant='auto', rotor=None, c1_frame='reduced'):
     """One BELGI block per calculation, separated by one empty line, each with
     its own variant under 'auto'. objs: as for xiam_blocks. Raises ValueError
     for an empty list."""

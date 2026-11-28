@@ -5,7 +5,7 @@ import sys
 import warnings
 from pathlib import Path
 
-from .fitinput import (BELGI_C1_FRAMES, BELGI_CS_TOL, ERHAM_ISCD, ERHAM_PLANE_TOL, KINETICS, belgi_block, belgi_blocks,
+from .fitinput import (BELGI_C1_FRAMES, BELGI_MIRROR_TOL, ERHAM_ISCD, ERHAM_PLANE_TOL, KINETICS, belgi_block, belgi_blocks,
                        erham_block, erham_blocks, xiam_block, xiam_blocks, xiam_representation)
 from .geometry import INPUT_FORMATS, GeometryError, GeometryWarning, read_geometry
 from .isotopologues import batch_isotopes
@@ -110,9 +110,9 @@ def main(argv=None):
     belgi_group = parser.add_argument_group('BELGI parameter block','Write the BELGI &CSTE parameter lines (OA B C DAB RHORHO F, and DACI DBCI for BELGI-C1) in cm-1 for one rotor. Needs -r.')
     belgi_group.add_argument('--belgi',dest='belgi',action='store_true',help='Write the BELGI parameter block to {input_filebase}-belgi.txt, or for a batch to the batch output name with -belgi.txt in place of .csv (default {input_filebase}-all-belgi.txt). With --batch-folder, each calculation also gets {base}N-belgi.txt. Nothing is written unless this option or --belgi-out is given')
     belgi_group.add_argument('--belgi-out',dest='belgi_out',metavar='PATH',help='Write the BELGI parameter block to PATH instead of the default path; "-" prints it to stdout. Implies --belgi')
-    belgi_group.add_argument('--belgi-variant',dest='belgi_variant',default='auto',choices=['auto','cs','c1'],help=f'BELGI-Cs or BELGI-C1 block. auto (default): C1 when the D_ac or D_bc that BELGI-Cs cannot represent exceeds {BELGI_CS_TOL} MHz, decided separately for each isotopologue')
+    belgi_group.add_argument('--belgi-variant',dest='belgi_variant',default='auto',choices=['auto','cs','c1'],help=f'BELGI-Cs or BELGI-C1 block. auto (default): Cs when the isotopologue (with its own masses) has a mirror plane containing the top axis, every atom within {BELGI_MIRROR_TOL} A of the mirror image of a like atom; C1 otherwise. Decided separately for each isotopologue')
     belgi_group.add_argument('--belgi-rotor',dest='belgi_rotor',metavar='N',type=int,help='The rotor (rotor number, always counted from 1 whatever --one-based says, in the order given to -r) the block covers; the other rotors are frozen. Required with two or more -r')
-    belgi_group.add_argument('--belgi-c1-frame',dest='belgi_c1_frame',default='minimal',choices=BELGI_C1_FRAMES,help='Frame of a C1 block. minimal (default): the RAM frame, writing DAB, DACI and DBCI; reduced: also rotated about a so that DBCI is zero')
+    belgi_group.add_argument('--belgi-c1-frame',dest='belgi_c1_frame',default='reduced',choices=BELGI_C1_FRAMES,help='Frame of a C1 block. reduced (default): a along rho, rotated about a so that DBCI is zero; minimal: the RAM frame, writing DAB, DACI and DBCI')
 
     erham_group = parser.add_argument_group('ERHAM parameter lines','Write the ERHAM input lines RHO, BETA and ALPHA per top (one or two tops) and A B C in MHz. Needs -r. ERHAM decks have no comment syntax: delete the header lines that start with ! before pasting.')
     erham_group.add_argument('--erham',dest='erham',action='store_true',help='Write the ERHAM parameter lines to {input_filebase}-erham.txt, or for a batch to the batch output name with -erham.txt in place of .csv (default {input_filebase}-all-erham.txt). With --batch-folder, each calculation also gets {base}N-erham.txt. Nothing is written unless this option or --erham-out is given')
