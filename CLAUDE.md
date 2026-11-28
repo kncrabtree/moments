@@ -46,7 +46,8 @@ moments.py -h                                                       # full optio
   - `PARAMS` holds the molecule-level keys and `ROTOR_PARAMS` the per-rotor keys without their `rotorN.` prefix, each with its canonical unit and description. Atom and rotor keys are matched by pattern.
   - `Record` holds a metadata dict plus an ordered `{key: float}` in canonical units; `to_record(result)` builds it.
   - `to_table` gives a DataFrame: index `key`, columns `value`, `unit` and `description`, with the metadata in `attrs`. `atoms_table` gives the per-atom table.
-  - Readers and writers: `to_json`/`from_json` and `write_csv`/`read_csv`, all exact round trips. Files are schema `rotmoments-result/2` (single) or `rotmoments-batch/2` (batch). Schema-1 files (flat rotor keys) are read and upgraded by `upgrade_v1`, which only renames; `tests/data/schema1/` keeps schema-1 fixtures for that path, and they must never be regenerated.
+  - Readers and writers: `to_json`/`from_json` and `write_csv`/`read_csv`, all exact round trips.
+  - Metadata holds `input_format` (the reader's format name) and `input_frame` (the 0-based frame read). They are optional in schema 2: files without them read back without them. Files are schema `rotmoments-result/2` (single) or `rotmoments-batch/2` (batch). Schema-1 files (flat rotor keys) are read and upgraded by `upgrade_v1`, which only renames; `tests/data/schema1/` keeps schema-1 fixtures for that path, and they must never be regenerated.
   - `batch_table` outer-joins records on key.
   - **Principal axes.** Axes are forced right-handed and columns are ordered (a,b,c). The signs of +a and +b come from the first atom whose a (b) coordinate exceeds 1e-6 Å.
   - **Bonds.** Bonds for plotting come from a vdW-radius cutoff. The rotor connectivity check uses its own looser criterion.
@@ -101,6 +102,7 @@ moments.py -h                                                       # full optio
 - `cli.py`: argparse `main()`.
   - `-r` and `-ra` are repeatable (`-r 1,2,3,4 -r 5,6,7,8 -ra principal -ra bond`). One `-ra` applies to every rotor; otherwise one per rotor; no `-ra` means `auto`.
   - Writes CSV and/or JSON according to `-f`; `-d` writes no data files.
+  - `-t` always refers to the natural-abundance parent: isotopes stated in the input file are ignored, with one warning.
   - Batch modes build the isotopologue list, derive the labels and skip (with a warning) any entry identical to the parent or to an earlier entry, all before computing. They then run `moments_calc` once per isotopologue and join the records with `batch_table` into `<input stem>-all.csv/.json`.
   - Per-calculation files are written only with `-bf`, numbered `{base}1.csv`, `{base}2.csv`, ….
   - Default output names come from the input path without its extension; `-n` sets only the molecule name.

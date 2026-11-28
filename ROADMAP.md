@@ -43,9 +43,8 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 ## Input parsing
 
-- **Formats:** Gaussian `.log` (last standard orientation, falling back to input orientation) and `.fchk`, which need small real G16 outputs as fixtures (an opt+freq with symmetry, the same with `nosymm`, and its `.fchk`); CFOUR, Molden, `.mol`/`.sdf`. cclib could be an optional reader.
-- **Input metadata:** record the input format and frame in the output metadata.
-- **`-t` with isotopes in the input file:** the abundance cut uses natural isotopes at unsubstituted atoms while each calculation keeps the file's isotopes, so isotopologues below the threshold can appear. Computing the abundance from the parent's actual isotopes changes output values.
+- **Formats:** Gaussian `.log` (last standard orientation, falling back to input orientation) and `.fchk`, which need small real G16 outputs as fixtures (an opt+freq with symmetry, the same with `nosymm`, and its `.fchk`); CFOUR (JMOLplot, MOLDEN, optimization output), `.mol`/`.sdf`.
+- **cclib fallback:** an optional extra `rotmoments[cclib]` and `--input-format cclib` for programs without a native reader (last geometry by default, `--frame` honored, a warning that frame semantics are cclib's). Native readers stay authoritative for xyz, ORCA, Gaussian and CFOUR.
 - **Automatic rotor detection:** find CH₃, OH and SH groups.
 - **TOML input file** (stdlib `tomllib`): geometry, rotors, isotopologues and output options, for reproducible batch runs.
 - **Batch over geometries:** multiple geometries or conformers per run.
