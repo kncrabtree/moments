@@ -19,7 +19,7 @@ CASES = [
 # Round-off limits that are not relative to the value itself:
 # - small off-diagonal RAM constants carry round-off of order 1e-12 of A.
 def abs_tol(k, atol):
-    return 1e-6 if k.startswith('D_') else atol
+    return 1e-6 if k.rsplit('.', 1)[-1].startswith('D_') else atol
 
 
 def assert_same(d0, d1, rtol=1e-8, atol=1e-8):
@@ -54,11 +54,11 @@ def test_rotation_translation(tmp_path, rng, fname, rotor, axes):
 # Quantities that do not depend on the sign conventions of the principal
 # axes (which are fixed by the first atoms in the file) and so must survive
 # reordering the atoms.
-ORDER_INVARIANT = ['A', 'B', 'C', 'Paa', 'Pbb', 'Pcc', 'Delta', 'F0', 'I_alpha',
-                   'r', 'rho', 'F', 'F_xiam_model', 'rho_model_angle',
-                   'A_ram', 'B_ram', 'C_ram', 'abundance']
-ABS_INVARIANT = ['lambda_a', 'lambda_b', 'lambda_c', 'rho_a', 'rho_b', 'rho_c',
-                 'D_ab', 'D_bc', 'D_ac']
+ORDER_INVARIANT = ['A', 'B', 'C', 'Paa', 'Pbb', 'Pcc', 'Delta', 'rotor1.F0', 'rotor1.I_alpha',
+                   'rotor1.r', 'rotor1.rho', 'rotor1.F', 'rotor1.F_xiam_model', 'rotor1.rho_model_angle',
+                   'rotor1.A_ram', 'rotor1.B_ram', 'rotor1.C_ram', 'abundance']
+ABS_INVARIANT = ['rotor1.lambda_a', 'rotor1.lambda_b', 'rotor1.lambda_c', 'rotor1.rho_a', 'rotor1.rho_b', 'rotor1.rho_c',
+                 'rotor1.D_ab', 'rotor1.D_bc', 'rotor1.D_ac']
 
 
 @pytest.mark.parametrize('fname,rotor,axes', CASES)
@@ -77,7 +77,7 @@ def test_atom_reordering(tmp_path, rng, fname, rotor, axes):
             assert d0.keys() == d1.keys()
             for p, v in d0.items():
                 tol = abs_tol(p, 1e-8)
-                if p in ORDER_INVARIANT or p.startswith('axis_angle.') or p.rsplit('.', 1)[-1] in ('BJ', 'BK', 'B_minus'):
+                if p in ORDER_INVARIANT or p.startswith('rotor1.axis_angle.') or p.rsplit('.', 1)[-1] in ('BJ', 'BK', 'B_minus'):
                     assert np.isclose(v, d1[p], rtol=1e-8, atol=tol), (p, v, d1[p])
                 elif p in ABS_INVARIANT:
                     assert np.isclose(abs(v), abs(d1[p]), rtol=1e-8, atol=tol), p
@@ -101,4 +101,4 @@ def test_bohr_option(tmp_path):
     d0 = calc(DATA / 'acetaldehyde.xyz', rotor_atoms=[1, 4, 5, 6])
     d1 = calc(f, rotor_atoms=[1, 4, 5, 6], bohr=True)
     assert np.isclose(get(d0, 'A', 'MHz'), get(d1, 'A', 'MHz'), rtol=1e-8)
-    assert np.isclose(get(d0, 'F', 'MHz'), get(d1, 'F', 'MHz'), rtol=1e-8)
+    assert np.isclose(get(d0, 'rotor1.F', 'MHz'), get(d1, 'rotor1.F', 'MHz'), rtol=1e-8)

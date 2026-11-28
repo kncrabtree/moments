@@ -15,6 +15,7 @@ import pytest
 
 import rotmoments
 from conftest import ROOT
+from rotmoments.tidy import _upgrade_key as upgrade_key
 
 sys.path.insert(0, str(ROOT / 'tests' / 'golden'))
 from cases import EXAMPLES, LITERATURE, literature_args  # noqa: E402
@@ -38,7 +39,7 @@ def load_csv(path):
         return meta, cols, df['unit'].to_dict()
     # the unit column is read raw, so a unit change is seen rather than masked
     rows = [r for r in csv.reader(l for l in path.read_text().splitlines() if not l.startswith('#'))][1:]
-    return out.metadata, {'value': out.values}, {r[0]: r[2] for r in rows}
+    return out.metadata, {'value': out.values}, {upgrade_key(r[0]): r[2] for r in rows}
 
 
 def load_json(path):
@@ -49,11 +50,11 @@ def load_json(path):
     if isinstance(recs, list):
         docs = {d['metadata']['isotopologue']: d for d in doc['isotopologues']}
         cols = {r.metadata['isotopologue']: r.values for r in recs}
-        meta = {k: recs[0].metadata[k] for k in ('version', 'molecule', 'input_file', 'input_units', 'rotor')}
+        meta = {k: recs[0].metadata[k] for k in ('version', 'molecule', 'input_file', 'input_units', 'rotors')}
         meta['isotopologues'] = list(cols)
-        units = {k: e['unit'] for d in docs.values() for k, e in d['parameters'].items()}
+        units = {upgrade_key(k): e['unit'] for d in docs.values() for k, e in d['parameters'].items()}
         return meta, cols, units
-    return recs.metadata, {'value': recs.values}, {k: e['unit'] for k, e in doc['parameters'].items()}
+    return recs.metadata, {'value': recs.values}, {upgrade_key(k): e['unit'] for k, e in doc['parameters'].items()}
 
 
 def close(got, exp, unit):

@@ -95,8 +95,8 @@ def test_values_match_record():
     v = rec.values
     got = value_lines(rm.xiam_block(rec))
     want = {'BJ': v['xiam.Ir.BJ'] / 1e3, 'BK': v['xiam.Ir.BK'] / 1e3, 'B-': v['xiam.Ir.B_minus'] / 1e3,
-            'F0_1': v['F0'] / 1e3, 'delta_1': np.radians(v['xiam.Ir.delta']),
-            'epsil_1': np.radians(v['xiam.Ir.epsilon'])}
+            'F0_1': v['rotor1.F0'] / 1e3, 'delta_1': np.radians(v['rotor1.xiam.Ir.delta']),
+            'epsil_1': np.radians(v['rotor1.xiam.Ir.epsilon'])}
     assert got.keys() == want.keys()
     for k in want:
         assert got[k] == pytest.approx(want[k], abs=5e-10), k
@@ -157,10 +157,10 @@ def test_derived_header_matches_record():
     for rep in ('Ir', 'IIr', 'IIIl'):
         line = next(l for l in rm.xiam_block(rec, rep).splitlines() if l.startswith('\\ XIAM derives'))
         nums = [float(x) for x in re.findall(r'-?\d+\.\d{9}', line)]
-        rho = np.linalg.norm(np.array([v['lambda_a'], v['lambda_b'], v['lambda_c']])
-                             * np.array([v['A'], v['B'], v['C']]) / v['F0'])
-        assert nums == pytest.approx([v['F_xiam_model'] / 1e3, rho, np.radians(v[f'xiam.{rep}.beta']),
-                                      np.radians(v[f'xiam.{rep}.gamma'])], abs=5e-10)
+        rho = np.linalg.norm(np.array([v['rotor1.lambda_a'], v['rotor1.lambda_b'], v['rotor1.lambda_c']])
+                             * np.array([v['A'], v['B'], v['C']]) / v['rotor1.F0'])
+        assert nums == pytest.approx([v['rotor1.F_xiam_model'] / 1e3, rho, np.radians(v[f'rotor1.xiam.{rep}.beta']),
+                                      np.radians(v[f'rotor1.xiam.{rep}.gamma'])], abs=5e-10)
 
 
 def test_exact_header_gives_geometry_values():
@@ -168,8 +168,8 @@ def test_exact_header_gives_geometry_values():
     line = next(l for l in text.splitlines() if l.startswith('\\ geometry:'))
     v = rm.to_record(acet()).values
     nums = [float(n) for n in re.findall(r'-?\d+\.\d{9}', line)]
-    assert nums == pytest.approx([v['F0'] / 1e3, np.radians(v['xiam.Ir.delta']),
-                                  np.radians(v['xiam.Ir.epsilon'])], abs=5e-10)
+    assert nums == pytest.approx([v['rotor1.F0'] / 1e3, np.radians(v['rotor1.xiam.Ir.delta']),
+                                  np.radians(v['rotor1.xiam.Ir.epsilon'])], abs=5e-10)
     assert 'rho model angle is nonzero' in line
     assert 'geometry:' not in rm.xiam_block(acet())
 
@@ -178,33 +178,33 @@ def test_exact_kinetics_block():
     #an OH-type 3-atom top is not needed: any rotor whose exact rho differs from the model shows the difference
     x = rm.compute(str(DATA / 'phenol_rs_larsen1979.xyz'), rotor_atoms=[6, 12])
     v = rm.to_record(x).values
-    assert v['rho_model_angle'] > 1e-3
+    assert v['rotor1.rho_model_angle'] > 1e-3
     rep = rm.xiam_representation(x, 'exact')
     got = value_lines(rm.xiam_block(x, rep, kinetics='exact'))
-    assert got['F_1'] == pytest.approx(v['F'] / 1e3, abs=5e-10)
-    assert got['rho_1'] == pytest.approx(v['rho'], abs=5e-10)
+    assert got['F_1'] == pytest.approx(v['rotor1.F'] / 1e3, abs=5e-10)
+    assert got['rho_1'] == pytest.approx(v['rotor1.rho'], abs=5e-10)
     ax = rm.results.REPRESENTATIONS[rep]
-    lam = np.array([v['lambda_a'], v['lambda_b'], v['lambda_c']])[ax]
-    rho = np.array([v['rho_a'], v['rho_b'], v['rho_c']])[ax]
+    lam = np.array([v['rotor1.lambda_a'], v['rotor1.lambda_b'], v['rotor1.lambda_c']])[ax]
+    rho = np.array([v['rotor1.rho_a'], v['rotor1.rho_b'], v['rotor1.rho_c']])[ax]
     _, _, beta, gamma = rm.xiam_angles(lam, rho)
     assert got['beta_1'] == pytest.approx(beta, abs=5e-10)
     assert got['gamma_1'] == pytest.approx(gamma, abs=5e-10)
     model = value_lines(rm.xiam_block(x, rep))
-    assert model['F0_1'] == pytest.approx(v['F0'] / 1e3, abs=5e-10)
-    assert abs(got['F_1'] - v['F_xiam_model'] / 1e3) > 1e-6
+    assert model['F0_1'] == pytest.approx(v['rotor1.F0'] / 1e3, abs=5e-10)
+    assert abs(got['F_1'] - v['rotor1.F_xiam_model'] / 1e3) > 1e-6
 
 
 def test_derived_header_asymmetric_rotor():
     #CH2D: the exact rho differs from the symmetric-top model, and the header carries the model
     rec = rm.to_record(acet(isotopes={5: 2}))
     v = rec.values
-    assert v['rho_model_angle'] > 0.1
-    model = np.linalg.norm(np.array([v['lambda_a'], v['lambda_b'], v['lambda_c']])
-                           * np.array([v['A'], v['B'], v['C']]) / v['F0'])
-    assert abs(model - v['rho']) > 1e-5
+    assert v['rotor1.rho_model_angle'] > 0.1
+    model = np.linalg.norm(np.array([v['rotor1.lambda_a'], v['rotor1.lambda_b'], v['rotor1.lambda_c']])
+                           * np.array([v['A'], v['B'], v['C']]) / v['rotor1.F0'])
+    assert abs(model - v['rotor1.rho']) > 1e-5
     line = next(l for l in rm.xiam_block(rec).splitlines() if l.startswith('\\ XIAM derives'))
     nums = [float(x) for x in re.findall(r'-?\d+\.\d{9}', line)]
-    assert nums[0] == pytest.approx(v['F_xiam_model'] / 1e3, abs=5e-10)
+    assert nums[0] == pytest.approx(v['rotor1.F_xiam_model'] / 1e3, abs=5e-10)
     assert nums[1] == pytest.approx(model, abs=5e-10)
 
 
@@ -213,12 +213,12 @@ def test_exact_block_rho_vector(rep):
     #the written beta and gamma rebuild the exact rho in the representation's axes
     rec = rm.to_record(acet(isotopes={5: 2}))
     v = rec.values
-    assert v['rho_model_angle'] > 0.1
+    assert v['rotor1.rho_model_angle'] > 0.1
     got = value_lines(rm.xiam_block(rec, rep, kinetics='exact'))
     b, g = got['beta_1'], got['gamma_1']
     rebuilt = got['rho_1'] * np.array([np.sin(b) * np.cos(g), np.sin(b) * np.sin(g), np.cos(b)])
     ax = rm.results.REPRESENTATIONS[rep]
-    assert rebuilt == pytest.approx(np.array([v['rho_a'], v['rho_b'], v['rho_c']])[ax], abs=5e-9)
+    assert rebuilt == pytest.approx(np.array([v['rotor1.rho_a'], v['rotor1.rho_b'], v['rotor1.rho_c']])[ax], abs=5e-9)
 
 
 # ---- representation
@@ -235,7 +235,7 @@ def test_auto_representation(b_top, c_top):
         #z is the axis along the top
         z = {'IIr': 'b', 'IIIr': 'c'}[want]
         assert f'z={z})' in text
-        lam = np.array([rm.to_record(x).values[f'lambda_{k}'] for k in 'abc'])
+        lam = np.array([rm.to_record(x).values[f'rotor1.lambda_{k}'] for k in 'abc'])
         assert 'abc'[np.argmax(abs(lam))] == z
     assert rm.xiam_block(rm.compute(*b_top[:1], rotor_atoms=b_top[1]), 'Ir').split('\n')[1].startswith('\\ representation Ir')
 
@@ -247,11 +247,11 @@ def test_forced_representation():
 
 def test_representation_ties_go_to_ir():
     rec = rm.to_record(acet())
-    rec.values['lambda_a'] = rec.values['lambda_b'] = 0.0
-    rec.values['lambda_c'] = 1.0
+    rec.values['rotor1.lambda_a'] = rec.values['rotor1.lambda_b'] = 0.0
+    rec.values['rotor1.lambda_c'] = 1.0
     rec.values['A'] = rec.values['B'] = rec.values['C'] = 3000.0
     assert rm.xiam_representation(rec) == 'IIIr'
-    rec.values['lambda_a'] = rec.values['lambda_b'] = rec.values['lambda_c'] = 0.7
+    rec.values['rotor1.lambda_a'] = rec.values['rotor1.lambda_b'] = rec.values['rotor1.lambda_c'] = 0.7
     assert rm.xiam_representation(rec) == 'Ir'
 
 
@@ -333,7 +333,7 @@ def test_batch_blocks_and_ch2d_warning():
     lines = blocks[2].splitlines()
     w = next(i for i, l in enumerate(lines) if l.startswith(warn))
     assert w < next(i for i, l in enumerate(lines) if l.startswith('BJ'))
-    angle = rm.to_record(results[2]).values['rho_model_angle']
+    angle = rm.to_record(results[2]).values['rotor1.rho_model_angle']
     assert f'{angle:.4f} deg' in lines[w] and angle > rm.fitinput.SYMMETRIC_TOP_TOL
     check_grammar(blocks[2] + ('' if blocks[2].endswith('\n') else '\n'),
                   ['BJ', 'BK', 'B-', 'F0_1', 'delta_1', 'epsil_1'])
@@ -353,7 +353,7 @@ def test_symmetric_top_warning(tmp_path):
         coords += methyl(cm, (cm - cq) / 1.53)
     f = write_xyz(tmp_path / 'tbuoh.xyz', syms, np.array(coords))
     x = rm.compute(f, rotor_atoms=[2] + list(range(3, 15)))
-    assert rm.to_record(x).values['rho_model_angle'] < rm.fitinput.SYMMETRIC_TOP_TOL
+    assert rm.to_record(x).values['rotor1.rho_model_angle'] < rm.fitinput.SYMMETRIC_TOP_TOL
     assert 'warning' not in rm.xiam_block(x)
     assert 'warning' not in rm.xiam_block(acet())
     assert 'warning: rho model angle' in rm.xiam_block(acet(isotopes={5: 2}))
@@ -447,10 +447,10 @@ def test_xiam_reads_block():
     assert 'new adj :  25' in out
     assert 'ERROR' not in out and 'STOP' not in out
     assert lines
-    ang = lambda k: np.radians(v[f'xiam.Ir.{k}'])
+    ang = lambda k: np.radians(v[f'rotor1.xiam.Ir.{k}'])
     want = {'BJ': v['xiam.Ir.BJ'] / 1e3, 'BK': v['xiam.Ir.BK'] / 1e3, 'B-': v['xiam.Ir.B_minus'] / 1e3,
-            '\\F': v['F_xiam_model'] / 1e3, '\\rho': np.linalg.norm([v['rho_a'], v['rho_b'], v['rho_c']]),
-            '\\beta': ang('beta'), '\\gamma': ang('gamma'), 'F0': v['F0'] / 1e3,
+            '\\F': v['rotor1.F_xiam_model'] / 1e3, '\\rho': np.linalg.norm([v['rotor1.rho_a'], v['rotor1.rho_b'], v['rotor1.rho_c']]),
+            '\\beta': ang('beta'), '\\gamma': ang('gamma'), 'F0': v['rotor1.F0'] / 1e3,
             'delta': ang('delta'), 'epsil': ang('epsilon')}
     for k, x in want.items():
         assert echo[k] == pytest.approx(x, abs=1e-8), k
@@ -462,15 +462,15 @@ def test_xiam_exact_kinetics_values_kept():
     v = rm.to_record(x).values
     out, echo, _ = run_xiam(rm.xiam_block(x, kinetics='exact'))
     assert re.search(r'new adj :\s+0\n', out) and 'ERROR' not in out and 'STOP' not in out
-    for k, want in (('F', v['F'] / 1e3), ('rho', v['rho'])):
+    for k, want in (('F', v['rotor1.F'] / 1e3), ('rho', v['rotor1.rho'])):
         assert echo[k] == pytest.approx(want, abs=1e-8), k
     rec = rm.to_record(x)
     ax = rm.results.REPRESENTATIONS['Ir']
-    _, _, beta, gamma = rm.xiam_angles(np.array([v['lambda_a'], v['lambda_b'], v['lambda_c']])[ax],
-                                       np.array([v['rho_a'], v['rho_b'], v['rho_c']])[ax])
+    _, _, beta, gamma = rm.xiam_angles(np.array([v['rotor1.lambda_a'], v['rotor1.lambda_b'], v['rotor1.lambda_c']])[ax],
+                                       np.array([v['rotor1.rho_a'], v['rotor1.rho_b'], v['rotor1.rho_c']])[ax])
     assert echo['beta'] == pytest.approx(beta, abs=1e-8)
     assert echo['gamma'] == pytest.approx(gamma, abs=1e-8)
-    assert rec.values['rho_model_angle'] < 1e-6 and echo['\\F0'] == pytest.approx(v['F0'] / 1e3, abs=1e-7)
+    assert rec.values['rotor1.rho_model_angle'] < 1e-6 and echo['\\F0'] == pytest.approx(v['rotor1.F0'] / 1e3, abs=1e-7)
 
 
 @needs_xiam

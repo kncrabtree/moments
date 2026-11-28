@@ -163,10 +163,11 @@ def print_batch_table(table):
         print(f'{n+1}:  {l}')
 
     step = 5
+    width = max(20,max(len(k) for k in table.index))
     for i in range(0,len(labels),step):
         cols = labels[i:i+step]
         print("")
-        first_str = f'{"key": <20}'
+        first_str = f'{"key": <{width}}'
         for j in range(len(cols)):
             s = f'Iso {i+j+1}'
             first_str += f'{s: >13} '
@@ -174,7 +175,7 @@ def print_batch_table(table):
         print(first_str)
         for key,row in table[cols+['unit']].iterrows():
             fmt = BATCH_FORMATS.get(row['unit'],'.6g')
-            this_row = [f'{key: <20}']
+            this_row = [f'{key: <{width}}']
             this_row += [f' {row[c]: >12{fmt}} ' for c in cols]
             this_row.append(row['unit'])
             print("".join(this_row))

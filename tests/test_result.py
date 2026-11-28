@@ -12,7 +12,7 @@ import pytest
 
 import rotmoments
 from conftest import DATA, ROOT, calc, get, read_xyz, write_xyz
-from rotmoments import (PARAMS, Record, atoms_table, batch_table, compute, from_json, read_csv,
+from rotmoments import (PARAMS, ROTOR_PARAMS, Record, atoms_table, batch_table, compute, from_json, read_csv,
                         to_json, to_record, to_table, write_csv)
 from rotmoments.results import REPRESENTATIONS
 from rotmoments.tidy import AXIS_DEFINITIONS, json_path, param_info
@@ -60,23 +60,23 @@ def test_result_matches_dataframe(result, df):
     assert get(df, 'C', 'MHz') == result.rotational_constants[2]
     assert get(df, 'Delta', 'amu A^2') == result.inertial_defect
     assert get(df, 'Paa', 'amu A^2') == result.second_moments[0]
-    assert get(df, 'F', 'MHz') == r.F
-    assert get(df, 'F0', 'MHz') == r.F0
-    assert get(df, 'I_alpha', 'amu A^2') == r.i_alpha
-    assert get(df, 'rho_a', '') == r.rho[0]
-    assert get(df, 'rho', '') == r.rho_magnitude
-    assert get(df, 'lambda_c', '') == r.axis[2]
-    assert get(df, 'D_ab', 'MHz') == r.D_ab
-    assert get(df, 'D_ac', 'MHz') == r.D_ac
-    assert get(df, 'A_ram', 'MHz') == r.A_ram
-    assert get(df, 'rho_model_angle', 'deg') == r.rho_model_angle
-    assert get(df, 'F_xiam_model', 'MHz') == r.F_xiam_model
+    assert get(df, 'rotor1.F', 'MHz') == r.F
+    assert get(df, 'rotor1.F0', 'MHz') == r.F0
+    assert get(df, 'rotor1.I_alpha', 'amu A^2') == r.i_alpha
+    assert get(df, 'rotor1.rho_a', '') == r.rho[0]
+    assert get(df, 'rotor1.rho', '') == r.rho_magnitude
+    assert get(df, 'rotor1.lambda_c', '') == r.axis[2]
+    assert get(df, 'rotor1.D_ab', 'MHz') == r.D_ab
+    assert get(df, 'rotor1.D_ac', 'MHz') == r.D_ac
+    assert get(df, 'rotor1.A_ram', 'MHz') == r.A_ram
+    assert get(df, 'rotor1.rho_model_angle', 'deg') == r.rho_model_angle
+    assert get(df, 'rotor1.F_xiam_model', 'MHz') == r.F_xiam_model
     assert get(df, 'abundance', '') == result.abundance
-    assert df.attrs['metadata']['rotor']['axis_definition'] == r.axis_definition == 'principal'
+    assert df.attrs['metadata']['rotors'][0]['axis_definition'] == r.axis_definition == 'principal'
     for rep, x in r.xiam.items():
         assert get(df, f'xiam.{rep}.BJ', 'MHz') == x.BJ
-        assert get(df, f'xiam.{rep}.delta', 'deg') == np.degrees(x.delta)
-        assert get(df, f'xiam.{rep}.gamma', 'deg') == np.degrees(x.gamma)
+        assert get(df, f'rotor1.xiam.{rep}.delta', 'deg') == np.degrees(x.delta)
+        assert get(df, f'rotor1.xiam.{rep}.gamma', 'deg') == np.degrees(x.gamma)
     assert list(r.xiam) == ['Ir', 'IIr', 'IIIr', 'Il', 'IIl', 'IIIl']
 
 
@@ -110,7 +110,7 @@ def test_moments_calc_equals_to_table():
 def test_no_rotor_gives_none():
     r = compute(str(ACET))
     assert r.rotor is None
-    assert 'F' not in to_table(r).index
+    assert 'rotor1.F' not in to_table(r).index
 
 
 def test_coords_are_the_input_geometry():
@@ -146,15 +146,16 @@ def cli(cwd, *args, check=True):
 def test_registry_is_consistent(result):
     assert tuple(REPRESENTATIONS) == TIDY_REPRESENTATIONS
     assert set(AXIS_DEFINITIONS) >= set(result.rotor.axis_angles)
-    for key in PARAMS:
+    for key in [*PARAMS, *(f'rotor1.{k}' for k in ROTOR_PARAMS)]:
         unit, desc = param_info(key)
         assert '#' not in desc and '\n' not in desc and desc
     rec = to_record(result)
     for key in rec.values:
         param_info(key)
     # a rotor result emits every registered key except the chosen axis's own angle
-    missing = set(PARAMS) - set(rec.values)
-    assert missing == {f'axis_angle.{result.rotor.axis_definition}'}
+    registered = set(PARAMS) | {f'rotor1.{k}' for k in ROTOR_PARAMS}
+    missing = registered - set(rec.values)
+    assert missing == {f'rotor1.axis_angle.{result.rotor.axis_definition}'}
     with pytest.raises(KeyError):
         param_info('A_mhz')
 
@@ -165,12 +166,12 @@ def test_record_metadata(result):
     assert m['input_file'] == 'acetaldehyde.xyz' and m['input_units'] == 'angstrom'
     assert m['isotopologue'] == 'Parent'
     assert m['atoms'][2] == {'symbol': 'O', 'mass_number': 16}
-    assert m['rotor'] == {'atoms': ROTOR, 'frame_atom': 0, 'axis_definition': 'principal',
-                          'axis_definition_requested': 'auto'}
+    assert m['rotors'] == [{'atoms': ROTOR, 'frame_atom': 0, 'axis_definition': 'principal',
+                            'axis_definition_requested': 'auto'}]
     d = to_record(compute(str(ACET), rotor_atoms=ROTOR, rotor_axis_def='bond', isotopes={4: 2, 1: 13})).metadata
     assert d['isotopologue'] == 'C1-13,H4-2'
-    assert d['rotor']['axis_definition'] == d['rotor']['axis_definition_requested'] == 'bond'
-    assert to_record(compute(str(ACET))).metadata['rotor'] is None
+    assert d['rotors'][0]['axis_definition'] == d['rotors'][0]['axis_definition_requested'] == 'bond'
+    assert to_record(compute(str(ACET))).metadata['rotors'] == []
 
 
 def test_atoms_table(result):
@@ -188,7 +189,7 @@ def test_json_round_trip_is_exact(result):
     assert bits(back.values) == bits(rec.values)
     assert to_json(back) == text
     doc = json.loads(text)
-    assert doc['parameters']['xiam.Ir.delta'] == {'value': rec.values['xiam.Ir.delta'], 'unit': 'deg'}
+    assert doc['parameters']['rotor1.xiam.Ir.delta'] == {'value': rec.values['rotor1.xiam.Ir.delta'], 'unit': 'deg'}
     assert set(doc['parameters']['A']) == {'value', 'unit'}
 
 
@@ -210,7 +211,7 @@ def test_json_batch_round_trip():
     text = to_json(recs)
     back = from_json(text)
     assert back == recs and to_json(back) == text
-    assert json.loads(text)['schema'] == 'rotmoments-batch/1'
+    assert json.loads(text)['schema'] == 'rotmoments-batch/2'
 
 
 def test_from_json_checks_units(result):
@@ -229,12 +230,12 @@ def test_csv_header_and_read_back(tmp_path, result):
     path = tmp_path / 'a-moments.csv'
     write_csv(rec, path)
     lines = path.read_text().splitlines()
-    assert lines[0] == '# schema: "rotmoments-result/1"'
+    assert lines[0] == '# schema: "rotmoments-result/2"'
     assert [l.split(':')[0] for l in lines[1:8]] == [f'# {k}' for k in
-        ('version', 'molecule', 'input_file', 'input_units', 'isotopologue', 'atoms', 'rotor')]
+        ('version', 'molecule', 'input_file', 'input_units', 'isotopologue', 'atoms', 'rotors')]
     assert lines[3] == '# input_file: "acetaldehyde.xyz"'
-    assert lines[7] == ('# rotor: {"atoms": [1, 4, 5, 6], "frame_atom": 0, "axis_definition": '
-                        '"principal", "axis_definition_requested": "auto"}')
+    assert lines[7] == ('# rotors: [{"atoms": [1, 4, 5, 6], "frame_atom": 0, "axis_definition": '
+                        '"principal", "axis_definition_requested": "auto"}]')
     assert lines[8] == 'key,value,unit,description'
     assert lines[9].startswith('A,56847.187147049255,MHz,')
     back = read_csv(path)
@@ -251,7 +252,7 @@ def test_csv_round_trip_infinite_constant(tmp_path):
     write_csv(rec, path)
     assert ',inf,' in path.read_text()
     back = read_csv(path)
-    assert back == rec and back.metadata['rotor'] is None
+    assert back == rec and back.metadata['rotors'] == []
 
 
 def test_batch_table_joins_on_key(tmp_path):
@@ -265,15 +266,15 @@ def test_batch_table_joins_on_key(tmp_path):
     assert list(t.columns) == ['unit', 'Parent', 'H4-2']
     assert list(t.index) == list(plain) + [k for k in reversed(full.values) if k not in plain]
     assert t.loc['A', 'Parent'] == a.values['A'] and t.loc['A', 'H4-2'] == b.values['A']
-    assert np.isnan(t.loc['F', 'Parent']) and t.loc['F', 'H4-2'] == b.values['F']
-    assert t.loc['F', 'unit'] == 'MHz'
+    assert np.isnan(t.loc['rotor1.F', 'Parent']) and t.loc['rotor1.F', 'H4-2'] == b.values['rotor1.F']
+    assert t.loc['rotor1.F', 'unit'] == 'MHz'
     # the CSV leaves the missing cell empty and reads back aligned on key
     path = tmp_path / 'all.csv'
     write_csv([a, b], path)
-    assert 'F,MHz,,' in path.read_text()
+    assert 'rotor1.F,MHz,,' in path.read_text()
     df, meta = read_csv(path)
-    assert meta['isotopologues'] == ['Parent', 'H4-2'] and meta['rotor'] == full.metadata['rotor']
-    assert np.isnan(df.loc['F', 'Parent']) and df.loc['F', 'H4-2'] == b.values['F']
+    assert meta['isotopologues'] == ['Parent', 'H4-2'] and meta['rotors'] == full.metadata['rotors']
+    assert np.isnan(df.loc['rotor1.F', 'Parent']) and df.loc['rotor1.F', 'H4-2'] == b.values['rotor1.F']
     assert df['H4-2'].to_dict() == b.values
 
 
@@ -389,7 +390,7 @@ def test_record_equality_treats_nan_as_equal(tmp_path):
     assert rec != Record({'molecule': 'y'}, {'A': np.nan, 'B': 1.0})
     assert rec != Record({'molecule': 'x'}, {'A': np.nan})
     full = to_record(compute(str(ACET), rotor_atoms=ROTOR))
-    full.values['rho_model_angle'] = np.nan
+    full.values['rotor1.rho_model_angle'] = np.nan
     assert from_json(to_json(full)) == full
     write_csv(full, tmp_path / 'n.csv')
     assert read_csv(tmp_path / 'n.csv') == full

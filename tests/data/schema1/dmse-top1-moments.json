@@ -1,0 +1,497 @@
+{
+  "schema": "rotmoments-result/1",
+  "metadata": {
+    "version": "0+unknown",
+    "molecule": "dimethyl selenide r_s (Pandey & Dreizler 1977 Table 2), PAS of (CH3)2-80Se",
+    "input_file": "dmse_rs.xyz",
+    "input_units": "angstrom",
+    "isotopologue": "Parent",
+    "atoms": [
+      {
+        "symbol": "Se",
+        "mass_number": 80
+      },
+      {
+        "symbol": "C",
+        "mass_number": 12
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      },
+      {
+        "symbol": "C",
+        "mass_number": 12
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      }
+    ],
+    "rotor": {
+      "atoms": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "frame_atom": 0,
+      "axis_definition": "principal",
+      "axis_definition_requested": "auto"
+    }
+  },
+  "parameters": {
+    "A": {
+      "value": 11279.3416828288,
+      "unit": "MHz"
+    },
+    "B": {
+      "value": 6948.061097274722,
+      "unit": "MHz"
+    },
+    "C": {
+      "value": 4550.702059341117,
+      "unit": "MHz"
+    },
+    "Paa": {
+      "value": 69.49307572392983,
+      "unit": "amu A^2"
+    },
+    "Pbb": {
+      "value": 41.562098147093714,
+      "unit": "amu A^2"
+    },
+    "Pcc": {
+      "value": 3.243620364361675,
+      "unit": "amu A^2"
+    },
+    "Delta": {
+      "value": -6.48724072872335,
+      "unit": "amu A^2"
+    },
+    "abundance": {
+      "value": 0.48520533201492383,
+      "unit": ""
+    },
+    "F0": {
+      "value": 155655.3616962868,
+      "unit": "MHz"
+    },
+    "I_alpha": {
+      "value": 3.2467818835655864,
+      "unit": "amu A^2"
+    },
+    "axis_angle.com-frame": {
+      "value": 3.7989079922515665,
+      "unit": "deg"
+    },
+    "axis_angle.bond": {
+      "value": 3.8902488341299244,
+      "unit": "deg"
+    },
+    "axis_angle.centroid": {
+      "value": 1.2613975539818651,
+      "unit": "deg"
+    },
+    "axis_angle.normal": {
+      "value": 0.22699855454953954,
+      "unit": "deg"
+    },
+    "lambda_a": {
+      "value": 0.7884978468378024,
+      "unit": ""
+    },
+    "lambda_b": {
+      "value": -0.6150375155485635,
+      "unit": ""
+    },
+    "lambda_c": {
+      "value": 0.0,
+      "unit": ""
+    },
+    "rho_a": {
+      "value": 0.057137361243050334,
+      "unit": ""
+    },
+    "rho_b": {
+      "value": -0.027453716907519778,
+      "unit": ""
+    },
+    "rho_c": {
+      "value": 0.0,
+      "unit": ""
+    },
+    "rho": {
+      "value": 0.06339072977854938,
+      "unit": ""
+    },
+    "r": {
+      "value": 0.9380622478464865,
+      "unit": ""
+    },
+    "F": {
+      "value": 165932.87071686922,
+      "unit": "MHz"
+    },
+    "F_xiam_model": {
+      "value": 165932.87071686922,
+      "unit": "MHz"
+    },
+    "rho_model_angle": {
+      "value": 1.205802014617213e-13,
+      "unit": "deg"
+    },
+    "A_ram": {
+      "value": 10466.946914812526,
+      "unit": "MHz"
+    },
+    "B_ram": {
+      "value": 7760.455865290995,
+      "unit": "MHz"
+    },
+    "C_ram": {
+      "value": 4550.702059341117,
+      "unit": "MHz"
+    },
+    "D_ab": {
+      "value": 1690.7762795279514,
+      "unit": "MHz"
+    },
+    "D_bc": {
+      "value": 0.0,
+      "unit": "MHz"
+    },
+    "D_ac": {
+      "value": 0.0,
+      "unit": "MHz"
+    },
+    "xiam.Ir.BJ": {
+      "value": 5749.381578307919,
+      "unit": "MHz"
+    },
+    "xiam.Ir.BK": {
+      "value": 5529.96010452088,
+      "unit": "MHz"
+    },
+    "xiam.Ir.B_minus": {
+      "value": 1198.6795189668023,
+      "unit": "MHz"
+    },
+    "xiam.Ir.delta": {
+      "value": 37.95464628618372,
+      "unit": "deg"
+    },
+    "xiam.Ir.epsilon": {
+      "value": 180.0,
+      "unit": "deg"
+    },
+    "xiam.Ir.beta": {
+      "value": 25.663645012792013,
+      "unit": "deg"
+    },
+    "xiam.Ir.gamma": {
+      "value": 180.0,
+      "unit": "deg"
+    },
+    "xiam.IIr.BJ": {
+      "value": 7915.021871084959,
+      "unit": "MHz"
+    },
+    "xiam.IIr.BK": {
+      "value": -966.9607738102368,
+      "unit": "MHz"
+    },
+    "xiam.IIr.B_minus": {
+      "value": -3364.319811743841,
+      "unit": "MHz"
+    },
+    "xiam.IIr.delta": {
+      "value": 127.95464628618372,
+      "unit": "deg"
+    },
+    "xiam.IIr.epsilon": {
+      "value": 90.0,
+      "unit": "deg"
+    },
+    "xiam.IIr.beta": {
+      "value": 115.663645012792,
+      "unit": "deg"
+    },
+    "xiam.IIr.gamma": {
+      "value": 90.0,
+      "unit": "deg"
+    },
+    "xiam.IIIr.BJ": {
+      "value": 9113.70139005176,
+      "unit": "MHz"
+    },
+    "xiam.IIIr.BK": {
+      "value": -4562.999330710642,
+      "unit": "MHz"
+    },
+    "xiam.IIIr.B_minus": {
+      "value": 2165.6402927770387,
+      "unit": "MHz"
+    },
+    "xiam.IIIr.delta": {
+      "value": 90.0,
+      "unit": "deg"
+    },
+    "xiam.IIIr.epsilon": {
+      "value": -37.95464628618372,
+      "unit": "deg"
+    },
+    "xiam.IIIr.beta": {
+      "value": 90.0,
+      "unit": "deg"
+    },
+    "xiam.IIIr.gamma": {
+      "value": -25.663645012792013,
+      "unit": "deg"
+    },
+    "xiam.Il.BJ": {
+      "value": 5749.381578307919,
+      "unit": "MHz"
+    },
+    "xiam.Il.BK": {
+      "value": 5529.96010452088,
+      "unit": "MHz"
+    },
+    "xiam.Il.B_minus": {
+      "value": -1198.6795189668023,
+      "unit": "MHz"
+    },
+    "xiam.Il.delta": {
+      "value": 37.95464628618372,
+      "unit": "deg"
+    },
+    "xiam.Il.epsilon": {
+      "value": -90.0,
+      "unit": "deg"
+    },
+    "xiam.Il.beta": {
+      "value": 25.663645012792013,
+      "unit": "deg"
+    },
+    "xiam.Il.gamma": {
+      "value": -90.0,
+      "unit": "deg"
+    },
+    "xiam.IIl.BJ": {
+      "value": 7915.021871084959,
+      "unit": "MHz"
+    },
+    "xiam.IIl.BK": {
+      "value": -966.9607738102368,
+      "unit": "MHz"
+    },
+    "xiam.IIl.B_minus": {
+      "value": 3364.319811743841,
+      "unit": "MHz"
+    },
+    "xiam.IIl.delta": {
+      "value": 127.95464628618372,
+      "unit": "deg"
+    },
+    "xiam.IIl.epsilon": {
+      "value": 0.0,
+      "unit": "deg"
+    },
+    "xiam.IIl.beta": {
+      "value": 115.663645012792,
+      "unit": "deg"
+    },
+    "xiam.IIl.gamma": {
+      "value": 0.0,
+      "unit": "deg"
+    },
+    "xiam.IIIl.BJ": {
+      "value": 9113.70139005176,
+      "unit": "MHz"
+    },
+    "xiam.IIIl.BK": {
+      "value": -4562.999330710642,
+      "unit": "MHz"
+    },
+    "xiam.IIIl.B_minus": {
+      "value": -2165.6402927770387,
+      "unit": "MHz"
+    },
+    "xiam.IIIl.delta": {
+      "value": 90.0,
+      "unit": "deg"
+    },
+    "xiam.IIIl.epsilon": {
+      "value": 127.95464628618372,
+      "unit": "deg"
+    },
+    "xiam.IIIl.beta": {
+      "value": 90.0,
+      "unit": "deg"
+    },
+    "xiam.IIIl.gamma": {
+      "value": 115.663645012792,
+      "unit": "deg"
+    },
+    "atom.Se0.mass": {
+      "value": 79.916521761,
+      "unit": "amu"
+    },
+    "atom.Se0.a": {
+      "value": -4.4423672894447975e-17,
+      "unit": "A"
+    },
+    "atom.Se0.b": {
+      "value": 0.36666224210267145,
+      "unit": "A"
+    },
+    "atom.Se0.c": {
+      "value": -0.0,
+      "unit": "A"
+    },
+    "atom.C1.mass": {
+      "value": 12.0,
+      "unit": "amu"
+    },
+    "atom.C1.a": {
+      "value": 1.449,
+      "unit": "A"
+    },
+    "atom.C1.b": {
+      "value": -0.9309377578973286,
+      "unit": "A"
+    },
+    "atom.C1.c": {
+      "value": -0.0,
+      "unit": "A"
+    },
+    "atom.H2.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H2.a": {
+      "value": 2.3595,
+      "unit": "A"
+    },
+    "atom.H2.b": {
+      "value": -0.3360377578973286,
+      "unit": "A"
+    },
+    "atom.H2.c": {
+      "value": -0.0,
+      "unit": "A"
+    },
+    "atom.H3.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H3.a": {
+      "value": 1.3982,
+      "unit": "A"
+    },
+    "atom.H3.b": {
+      "value": -1.5584377578973285,
+      "unit": "A"
+    },
+    "atom.H3.c": {
+      "value": 0.897,
+      "unit": "A"
+    },
+    "atom.H4.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H4.a": {
+      "value": 1.3982,
+      "unit": "A"
+    },
+    "atom.H4.b": {
+      "value": -1.5584377578973285,
+      "unit": "A"
+    },
+    "atom.H4.c": {
+      "value": -0.897,
+      "unit": "A"
+    },
+    "atom.C5.mass": {
+      "value": 12.0,
+      "unit": "amu"
+    },
+    "atom.C5.a": {
+      "value": -1.449,
+      "unit": "A"
+    },
+    "atom.C5.b": {
+      "value": -0.9309377578973286,
+      "unit": "A"
+    },
+    "atom.C5.c": {
+      "value": -0.0,
+      "unit": "A"
+    },
+    "atom.H6.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H6.a": {
+      "value": -2.3595,
+      "unit": "A"
+    },
+    "atom.H6.b": {
+      "value": -0.3360377578973286,
+      "unit": "A"
+    },
+    "atom.H6.c": {
+      "value": -0.0,
+      "unit": "A"
+    },
+    "atom.H7.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H7.a": {
+      "value": -1.3982,
+      "unit": "A"
+    },
+    "atom.H7.b": {
+      "value": -1.5584377578973285,
+      "unit": "A"
+    },
+    "atom.H7.c": {
+      "value": 0.897,
+      "unit": "A"
+    },
+    "atom.H8.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H8.a": {
+      "value": -1.3982,
+      "unit": "A"
+    },
+    "atom.H8.b": {
+      "value": -1.5584377578973285,
+      "unit": "A"
+    },
+    "atom.H8.c": {
+      "value": -0.897,
+      "unit": "A"
+    }
+  }
+}

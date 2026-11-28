@@ -64,17 +64,26 @@ def _rotational_constants(rec):
     return abc
 
 
-def _lambda(v):
-    return np.array([v['lambda_a'], v['lambda_b'], v['lambda_c']])
+def _lambda(v, p):
+    return np.array([v[p + 'lambda_a'], v[p + 'lambda_b'], v[p + 'lambda_c']])
 
 
-def _exact_rho(v):
-    return np.array([v['rho_a'], v['rho_b'], v['rho_c']])
+def _exact_rho(v, p):
+    return np.array([v[p + 'rho_a'], v[p + 'rho_b'], v[p + 'rho_c']])
 
 
-def _model_rho(rec):
+def _model_rho(rec, p):
     """The XIAM-model rho vector, rho_g = lambda_g B_g / F0 (dimensionless)."""
-    return _lambda(rec.values) * _rotational_constants(rec) / rec.values['F0']
+    return _lambda(rec.values, p) * _rotational_constants(rec) / rec.values[p + 'F0']
+
+
+def _single_rotor(rec):
+    """The key prefix of the record's rotor, or None if it has none; ValueError
+    for two or more rotors."""
+    n = len(rec.metadata['rotors'])
+    if n > 1:
+        raise ValueError(f'the XIAM block is written for one rotor; this calculation has {n}')
+    return 'rotor1.' if n else None
 
 
 def _resolve(rec, representation, kinetics):
@@ -83,9 +92,10 @@ def _resolve(rec, representation, kinetics):
     _rotational_constants(rec)
     if representation != 'auto':
         return representation
-    if rec.metadata['rotor'] is None:
+    p = _single_rotor(rec)
+    if p is None:
         return 'Ir'
-    rho = _exact_rho(rec.values) if kinetics == 'exact' else _model_rho(rec)
+    rho = _exact_rho(rec.values, p) if kinetics == 'exact' else _model_rho(rec, p)
     norm = np.linalg.norm(rho)
     if norm == 0.0:
         return 'Ir'
@@ -109,44 +119,46 @@ def _block(rec, rep, kinetics):
     mapping = ' '.join(f'{c}={AXES[i]}' for c, i in zip('xyz', ax))
     head = [f'rotmoments {meta["version"]} XIAM parameter block: {meta["molecule"]}, {meta["isotopologue"]}',
             f'representation {rep} ({mapping})']
-    rotor = meta['rotor']
+    p = _single_rotor(rec)
     abc = _rotational_constants(rec)
-    if rotor is None:
+    if p is None:
         rc = abc[ax]
         bj = (rc[0] + rc[1]) / 2
         body = [_line('BJ', bj / 1e3, 'GHz'), _line('BK', (rc[2] - bj) / 1e3, 'GHz'),
                 _line('B-', (rc[0] - rc[1]) / 2e3, 'GHz')]
         return '\n'.join([_header(h) for h in head] + body) + '\n'
 
+    rotor = meta['rotors'][0]
     head.append(f'top 1: rotor atoms {",".join(map(str, rotor["atoms"]))}, '
-                f'axis {rotor["axis_definition"]}, I_alpha {v["I_alpha"]:.6f} amu A^2')
+                f'axis {rotor["axis_definition"]}, I_alpha {v[p + "I_alpha"]:.6f} amu A^2')
     xp = f'xiam.{rep}.'
-    angle = f'rho model angle {v["rho_model_angle"]:.4f} deg'
+    rp = p + xp
+    angle = f'rho model angle {v[p + "rho_model_angle"]:.4f} deg'
     body = [_line('BJ', v[xp + 'BJ'] / 1e3, 'GHz'), _line('BK', v[xp + 'BK'] / 1e3, 'GHz'),
             _line('B-', v[xp + 'B_minus'] / 1e3, 'GHz')]
     if kinetics == 'model':
-        rho = np.linalg.norm(_model_rho(rec))
-        head.append(f'XIAM derives: F_1 {_num(v["F_xiam_model"] / 1e3)} GHz, rho_1 {_num(rho)}, '
-                    f'beta_1 {_num(np.radians(v[xp + "beta"]))} rad, '
-                    f'gamma_1 {_num(np.radians(v[xp + "gamma"]))} rad')
-        head.append(f'exact kinetics: F {_num(v["F"] / 1e3)} GHz, {angle}')
-        body += [_line('F0_1', v['F0'] / 1e3, 'GHz'),
-                 _line('delta_1', np.radians(v[xp + 'delta']), 'rad'),
-                 _line('epsil_1', np.radians(v[xp + 'epsilon']), 'rad')]
+        rho = np.linalg.norm(_model_rho(rec, p))
+        head.append(f'XIAM derives: F_1 {_num(v[p + "F_xiam_model"] / 1e3)} GHz, rho_1 {_num(rho)}, '
+                    f'beta_1 {_num(np.radians(v[rp + "beta"]))} rad, '
+                    f'gamma_1 {_num(np.radians(v[rp + "gamma"]))} rad')
+        head.append(f'exact kinetics: F {_num(v[p + "F"] / 1e3)} GHz, {angle}')
+        body += [_line('F0_1', v[p + 'F0'] / 1e3, 'GHz'),
+                 _line('delta_1', np.radians(v[rp + 'delta']), 'rad'),
+                 _line('epsil_1', np.radians(v[rp + 'epsilon']), 'rad')]
     else:
-        rho_vec = _exact_rho(v)
-        _, _, beta, gamma = xiam_angles(_lambda(v)[ax], rho_vec[ax])
+        rho_vec = _exact_rho(v, p)
+        _, _, beta, gamma = xiam_angles(_lambda(v, p)[ax], rho_vec[ax])
         head.append('exact kinetics: F_1, rho_1, beta_1 and gamma_1 are written; XIAM then derives F0_1, '
                     'delta_1 and epsil_1 from them')
-        head.append(f'geometry: F0_1 {_num(v["F0"] / 1e3)} GHz, delta_1 {_num(np.radians(v[xp + "delta"]))} rad, '
-                    f'epsil_1 {_num(np.radians(v[xp + "epsilon"]))} rad; XIAM derives different values '
+        head.append(f'geometry: F0_1 {_num(v[p + "F0"] / 1e3)} GHz, delta_1 {_num(np.radians(v[rp + "delta"]))} rad, '
+                    f'epsil_1 {_num(np.radians(v[rp + "epsilon"]))} rad; XIAM derives different values '
                     'when the rho model angle is nonzero')
-        head.append(f'exact kinetics: F_1 {_num(v["F"] / 1e3)} GHz, rho_1 {_num(np.linalg.norm(rho_vec))}, '
+        head.append(f'exact kinetics: F_1 {_num(v[p + "F"] / 1e3)} GHz, rho_1 {_num(np.linalg.norm(rho_vec))}, '
                     f'beta_1 {_num(beta)} rad, gamma_1 {_num(gamma)} rad, {angle}')
-        body += [_line('F_1', v['F'] / 1e3, 'GHz'), _line('rho_1', np.linalg.norm(rho_vec), 'dimensionless'),
+        body += [_line('F_1', v[p + 'F'] / 1e3, 'GHz'), _line('rho_1', np.linalg.norm(rho_vec), 'dimensionless'),
                  _line('beta_1', beta, 'rad'), _line('gamma_1', gamma, 'rad')]
-    if v['rho_model_angle'] > SYMMETRIC_TOP_TOL:
-        head.append(f'warning: rho model angle {v["rho_model_angle"]:.4f} deg exceeds {SYMMETRIC_TOP_TOL} deg '
+    if v[p + 'rho_model_angle'] > SYMMETRIC_TOP_TOL:
+        head.append(f'warning: rho model angle {v[p + "rho_model_angle"]:.4f} deg exceeds {SYMMETRIC_TOP_TOL} deg '
                     '(not a symmetric top); XIAM assumes a C3 top')
     head.append('not set: V1n_1 (V3, GHz) and all distortion, coupling, quadrupole and dipole terms')
     #informational lines come first; the block ends with a value line
@@ -178,7 +190,7 @@ def _records(objs):
         objs = objs[0]
     if isinstance(objs, pd.DataFrame) and 'value' not in objs.columns:
         meta = objs.attrs['metadata']
-        shared = {k: meta[k] for k in ('version', 'molecule', 'input_file', 'input_units', 'rotor')}
+        shared = {k: meta[k] for k in ('version', 'molecule', 'input_file', 'input_units', 'rotors')}
         return [Record({**shared, 'isotopologue': label}, objs[label].dropna().to_dict())
                 for label in meta['isotopologues']]
     if isinstance(objs, (list, tuple)):
