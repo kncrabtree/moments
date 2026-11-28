@@ -377,3 +377,11 @@ def test_frame_axis_must_follow_the_top_axis(tmp_path):
     xyz[ring] = rotate(xyz[ring], np.array([0.0, 0.0, 1.0]), xyz[0], np.radians(8.0))
     path = write_xyz(tmp_path / 'tilted.xyz', syms, xyz)
     assert periodicities(path) == {('CH3', 0): (1, 3)}
+
+
+def test_radicals_keep_their_double_bonds():
+    # CH3-CH=CH (1-propenyl radical): the lone electron of the sigma radical must not make the
+    # C=C bond 'conjugated'
+    syms, edges, degrees = ['C', 'C', 'C'], [(0, 1), (1, 2)], {0: 4, 1: 3, 2: 2}
+    assert graph_class(syms, edges, degrees, 1, 2) == 'multiple'
+    assert graph_class(syms, edges, degrees, 0, 1) == 'single'

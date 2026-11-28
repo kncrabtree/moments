@@ -11,9 +11,10 @@ SYM_TOL = 0.15
 #element: methyls (0.13 A at r = 1.0 A) and a tert-butyl group (a 9 degree twist of a methyl) pass,
 #while the nearest wrong fold (C4 on a methyl, 0.53 A at r = 1.0 A) misses by a factor of 3
 ANGULAR_TOL = 0.15
-#atoms nearer than ANGULAR_TOL*r allows to the axis are held to this displacement (A) instead;
-#it is also the deviation from which the listing reports one
-AXIS_FLOOR = 0.05
+#atoms nearer the axis than ANGULAR_TOL*r allows are held to this displacement (A) instead, the
+#whole-molecule tolerance: a C2 turn moves an atom by twice its distance from the axis, and the
+#para hydrogen of the phenol r_s ring sits 0.051 A off the principal axis of its ring (0.102 A displaced)
+AXIS_FLOOR = 0.15
 #a fold of 2 or more needs the attached atom on the axis within ATTACH_TOL (A) and the axis within
 #BOND_ANGLE_TOL (deg) of the bond to the frame: the torsion axis of a top passes through its
 #attachment and follows the bond, whereas a pseudo-C2 axis of a group such as HC(=O)O- or a

@@ -74,3 +74,11 @@ def test_a_large_methyl_twist_breaks_the_fold(twist):
                                               ('nitrobenzene.xyz', 'NO2', 2), ('sf5-benzene.xyz', 'SF5', 4)])
 def test_true_tops_keep_their_fold(name, group, sigma):
     assert sigma_of(find_rotors(os.path.join(DATA, name), folds=None), group) == sigma
+
+
+def test_phenol_ring_top_stays_two_fold():
+    # the r_s ring is distorted: its para hydrogen sits 0.05 A off the principal axis, so a C2 turn
+    # moves it 0.10 A, which the floor of the angular test must accept
+    path = os.path.join(os.path.dirname(__file__), 'data', 'phenol_rs_larsen1979.xyz')
+    r = compute(path, rotor_atoms=[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11]).rotor
+    assert r.axis_definition == 'principal'

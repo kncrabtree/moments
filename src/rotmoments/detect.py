@@ -32,6 +32,8 @@ SYMMETRIC_TOP_TOL = 1e-6
 VALENCES = {'H': (1,), 'B': (3,), 'C': (4,), 'Si': (4,), 'Ge': (4,), 'N': (3,), 'P': (3, 5), 'As': (3, 5),
             'O': (2,), 'S': (2, 4, 6), 'Se': (2, 4, 6), 'F': (1,), 'Cl': (1, 3, 5, 7), 'Br': (1, 3, 5, 7),
             'I': (1, 3, 5, 7)}
+#a symmetry deviation above this (A) is shown in the listing
+SYMMETRY_NOTE_DEVIATION = 0.05
 #degree at which an atom keeps a lone pair
 LONE_PAIR = {'N': 3, 'P': 3, 'O': 2, 'S': 2, 'Se': 2}
 #donors of a carbonyl resonance
@@ -167,9 +169,11 @@ class BondOrders:
             else:
                 self.unsat[i] = v-len(adj[i])
         self.rem = list(self.unsat)
-        for comp in self._odd_systems():
-            for i in comp:
-                self.rem[i] = 0
+        odd = self._odd_systems()
+        if len(odd) % 2 == 0:
+            for comp in odd:
+                for i in comp:
+                    self.rem[i] = 0
         self.pi = defaultdict(int)
         changed = True
         while changed:
@@ -188,7 +192,8 @@ class BondOrders:
 
     def _odd_systems(self):
         """The connected groups of unsaturated atoms whose unsaturations sum to an odd number and
-        that touch no atom of unknown valence."""
+        that touch no atom of unknown valence. An odd number of such groups is a radical; an even
+        number can only be paired up by charge separation (N-oxide, nitro)."""
         seen = set()
         out = []
         for i in range(len(self.symbols)):
@@ -217,9 +222,10 @@ class BondOrders:
         whose other substituents are H or C (amide, ester, acid, thioester); the barrier is thousands
         of cm-1. Other donors, such as P(=O)-OH or N-OH, are classified by valence counting alone.
 
-        A pi system with an odd number of unpaired electrons and no neighbor of unknown valence has
-        no Kekule structure on valence counting alone (the N-oxide of pyridine, a heteroatom that
-        carries charge); its bonds are 'conjugated', never 'multiple'."""
+        Pi systems with an odd number of unpaired electrons come in pairs in a closed-shell molecule
+        with charge separation (pyridine N-oxide: the ring and the oxygen); valence counting has no
+        Kekule structure for them, so their bonds are 'conjugated', never 'multiple'. A single such
+        system is a radical and is paired as usual."""
         key = (min(u, v), max(u, v))
         if self.pi.get(key, 0) > 0:
             return 'multiple'
@@ -641,7 +647,7 @@ def format_rotor_search(search, name, one_based=False):
                 notes.append('within '+', '.join(f'[{j+1}]' for j in c.within))
             if c.equivalent:
                 notes.append('equivalent to '+', '.join(f'[{j+1}] by {op}' for j, op in c.equivalent))
-            if c.symmetry_deviation > AXIS_FLOOR:
+            if c.symmetry_deviation > SYMMETRY_NOTE_DEVIATION:
                 notes.append(f'symmetry deviation {c.symmetry_deviation:.3f} A (within {ANGULAR_TOL} rad of rotation)')
             lines += [f'      {x}' for x in notes]
     else:
