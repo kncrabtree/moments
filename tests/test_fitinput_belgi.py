@@ -456,7 +456,12 @@ CS_DATA = [' 10000.00000 0   1    0  +  0  0   0    0  +  0  1   1000',
 C1_DATA = [' 14455.18200 0   1    0  +  2  0   0    0  +  1  1   1004',
            ' 26858.03600 0   2    0  +  3  0   1    0  +  2  1   1004',
            ' 16672.04700 0   1    1  +  2  0   0    0  +  1  1   1004',
-           '  -900.00000 0   0    0  +  0  0   0    0  +  0  0      1']
+           '  -900.00000 0   0    0  +  0  0   0    0  +  0  0      1',
+           ' 14802.61820 0   1    0     2  0   0    0     1  1   1004',
+           ' 22095.52700 0   2    0     3  0   1    0     2  1   1004',
+           ' 14488.86100 0   1    1     3  0   0    0     2  1   1004',
+           ' 27205.61200 0   2    1     3  0   1    0     2  1   1004',
+           ' 13388.70500 0   1    1     2  0   1    0     2  1   1004']
 
 
 def jmats(J):
@@ -537,3 +542,9 @@ def test_belgi_c1_tape5(tmp_path):
 @needs_c1
 def test_belgi_c1_reduced_frame(tmp_path):
     check_belgi(BELGI_C1, calc(TAPE5, TAPE5_ROTOR), 'c1', tmp_path, c1_frame='reduced')
+
+
+@needs_c1
+def test_belgi_c1_rho_far_from_a(tmp_path):
+    #ac-ala-ome rotor 17-20: rho lies near the bc plane, so the minimal rotation is large
+    check_belgi(BELGI_C1, calc(AAO, [17, 18, 19, 20]), 'c1', tmp_path)
