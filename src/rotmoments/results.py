@@ -333,11 +333,12 @@ def covalent_bonds(distance_matrix,vdw):
 def auto_axis_definition(coords,symbols,rotor_atoms,axes_def):
     """What the 'auto' axis definition resolves to: 'com-frame' for fewer than 4 rotor atoms;
     otherwise 'principal' when the rotor is symmetric about its principal axis (symmetry
-    number 2 or more: CH3, SF5, t-Bu, phenyl) and 'bond' when it is not (ethyl, acetyl)."""
+    number 2 or more, with the attached atom on the axis: CH3, SF5, t-Bu, phenyl) and 'bond' when
+    it is not (ethyl, acetyl, a pseudo-symmetric group such as HC(=O)O-)."""
     if len(rotor_atoms) < 4:
         return 'com-frame'
     axis,point = axes_def['principal']
-    sigma,_ = symmetry_number(coords,symbols,rotor_atoms,axis,point)
+    sigma,_ = symmetry_number(coords,symbols,rotor_atoms,axis,point,axes_def['bond'][0])
     return 'principal' if sigma >= 2 else 'bond'
 
 

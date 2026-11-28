@@ -17,7 +17,7 @@ from .geometry import Geometry, read_geometry
 from .inertia import calc_I
 from .results import compute, covalent_bonds
 from .rotor import rotor_axis_definitions
-from .symmetry import SYM_TOL, symmetry_number
+from .symmetry import ANGULAR_TOL, AXIS_FLOOR, SYM_TOL, symmetry_number
 
 #heavy (non-H) atoms in a top; a larger group across one bond almost always has torsions of its own
 MAX_TOP_HEAVY = 6
@@ -28,8 +28,6 @@ VALENCES = {'H': (1,), 'B': (3,), 'C': (4,), 'Si': (4,), 'Ge': (4,), 'N': (3,), 
             'O': (2,), 'S': (2, 4, 6), 'Se': (2, 4, 6), 'F': (1,), 'Cl': (1, 3, 5, 7), 'Br': (1, 3, 5, 7),
             'I': (1, 3, 5, 7)}
 #degree at which an atom keeps a lone pair
-#a symmetry deviation above this (A) is shown in the listing
-SYMMETRY_NOTE_DEVIATION = 0.05
 LONE_PAIR = {'N': 3, 'P': 3, 'O': 2, 'S': 2, 'Se': 2}
 
 
@@ -367,7 +365,7 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
         order = [attach]+sorted(set(atoms)-{attach})
         defs = rotor_axis_definitions(X, mp, order, frame_atom)
         axis, point = defs['principal'] if 'principal' in defs else defs['bond']
-        sigma, dev = symmetry_number(X, syms, order, axis, point)
+        sigma, dev = symmetry_number(X, syms, order, axis, point, X[attach]-X[frame_atom])
         return dict(attach=attach, frame_atom=frame_atom, atoms=set(atoms), order=order, axis=axis, point=point,
                     sigma=sigma, deviation=dev)
 
@@ -554,8 +552,8 @@ def format_rotor_search(search, name, one_based=False):
                 notes.append('within '+', '.join(f'[{j+1}]' for j in c.within))
             if c.equivalent:
                 notes.append('equivalent to '+', '.join(f'[{j+1}] by {op}' for j, op in c.equivalent))
-            if c.symmetry_deviation > SYMMETRY_NOTE_DEVIATION:
-                notes.append(f'symmetry deviation {c.symmetry_deviation:.3f} A (within {SYM_TOL} A)')
+            if c.symmetry_deviation > AXIS_FLOOR:
+                notes.append(f'symmetry deviation {c.symmetry_deviation:.3f} A (within {ANGULAR_TOL} rad of rotation)')
             lines += [f'      {x}' for x in notes]
     else:
         lines.append('  none')
