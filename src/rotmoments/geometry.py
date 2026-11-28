@@ -50,7 +50,8 @@ class Geometry:
     `converged_frame` is the index of the frame printed at the last convergence
     marker of a program output, else None. `displaced` marks a CFOUR output of
     a finite-difference job, whose later frames are displaced points around the
-    reference in frame 0.
+    reference in frame 0. `program` names the program known to have written
+    the file, else None.
     """
     symbols: tuple
     mass_numbers: tuple
@@ -64,6 +65,7 @@ class Geometry:
     dropped: tuple = ()
     converged_frame: int = None
     displaced: bool = False
+    program: str = None
 
     @property
     def natoms(self):
@@ -600,7 +602,8 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
     for k, (syms, coords, dropped) in enumerate(frames):
         coords.flags.writeable = False
         out.append(Geometry(syms, (None,) * len(syms), coords, 'bohr', name, str(path),
-                            'cfour', k, len(frames), dropped, converged, displaced))
+                            'cfour', k, len(frames), dropped, converged, displaced,
+                            'CFOUR'))
     return out
 
 
@@ -687,13 +690,22 @@ def _molden_table(rows, path, with_z):
     return tuple(syms), np.asarray(xyz, dtype=np.float64).reshape(-1, 3), tuple(dropped)
 
 
+def _is_cfour_molden(lines, names):
+    """True for CFOUR's Molden layout: an uppercase `[ATOMS] AU` header, a repeated
+    `[Molden Format]` line and no `[Title]` section."""
+    formats = sum(1 for ln in lines if ln.strip().lower() == '[molden format]')
+    return formats >= 2 and 'TITLE' not in names and any(ln.strip() == '[ATOMS] AU' for ln in lines)
+
+
 def _read_molden_frames(path, units='angstrom', one_based=False):
     """The [Atoms] geometry of a Molden file and, when present, its [FR-COORD] one.
 
     [Atoms] is frame 0, in the unit its header gives; [FR-COORD] (bohr) is frame
-    1, the default. CFOUR's VIB=FINDIF leaves the last displaced geometry in
-    [Atoms] and the reference in [FR-COORD]. Everything but these two sections
-    is ignored, and there are no isotopes in a Molden file.
+    1, the default. CFOUR's
+    VIB=FINDIF leaves the last displaced geometry in [Atoms] and the reference
+    in [FR-COORD]; a CFOUR file without [FR-COORD] may hold a displaced
+    geometry too, so it always warns. Everything but these two sections is
+    ignored, and there are no isotopes in a Molden file.
     """
     try:
         with open(path, 'r', errors='replace') as f:
@@ -716,6 +728,7 @@ def _read_molden_frames(path, units='angstrom', one_based=False):
     tables = [(*_molden_table(rows, path, True), 'bohr' if unit == 'au' else 'angstrom')]
     if not tables[0][0]:
         raise GeometryError('no atoms in [Atoms]', path)
+    cfour = _is_cfour_molden(lines, names)
     if 'FR-COORD' in names:
         _, _, fr_rows = sections[names.index('FR-COORD')]
         fr = _molden_table(fr_rows, path, False)
@@ -731,13 +744,20 @@ def _read_molden_frames(path, units='angstrom', one_based=False):
                 f'{path}: the [Atoms] geometry differs from the [FR-COORD] (vibrational '
                 f'reference) geometry by {d:.2g} A; CFOUR VIB=FINDIF leaves the last displaced '
                 'geometry in [Atoms]; using [FR-COORD] by default'), stacklevel=3)
+    elif cfour:
+        warnings.warn(GeometryWarning(
+            f'{path}: this CFOUR Molden file has no [FR-COORD] section and may hold a displaced '
+            'geometry from a finite-difference job; read the CFOUR output or JMOLplot instead'),
+            stacklevel=3)
     stem = Path(path).stem
     out = []
     for k, (syms, coords, dropped, u) in enumerate(tables):
         coords.flags.writeable = False
         out.append(Geometry(syms, (None,) * len(syms), coords, u, stem, str(path), 'molden', k,
-                            len(tables), dropped))
+                            len(tables), dropped, program='CFOUR' if cfour else None))
     return out
+
+
 
 
 _GAUSS_ORIENT = re.compile(r'^\s*(Input|Standard|Z-Matrix) orientation:\s*$')
@@ -996,7 +1016,7 @@ def _same_frame(g1, g2):
                                                     atol=_CONVERGED_TOL)
 
 
-def read_geometry(path, input_format=None, frame=None, units='angstrom', one_based=False):
+def read_geometry(path,input_format=None, frame=None, units='angstrom', one_based=False):
     """One frame of `path` as a Geometry.
 
     `frame` is a 0-based index; negative values count from the end. The default

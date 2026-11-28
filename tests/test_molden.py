@@ -62,7 +62,8 @@ def test_dvb_atoms_angs_and_fr_coord_agree():
 
 def test_cfour_molden_matches_the_output_and_jmolplot():
     g, msgs = caught(read_geometry, CF_MOLDEN)
-    assert msgs == [] and g.nframes == 1 and g.units == 'bohr'
+    assert len(msgs) == 1 and 'no [FR-COORD]' in msgs[0]
+    assert g.nframes == 1 and g.units == 'bohr' and g.program == 'CFOUR'
     out, _ = caught(read_geometry, CF_OUT)
     assert g.symbols == out.symbols
     assert np.allclose(angstrom(g), angstrom(out), rtol=0, atol=2e-7)
@@ -75,7 +76,8 @@ def test_cfour_molden_matches_the_output_and_jmolplot():
 def test_cfour_ghost_is_dropped_from_molden():
     g, msgs = caught(read_geometry, CF_GHOST)
     assert g.symbols == ('C', 'C', 'O', 'H', 'H', 'H', 'H') and g.dropped == ((7, 'GH'),)
-    assert len(msgs) == 1 and 'GH (atom 7)' in msgs[0] and "Molden file's numbering" in msgs[0]
+    assert len(msgs) == 2 and 'no [FR-COORD]' in msgs[0]
+    assert 'GH (atom 7)' in msgs[1] and "Molden file's numbering" in msgs[1]
     out, _ = caught(read_geometry, CF_GHOST_OUT)
     assert np.allclose(angstrom(g), angstrom(out), rtol=0, atol=2e-7)
 
@@ -233,3 +235,35 @@ def test_trim_refuses_a_leaking_molden_title(tmp_path):
     src.write_text('[Molden Format]\n[Title]\n /home/someone/job/run\n[Atoms] AU\nO 1 8 0 0 0\n')
     with pytest.raises(SystemExit, match='still contains'):
         trim.main([str(src), str(tmp_path / 'dst'), '--format', 'molden'])
+
+
+def test_cfour_molden_without_fr_coord_always_warns():
+    for kw in ({}, {'frame': 0}):
+        _, msgs = caught(read_geometry, CF_MOLDEN, **kw)
+        assert len(msgs) == 1 and 'finite-difference' in msgs[0] and 'JMOLplot' in msgs[0]
+    _, msgs = caught(read_frames, CF_MOLDEN)
+    assert len(msgs) == 1 and 'CFOUR Molden file' in msgs[0]
+
+
+def test_cfour_molden_with_fr_coord_does_not_get_that_warning():
+    _, msgs = caught(read_geometry, EXACT)
+    assert msgs == []
+    _, msgs = caught(read_frames, FINDIF)
+    assert not any('no [FR-COORD]' in m for m in msgs)
+
+
+def test_cfour_signature_needs_the_whole_layout(tmp_path):
+    body = '[ATOMS] AU\nO 1 8 0 0 0\nH 2 1 0 0 1.8\n'
+    cfour = tmp_path / 'c.molden'
+    cfour.write_text('[Molden Format]\n' + body + '[Molden Format]\n[GTO]\n')
+    g, msgs = caught(read_geometry, cfour)
+    assert len(msgs) == 1 and g.program == 'CFOUR'
+    cases = {'one header': '[Molden Format]\n' + body,
+             'title': '[Molden Format]\n[Title]\nx\n' + body + '[Molden Format]\n',
+             'mixed case': '[Molden Format]\n[Atoms] AU\nO 1 8 0 0 0\nH 2 1 0 0 1.8\n'
+                           '[Molden Format]\n'}
+    for name, text in cases.items():
+        p = tmp_path / f'{name.replace(" ", "")}.molden'
+        p.write_text(text)
+        g, msgs = caught(read_geometry, p)
+        assert msgs == [] and g.program is None, name
