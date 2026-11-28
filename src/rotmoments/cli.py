@@ -248,10 +248,14 @@ def main(argv=None):
             parser.error(str(e))
 
     if want_erham:
-        #fail before any calculation output or file is written
+        #fail before any calculation output or file is written. A forced ISCD is checked for every
+        #isotopologue: a substitution can break the symmetry that an equivalent-top ISCD needs.
         try:
-            erham_block(compute(geometry,rotor_atoms=rotor_atoms,rotor_axis_def=axis_defs),
-                        args.erham_tops,args.erham_iscd,args.erham_n)
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore',IsotopeWarning)
+                for iso in ([None,*batch_list] if batch_mode else [isotopes]):
+                    erham_block(compute(geometry,rotor_atoms=rotor_atoms,rotor_axis_def=axis_defs,isotopes=iso),
+                                args.erham_tops,args.erham_iscd,args.erham_n)
         except ValueError as e:
             parser.error(str(e))
 

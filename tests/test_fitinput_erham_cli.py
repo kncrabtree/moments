@@ -132,6 +132,15 @@ def test_cli_batch_resolves_iscd_per_isotopologue(tmp_path, capsys):
     assert 'ISCD = -2, NC = -1' in first and 'ISCD = -1, NC = -1' in second
 
 
+@pytest.mark.parametrize('subs', [('-i', '1-13'), ('-m', '1-13'), ('-a', 'C')])
+def test_cli_forced_iscd_is_checked_for_every_isotopologue(tmp_path, capsys, subs):
+    #the parent is C2v; a 13C on one methyl has no equivalent tops
+    path = copy(DMSE, tmp_path)
+    err = fails(capsys, tmp_path, str(path), '-r', '1,2,3,4', '-r', '5,6,7,8', *subs, '-s', '--erham-iscd', '-2',
+                '--erham-out', '-')
+    assert 'iscd -2 needs two symmetry-equivalent tops' in err
+
+
 def test_cli_batch_folder_and_names(acet_copy, tmp_path):
     folder = tmp_path / 'calcs'
     custom = tmp_path / 'tab.csv'
