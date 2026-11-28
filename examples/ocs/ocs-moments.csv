@@ -1,16 +1,29 @@
-param,value,unit,comment
-,ocs,,
-A,inf,MHz,PAM Rotational Constant
-B,6003.866499556456,MHz,PAM Rotational Constant
-C,6003.866499556456,MHz,PAM Rotational Constant
-A,inf,cm-1,PAM Rotational Constant
-B,0.20026742966150454,cm-1,PAM Rotational Constant
-C,0.20026742966150454,cm-1,PAM Rotational Constant
-Paa,84.17559059194409,amu A^2,PAM Second Moment
-Pbb,0.0,amu A^2,PAM Second Moment
-Pcc,0.0,amu A^2,PAM Second Moment
-Delta,0.0,amu A^2,PAM Inertial Defect
-C0,12.0,amu,"0.52499056,0.00000000,0.00000000"
-O1,15.99491461926,amu,"1.69499056,0.00000000,0.00000000"
-S2,31.97207117354,amu,"-1.04500944,0.00000000,0.00000000"
-f_a,0.9374525113499002,,Fractional abundance of this isotopologue
+# schema: "rotmoments-result/1"
+# version: "0+unknown"
+# molecule: "ocs"
+# input_file: "ocs.xyz"
+# input_units: "angstrom"
+# isotopologue: "Parent"
+# atoms: [{"symbol": "C", "mass_number": 12}, {"symbol": "O", "mass_number": 16}, {"symbol": "S", "mass_number": 32}]
+# rotor: null
+key,value,unit,description
+A,inf,MHz,PAM rotational constant
+B,6003.866499556456,MHz,PAM rotational constant
+C,6003.866499556456,MHz,PAM rotational constant
+Paa,84.17559059194409,amu A^2,PAM second moment
+Pbb,0.0,amu A^2,PAM second moment
+Pcc,0.0,amu A^2,PAM second moment
+Delta,0.0,amu A^2,PAM inertial defect
+abundance,0.9374525113499002,,Fractional natural abundance of this isotopologue
+atom.C0.mass,12.0,amu,Atomic mass of atom C0
+atom.C0.a,0.5249905630858561,A,Principal-axis coordinate a of atom C0
+atom.C0.b,0.0,A,Principal-axis coordinate b of atom C0
+atom.C0.c,0.0,A,Principal-axis coordinate c of atom C0
+atom.O1.mass,15.99491461926,amu,Atomic mass of atom O1
+atom.O1.a,1.694990563085856,A,Principal-axis coordinate a of atom O1
+atom.O1.b,0.0,A,Principal-axis coordinate b of atom O1
+atom.O1.c,0.0,A,Principal-axis coordinate c of atom O1
+atom.S2.mass,31.97207117354,amu,Atomic mass of atom S2
+atom.S2.a,-1.0450094369141438,A,Principal-axis coordinate a of atom S2
+atom.S2.b,0.0,A,Principal-axis coordinate b of atom S2
+atom.S2.c,0.0,A,Principal-axis coordinate c of atom S2

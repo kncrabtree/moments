@@ -1,25 +1,65 @@
-param,value,unit,comment
-,cl-succinimide,,
-A,2204.0244051943196,MHz,PAM Rotational Constant
-B,1930.7327146385855,MHz,PAM Rotational Constant
-C,1043.9484857495895,MHz,PAM Rotational Constant
-A,0.07351834065132884,cm-1,PAM Rotational Constant
-B,0.06440231110278917,cm-1,PAM Rotational Constant
-C,0.03482237320825427,cm-1,PAM Rotational Constant
-Paa,258.2800751321766,amu A^2,PAM Second Moment
-Pbb,225.82332205075414,amu A^2,PAM Second Moment
-Pcc,3.474959422129757,amu A^2,PAM Second Moment
-Delta,-6.9499188442595425,amu A^2,PAM Inertial Defect
-N0,14.00307400425,amu,"0.23636655,-0.00000000,-0.00000000"
-Cl1,34.968852694,amu,"1.94785927,-0.00000000,-0.00000000"
-C2,12.0,amu,"-0.51262695,1.19796890,0.00340492"
-C3,12.0,amu,"-0.51262695,-1.19796890,-0.00340492"
-O4,15.99491461926,amu,"-0.05343233,2.31533865,-0.03042912"
-O5,15.99491461926,amu,"-0.05343233,-2.31533865,0.03042912"
-C6,12.0,amu,"-1.97916379,0.76645237,0.08714678"
-C7,12.0,amu,"-1.97916379,-0.76645237,-0.08714678"
-H8,1.007825031898,amu,"-2.35801272,1.07742631,1.07704675"
-H9,1.007825031898,amu,"-2.55950423,1.30841956,-0.67727347"
-H10,1.007825031898,amu,"-2.35801272,-1.07742631,-1.07704675"
-H11,1.007825031898,amu,"-2.55950423,-1.30841956,0.67727347"
-f_a,0.7192092419570131,,Fractional abundance of this isotopologue
+# schema: "rotmoments-result/1"
+# version: "0+unknown"
+# molecule: "cl-succinimide"
+# input_file: "cl-succinimide.xyz"
+# input_units: "angstrom"
+# isotopologue: "Parent"
+# atoms: [{"symbol": "N", "mass_number": 14}, {"symbol": "Cl", "mass_number": 35}, {"symbol": "C", "mass_number": 12}, {"symbol": "C", "mass_number": 12}, {"symbol": "O", "mass_number": 16}, {"symbol": "O", "mass_number": 16}, {"symbol": "C", "mass_number": 12}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}]
+# rotor: null
+key,value,unit,description
+A,2204.0244051943196,MHz,PAM rotational constant
+B,1930.7327146385855,MHz,PAM rotational constant
+C,1043.9484857495895,MHz,PAM rotational constant
+Paa,258.2800751321766,amu A^2,PAM second moment
+Pbb,225.82332205075414,amu A^2,PAM second moment
+Pcc,3.474959422129757,amu A^2,PAM second moment
+Delta,-6.9499188442595425,amu A^2,PAM inertial defect
+abundance,0.7192092419570131,,Fractional natural abundance of this isotopologue
+atom.N0.mass,14.00307400425,amu,Atomic mass of atom N0
+atom.N0.a,0.236366550401901,A,Principal-axis coordinate a of atom N0
+atom.N0.b,-3.2340830378084436e-18,A,Principal-axis coordinate b of atom N0
+atom.N0.c,-1.2118802077236174e-25,A,Principal-axis coordinate c of atom N0
+atom.Cl1.mass,34.968852694,amu,Atomic mass of atom Cl1
+atom.Cl1.a,1.9478592704019009,A,Principal-axis coordinate a of atom Cl1
+atom.Cl1.b,-2.66515656116884e-17,A,Principal-axis coordinate b of atom Cl1
+atom.Cl1.c,-9.986912671091908e-25,A,Principal-axis coordinate c of atom Cl1
+atom.C2.mass,12.0,amu,Atomic mass of atom C2
+atom.C2.a,-0.5126269495980991,A,Principal-axis coordinate a of atom C2
+atom.C2.b,1.1979688999950642,A,Principal-axis coordinate b of atom C2
+atom.C2.c,0.0034049217366741353,A,Principal-axis coordinate c of atom C2
+atom.C3.mass,12.0,amu,Atomic mass of atom C3
+atom.C3.a,-0.5126269495980991,A,Principal-axis coordinate a of atom C3
+atom.C3.b,-1.1979688999950642,A,Principal-axis coordinate b of atom C3
+atom.C3.c,-0.0034049217366741353,A,Principal-axis coordinate c of atom C3
+atom.O4.mass,15.99491461926,amu,Atomic mass of atom O4
+atom.O4.a,-0.05343232959809898,A,Principal-axis coordinate a of atom O4
+atom.O4.b,2.3153386500441133,A,Principal-axis coordinate b of atom O4
+atom.O4.c,-0.03042911664349489,A,Principal-axis coordinate c of atom O4
+atom.O5.mass,15.99491461926,amu,Atomic mass of atom O5
+atom.O5.a,-0.05343232959809905,A,Principal-axis coordinate a of atom O5
+atom.O5.b,-2.3153386500441133,A,Principal-axis coordinate b of atom O5
+atom.O5.c,0.03042911664349489,A,Principal-axis coordinate c of atom O5
+atom.C6.mass,12.0,amu,Atomic mass of atom C6
+atom.C6.a,-1.9791637895980991,A,Principal-axis coordinate a of atom C6
+atom.C6.b,0.766452369873665,A,Principal-axis coordinate b of atom C6
+atom.C6.c,0.08714678111111233,A,Principal-axis coordinate c of atom C6
+atom.C7.mass,12.0,amu,Atomic mass of atom C7
+atom.C7.a,-1.9791637895980991,A,Principal-axis coordinate a of atom C7
+atom.C7.b,-0.766452369873665,A,Principal-axis coordinate b of atom C7
+atom.C7.c,-0.08714678111111233,A,Principal-axis coordinate c of atom C7
+atom.H8.mass,1.007825031898,amu,Atomic mass of atom H8
+atom.H8.a,-2.358012719598099,A,Principal-axis coordinate a of atom H8
+atom.H8.b,1.0774263084386249,A,Principal-axis coordinate b of atom H8
+atom.H8.c,1.077046751561926,A,Principal-axis coordinate c of atom H8
+atom.H9.mass,1.007825031898,amu,Atomic mass of atom H9
+atom.H9.a,-2.5595042295980988,A,Principal-axis coordinate a of atom H9
+atom.H9.b,1.3084195609818314,A,Principal-axis coordinate b of atom H9
+atom.H9.c,-0.6772734681032077,A,Principal-axis coordinate c of atom H9
+atom.H10.mass,1.007825031898,amu,Atomic mass of atom H10
+atom.H10.a,-2.358012719598099,A,Principal-axis coordinate a of atom H10
+atom.H10.b,-1.0774263084386249,A,Principal-axis coordinate b of atom H10
+atom.H10.c,-1.077046751561926,A,Principal-axis coordinate c of atom H10
+atom.H11.mass,1.007825031898,amu,Atomic mass of atom H11
+atom.H11.a,-2.5595042295980988,A,Principal-axis coordinate a of atom H11
+atom.H11.b,-1.3084195609818314,A,Principal-axis coordinate b of atom H11
+atom.H11.c,0.6772734681032077,A,Principal-axis coordinate c of atom H11

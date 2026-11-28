@@ -1,0 +1,287 @@
+{
+  "schema": "rotmoments-result/1",
+  "metadata": {
+    "version": "0+unknown",
+    "molecule": "cl-succinimide",
+    "input_file": "cl-succinimide.xyz",
+    "input_units": "angstrom",
+    "isotopologue": "Parent",
+    "atoms": [
+      {
+        "symbol": "N",
+        "mass_number": 14
+      },
+      {
+        "symbol": "Cl",
+        "mass_number": 35
+      },
+      {
+        "symbol": "C",
+        "mass_number": 12
+      },
+      {
+        "symbol": "C",
+        "mass_number": 12
+      },
+      {
+        "symbol": "O",
+        "mass_number": 16
+      },
+      {
+        "symbol": "O",
+        "mass_number": 16
+      },
+      {
+        "symbol": "C",
+        "mass_number": 12
+      },
+      {
+        "symbol": "C",
+        "mass_number": 12
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      },
+      {
+        "symbol": "H",
+        "mass_number": 1
+      }
+    ],
+    "rotor": null
+  },
+  "parameters": {
+    "A": {
+      "value": 2204.0244051943196,
+      "unit": "MHz"
+    },
+    "B": {
+      "value": 1930.7327146385855,
+      "unit": "MHz"
+    },
+    "C": {
+      "value": 1043.9484857495895,
+      "unit": "MHz"
+    },
+    "Paa": {
+      "value": 258.2800751321766,
+      "unit": "amu A^2"
+    },
+    "Pbb": {
+      "value": 225.82332205075414,
+      "unit": "amu A^2"
+    },
+    "Pcc": {
+      "value": 3.474959422129757,
+      "unit": "amu A^2"
+    },
+    "Delta": {
+      "value": -6.9499188442595425,
+      "unit": "amu A^2"
+    },
+    "abundance": {
+      "value": 0.7192092419570131,
+      "unit": ""
+    },
+    "atom.N0.mass": {
+      "value": 14.00307400425,
+      "unit": "amu"
+    },
+    "atom.N0.a": {
+      "value": 0.236366550401901,
+      "unit": "A"
+    },
+    "atom.N0.b": {
+      "value": -3.2340830378084436e-18,
+      "unit": "A"
+    },
+    "atom.N0.c": {
+      "value": -1.2118802077236174e-25,
+      "unit": "A"
+    },
+    "atom.Cl1.mass": {
+      "value": 34.968852694,
+      "unit": "amu"
+    },
+    "atom.Cl1.a": {
+      "value": 1.9478592704019009,
+      "unit": "A"
+    },
+    "atom.Cl1.b": {
+      "value": -2.66515656116884e-17,
+      "unit": "A"
+    },
+    "atom.Cl1.c": {
+      "value": -9.986912671091908e-25,
+      "unit": "A"
+    },
+    "atom.C2.mass": {
+      "value": 12.0,
+      "unit": "amu"
+    },
+    "atom.C2.a": {
+      "value": -0.5126269495980991,
+      "unit": "A"
+    },
+    "atom.C2.b": {
+      "value": 1.1979688999950642,
+      "unit": "A"
+    },
+    "atom.C2.c": {
+      "value": 0.0034049217366741353,
+      "unit": "A"
+    },
+    "atom.C3.mass": {
+      "value": 12.0,
+      "unit": "amu"
+    },
+    "atom.C3.a": {
+      "value": -0.5126269495980991,
+      "unit": "A"
+    },
+    "atom.C3.b": {
+      "value": -1.1979688999950642,
+      "unit": "A"
+    },
+    "atom.C3.c": {
+      "value": -0.0034049217366741353,
+      "unit": "A"
+    },
+    "atom.O4.mass": {
+      "value": 15.99491461926,
+      "unit": "amu"
+    },
+    "atom.O4.a": {
+      "value": -0.05343232959809898,
+      "unit": "A"
+    },
+    "atom.O4.b": {
+      "value": 2.3153386500441133,
+      "unit": "A"
+    },
+    "atom.O4.c": {
+      "value": -0.03042911664349489,
+      "unit": "A"
+    },
+    "atom.O5.mass": {
+      "value": 15.99491461926,
+      "unit": "amu"
+    },
+    "atom.O5.a": {
+      "value": -0.05343232959809905,
+      "unit": "A"
+    },
+    "atom.O5.b": {
+      "value": -2.3153386500441133,
+      "unit": "A"
+    },
+    "atom.O5.c": {
+      "value": 0.03042911664349489,
+      "unit": "A"
+    },
+    "atom.C6.mass": {
+      "value": 12.0,
+      "unit": "amu"
+    },
+    "atom.C6.a": {
+      "value": -1.9791637895980991,
+      "unit": "A"
+    },
+    "atom.C6.b": {
+      "value": 0.766452369873665,
+      "unit": "A"
+    },
+    "atom.C6.c": {
+      "value": 0.08714678111111233,
+      "unit": "A"
+    },
+    "atom.C7.mass": {
+      "value": 12.0,
+      "unit": "amu"
+    },
+    "atom.C7.a": {
+      "value": -1.9791637895980991,
+      "unit": "A"
+    },
+    "atom.C7.b": {
+      "value": -0.766452369873665,
+      "unit": "A"
+    },
+    "atom.C7.c": {
+      "value": -0.08714678111111233,
+      "unit": "A"
+    },
+    "atom.H8.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H8.a": {
+      "value": -2.358012719598099,
+      "unit": "A"
+    },
+    "atom.H8.b": {
+      "value": 1.0774263084386249,
+      "unit": "A"
+    },
+    "atom.H8.c": {
+      "value": 1.077046751561926,
+      "unit": "A"
+    },
+    "atom.H9.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H9.a": {
+      "value": -2.5595042295980988,
+      "unit": "A"
+    },
+    "atom.H9.b": {
+      "value": 1.3084195609818314,
+      "unit": "A"
+    },
+    "atom.H9.c": {
+      "value": -0.6772734681032077,
+      "unit": "A"
+    },
+    "atom.H10.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H10.a": {
+      "value": -2.358012719598099,
+      "unit": "A"
+    },
+    "atom.H10.b": {
+      "value": -1.0774263084386249,
+      "unit": "A"
+    },
+    "atom.H10.c": {
+      "value": -1.077046751561926,
+      "unit": "A"
+    },
+    "atom.H11.mass": {
+      "value": 1.007825031898,
+      "unit": "amu"
+    },
+    "atom.H11.a": {
+      "value": -2.5595042295980988,
+      "unit": "A"
+    },
+    "atom.H11.b": {
+      "value": -1.3084195609818314,
+      "unit": "A"
+    },
+    "atom.H11.c": {
+      "value": 0.6772734681032077,
+      "unit": "A"
+    }
+  }
+}

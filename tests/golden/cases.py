@@ -5,7 +5,7 @@ examples/. LITERATURE cases live in tests/golden/<dir>/; regenerate them
 with `python tests/golden/regen.py` only for an intended change in the numbers.
 
 Each case: (directory, xyz file, CLI args, output stem).
-Plots are always suppressed (-s). Only the CSV numbers are golden (compared
+Plots are always suppressed (-s). Only the CSV and JSON files are golden (compared
 within tolerance by key); printed text and PNGs are not.
 """
 
@@ -38,7 +38,7 @@ LITERATURE = [
 
 
 def literature_args(xyz, args, stem):
-    """CLI args for a literature case, writing {stem}-moments.csv / {stem}-all.csv."""
+    """CLI args for a literature case, writing {stem}-moments.csv / {stem}-all.csv (each with a .json sibling)."""
     batch = any(a in args for a in ('-t', '-a', '-m', '-e', '-c'))
     out = ['-bo', f'{stem}-all.csv'] if batch else ['-o', f'{stem}-moments.csv']
     return [xyz, *args, '-s', *out]

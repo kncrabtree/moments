@@ -1,0 +1,2359 @@
+{
+  "schema": "rotmoments-batch/1",
+  "isotopologues": [
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "Parent",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 16
+          },
+          {
+            "symbol": "S",
+            "mass_number": 32
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 6003.866499556456,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 6003.866499556456,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 84.17559059194409,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 0.9374525113499002,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5249905630858561,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 15.99491461926,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.694990563085856,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 31.97207117354,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0450094369141438,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 16
+          },
+          {
+            "symbol": "S",
+            "mass_number": 32
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5984.529238463982,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5984.529238463982,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 84.44757946659571,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 0.010139231650100002,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5163510866690728,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 15.99491461926,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6863510866690727,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 31.97207117354,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0536489133309273,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13,O1-18",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 18
+          },
+          {
+            "symbol": "S",
+            "mass_number": 32
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5617.4561158343495,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5617.4561158343495,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 89.96581335291656,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 2.08360565e-05,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.46268085306032497,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 17.99915961214,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.632680853060325,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 31.97207117354,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.107319146939675,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "O1-18",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 18
+          },
+          {
+            "symbol": "S",
+            "mass_number": 32
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5631.117978518144,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5631.117978518144,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 89.74754398030666,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 0.0019264589434999997,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.470171959259955,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 17.99915961214,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6401719592599548,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 31.97207117354,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0998280407400451,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13,O1-17",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 17
+          },
+          {
+            "symbol": "S",
+            "mass_number": 32
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5791.839700916187,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5791.839700916187,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 87.25707798083721,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 3.862293399999999e-06,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.4890259597010848,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 16.99913175595,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6590259597010848,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 31.97207117354,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0809740402989152,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "O1-17",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 17
+          },
+          {
+            "symbol": "S",
+            "mass_number": 32
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5808.074186747991,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5808.074186747991,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 87.0131806491818,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 0.00035709970659999996,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.4970734729154837,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 16.99913175595,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6670734729154837,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 31.97207117354,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0729265270845163,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13,S2-34",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 16
+          },
+          {
+            "symbol": "S",
+            "mass_number": 34
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5836.254705092201,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5836.254705092201,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 86.59303508368191,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 0.0004536449575000001,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5497478969770859,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 15.99491461926,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.7197478969770859,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 33.967867011,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0202521030229141,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13,O1-18,S2-34",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 18
+          },
+          {
+            "symbol": "S",
+            "mass_number": 34
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5473.15429398655,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5473.15429398655,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 92.33779668711722,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 9.322375e-07,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.49669609038218476,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 17.99915961214,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6666960903821848,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 33.967867011,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0733039096178154,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "O1-18,S2-34",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 18
+          },
+          {
+            "symbol": "S",
+            "mass_number": 34
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5488.097286463537,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5488.097286463537,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 92.086379314353,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 8.61927625e-05,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5044870172125896,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 17.99915961214,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6744870172125896,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 33.967867011,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0655129827874106,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13,O1-17,S2-34",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 17
+          },
+          {
+            "symbol": "S",
+            "mass_number": 34
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5645.657272830235,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5645.657272830235,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 89.516416603518,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 1.72805e-07,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.522751011518739,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 16.99913175595,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.692751011518739,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 33.967867011,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.047248988481261,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "O1-17,S2-34",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 17
+          },
+          {
+            "symbol": "S",
+            "mass_number": 34
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5663.280093499104,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5663.280093499104,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 89.23786217380962,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 1.5977195e-05,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5310808472320064,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 16.99913175595,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.7010808472320065,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 33.967867011,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0389191527679937,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "S2-34",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 16
+          },
+          {
+            "symbol": "S",
+            "mass_number": 34
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5857.097566381777,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5857.097566381777,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 86.28488815622558,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 0.04194308004250001,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5586498893689281,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 15.99491461926,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.7286498893689282,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 33.967867011,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.011350110631072,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13,S2-33",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 16
+          },
+          {
+            "symbol": "S",
+            "mass_number": 33
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5908.158008134818,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5908.158008134818,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 85.53918289583774,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 8.005499250000001e-05,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5333433154374705,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 15.99491461926,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.7033433154374704,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 32.97145890862,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0366566845625296,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13,O1-18,S2-33",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 18
+          },
+          {
+            "symbol": "S",
+            "mass_number": 33
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5543.133758602642,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5543.133758602642,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 91.17207529965012,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 1.645125e-07,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.47997915604536595,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 17.99915961214,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6499791560453658,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 32.97145890862,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0900208439546342,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "O1-18,S2-33",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 18
+          },
+          {
+            "symbol": "S",
+            "mass_number": 33
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5557.448327141817,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5557.448327141817,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 90.93723930228029,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 1.5210487499999999e-05,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.4876269990933386,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 17.99915961214,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6576269990933385,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 32.97145890862,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0823730009066614,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13,O1-17,S2-33",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 17
+          },
+          {
+            "symbol": "S",
+            "mass_number": 33
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5716.547459752732,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5716.547459752732,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 88.40633476647682,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 3.0494999999999996e-08,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5061808670082052,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 16.99913175595,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6761808670082052,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 32.97145890862,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.063819132991795,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "O1-17,S2-33",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 17
+          },
+          {
+            "symbol": "S",
+            "mass_number": 33
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5733.4899379783055,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5733.4899379783055,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 88.14509380887745,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 2.8195049999999998e-06,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5143763515924702,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 16.99913175595,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.6843763515924701,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 32.97145890862,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0556236484075299,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "S2-33",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 16
+          },
+          {
+            "symbol": "S",
+            "mass_number": 33
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5928.263741078428,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5928.263741078428,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 85.24907637517113,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 0.007401720007500001,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5421208195512052,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 15.99491461926,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.7121208195512052,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 32.97145890862,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.027879180448795,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "C0-13,S2-36",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 13
+          },
+          {
+            "symbol": "O",
+            "mass_number": 16
+          },
+          {
+            "symbol": "S",
+            "mass_number": 36
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5703.407950285022,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5703.407950285022,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 88.6100052531043,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 1.0673999000000002e-06,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 13.00335483534,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5811446639894959,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 15.99491461926,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.7511446639894959,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 35.967080692,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -0.9888553360105041,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "O1-18,S2-36",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 18
+          },
+          {
+            "symbol": "S",
+            "mass_number": 36
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5359.988303783378,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5359.988303783378,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 94.28733418664888,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 2.028065e-07,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5367791127246332,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 17.99915961214,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.7067791127246332,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 35.967080692,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.033220887275367,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "O1-17,S2-36",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 17
+          },
+          {
+            "symbol": "S",
+            "mass_number": 36
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5533.590238343499,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5533.590238343499,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 91.3293154475854,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 3.75934e-08,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5630516410555001,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 16.99913175595,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.7330516410555,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 35.967080692,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -1.0069483589444999,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    },
+    {
+      "schema": "rotmoments-result/1",
+      "metadata": {
+        "version": "0+unknown",
+        "molecule": "ocs",
+        "input_file": "ocs.xyz",
+        "input_units": "angstrom",
+        "isotopologue": "S2-36",
+        "atoms": [
+          {
+            "symbol": "C",
+            "mass_number": 12
+          },
+          {
+            "symbol": "O",
+            "mass_number": 16
+          },
+          {
+            "symbol": "S",
+            "mass_number": 36
+          }
+        ],
+        "rotor": null
+      },
+      "parameters": {
+        "A": {
+          "value": "inf",
+          "unit": "MHz"
+        },
+        "B": {
+          "value": 5725.647432773249,
+          "unit": "MHz"
+        },
+        "C": {
+          "value": 5725.647432773249,
+          "unit": "MHz"
+        },
+        "Paa": {
+          "value": 88.2658274665315,
+          "unit": "amu A^2"
+        },
+        "Pbb": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Pcc": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "Delta": {
+          "value": 0.0,
+          "unit": "amu A^2"
+        },
+        "abundance": {
+          "value": 9.868960010000002e-05,
+          "unit": ""
+        },
+        "atom.C0.mass": {
+          "value": 12.0,
+          "unit": "amu"
+        },
+        "atom.C0.a": {
+          "value": 0.5902609260105347,
+          "unit": "A"
+        },
+        "atom.C0.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.C0.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.mass": {
+          "value": 15.99491461926,
+          "unit": "amu"
+        },
+        "atom.O1.a": {
+          "value": 1.7602609260105346,
+          "unit": "A"
+        },
+        "atom.O1.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.O1.c": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.mass": {
+          "value": 35.967080692,
+          "unit": "amu"
+        },
+        "atom.S2.a": {
+          "value": -0.9797390739894654,
+          "unit": "A"
+        },
+        "atom.S2.b": {
+          "value": 0.0,
+          "unit": "A"
+        },
+        "atom.S2.c": {
+          "value": 0.0,
+          "unit": "A"
+        }
+      }
+    }
+  ]
+}
