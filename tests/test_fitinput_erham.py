@@ -713,6 +713,19 @@ def equivalent_errors(tmp_path, text, abc, Fm, rhos, tag, jmax=3):
 
 
 @needs_erham
+@pytest.mark.parametrize('name', ['peroxC2b', 'peroxC2va', 'peroxCsE1'])
+def test_erham_levels_equivalent_tops(tmp_path, name):
+    """ERHAM builds top 2 from line 3a alone: its levels must follow the exact Hamiltonian of both tops.
+    A wrong NC is off by 100 MHz or more for these tops."""
+    res = perox(name)
+    v = rm.to_record(res).values
+    abc = np.array([v[k] for k in 'ABC'])
+    Fm = np.array([[v['coupling.F.1.1'], v['coupling.F.1.2']], [v['coupling.F.1.2'], v['coupling.F.2.2']]])
+    worst = equivalent_errors(tmp_path, rm.erham_block(res), abc, Fm, [rho_of(res, 1), rho_of(res, 2)], 'equiv')
+    assert max(worst) < 1.5, worst
+
+
+@needs_erham
 def test_erham_iscd_4_builds_the_inversion_image(tmp_path):
     """ISCD 4 (NC -1) with a nonplanar rho: ERHAM's top 2 is -rho_1, not the C2(c) image (synthetic
     constants with large rho_b and rho_c, where the two images differ by about 30 MHz)."""
