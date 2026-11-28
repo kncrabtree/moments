@@ -70,11 +70,17 @@ _BY_Z = {e['Z']: sym for sym, e in elements.items()}
 _BY_LOWER = {sym.lower(): sym for sym in elements}
 _ISOTOPE_HYDROGEN = {'d': 2, 't': 3}
 DUMMY_TOKENS = frozenset({'x', 'xx'})
+GHOST_TOKENS = frozenset({'gh', 'gx', 'bq'})
 
 
 def is_dummy_token(token):
     """True for the dummy-atom identifiers X and XX, in any case."""
     return token.lower() in DUMMY_TOKENS
+
+
+def is_ghost_token(token):
+    """True for the ghost-atom labels GH and GX (CFOUR) and Bq (Gaussian, ORCA), in any case."""
+    return token.lower() in GHOST_TOKENS
 
 
 def _is_digit(ch):
@@ -87,8 +93,9 @@ def parse_atom_token(token):
     Accepted: an element symbol in any capitalization, an atomic number
     (1-118), D and T, and a leading mass number (13C, 2H). A trailing number
     (C13, C1) is rejected because programs label atoms with it by index, so it
-    cannot be told apart from an isotope. Dummy identifiers are not handled
-    here (see is_dummy_token). Raises ValueError on any other token.
+    cannot be told apart from an isotope. Dummy and ghost labels are not
+    handled here (see is_dummy_token, is_ghost_token). Raises ValueError on
+    any other token.
     """
     low = token.lower()
     if low in _ISOTOPE_HYDROGEN:

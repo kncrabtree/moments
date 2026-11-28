@@ -1,11 +1,12 @@
 """Molecular geometries: the Geometry record and its readers.
 
-`read_geometry` and `read_frames` read xyz and allxyz files and ORCA output
-files. Atom identifiers in xyz files follow `elements.parse_atom_token`. Dummy
-atoms (X, XX) and ghost atoms (ORCA `Sym : x y z` in xyz files, a zero nuclear
-charge in the output's A.U. table) are removed, so atom indices count only real
-nuclei and match the `atom.<Sym><i>` keys. `READERS` maps a format name to its frame reader, the
-plug point for further formats.
+`read_geometry` and `read_frames` read xyz and allxyz files and program
+outputs. Atom identifiers in xyz files follow `elements.parse_atom_token`.
+Dummy atoms (X, XX) and ghost atoms (ORCA `Sym : x y z` and the labels GH, GX
+and Bq in xyz files, a zero nuclear charge in ORCA's A.U. table) are removed,
+so atom indices count only real nuclei and match the `atom.<Sym><i>` keys.
+`READERS` maps a format name to its frame reader, the plug point for further
+formats.
 """
 import warnings
 from dataclasses import dataclass
@@ -13,9 +14,9 @@ from pathlib import Path
 
 import numpy as np
 
-from .elements import Atom, elements, is_dummy_token, parse_atom_token
+from .elements import Atom, elements, is_dummy_token, is_ghost_token, parse_atom_token
 
-INPUT_FORMATS = ('auto', 'xyz', 'orca', 'gaussian', 'fchk')
+INPUT_FORMATS = ('auto', 'xyz', 'orca', 'gaussian', 'fchk', 'cfour', 'molden')
 UNITS = ('angstrom', 'bohr')
 _SNIFF_LINES = 300
 
@@ -73,6 +74,8 @@ def detect_format(path):
     ext = Path(path).suffix.lower()
     if ext in ('.xyz', '.allxyz'):
         return 'xyz'
+    if ext == '.molden':
+        return 'molden'
     if ext in ('.fchk', '.fch'):
         return _unsupported('fchk', path)
     try:
@@ -86,13 +89,17 @@ def detect_format(path):
         found.append('orca')
     if 'Entering Gaussian System' in text or 'Gaussian, Inc.' in text:
         found.append('gaussian')
+    if 'CFOUR Coupled-Cluster techniques for Computational Chemistry' in text:
+        found.append('cfour')
+    if next((ln.strip().lower() for ln in head if ln.strip()), '') == '[molden format]':
+        found.append('molden')
     if any(ln.startswith('Number of atoms') and ln.split()[3:4] == ['I'] for ln in head[1:10]):
         found.append('fchk')
     first = head[0].split()
     if len(first) == 1 and first[0].isdigit():
         found.append('xyz')
     if len(found) == 1:
-        return found[0] if found[0] in ('xyz', 'orca') else _unsupported(found[0], path)
+        return found[0] if found[0] in ('xyz', 'orca', 'cfour', 'molden') else _unsupported(found[0], path)
     what = 'matches several formats' if found else 'matches no known format'
     raise GeometryError(f"cannot tell the format from the extension {ext!r} or the contents "
                         f"({what}); pass the input format explicitly", path)
@@ -110,7 +117,7 @@ def _atom_line(tokens, path, lineno):
     tok = tokens[0]
     if is_dummy_token(tok):
         return ('dropped', tok, True)
-    if len(tokens) >= 5 and tokens[1] == ':':
+    if is_ghost_token(tok) or (len(tokens) >= 5 and tokens[1] == ':'):
         return ('dropped', tok, False)
     if len(tokens) < 4:
         raise GeometryError("expected 'symbol x y z [mass number]', got "
@@ -270,6 +277,30 @@ def _is_rule(line):
     return bool(s) and set(s) <= {'-'}
 
 
+def _ruled_table(lines, header, rules=3, path=None):
+    """Rows of the dashed-rule table whose header line is lines[header].
+
+    The table is the header, a rule, column-heading lines, a rule, the rows and
+    a closing rule (`rules` rules in all: CFOUR's QCOMP tables and Gaussian's
+    orientation tables). Returns ([(line number, line)], complete); `complete`
+    is False only when the file ends before the closing rule. Anything but a
+    rule where the first rule belongs is a GeometryError.
+    """
+    n_rules = 0
+    rows = []
+    for i in range(header + 1, len(lines)):
+        if _is_rule(lines[i]):
+            n_rules += 1
+            if n_rules == rules:
+                return rows, True
+        elif n_rules == 0:
+            raise GeometryError(f'expected a dashed rule under {lines[header].strip()!r}, '
+                                f'got {lines[i].strip()!r}', path, i + 1)
+        elif n_rules == rules - 1:
+            rows.append((i + 1, lines[i]))
+    return rows, False
+
+
 def _orca_table(lines, header, path):
     """Rows under the dashed rule below lines[header], up to a blank line.
 
@@ -399,6 +430,9 @@ def _read_orca_frames(path, units='angstrom', one_based=False):
 
 
 READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames}
+# Program-output formats and the program named in messages about their numbering.
+PROGRAM_FORMATS = {'orca': 'ORCA', 'cfour': 'CFOUR', 'molden': "the Molden file",
+                   'gaussian': 'Gaussian', 'fchk': 'Gaussian'}
 
 
 def read_frames(path, input_format=None, units='angstrom', one_based=False):
@@ -453,11 +487,12 @@ def read_geometry(path, input_format=None, frame=None, units='angstrom', one_bas
             raise GeometryError(f'frame {shown} requested but the file has {n} '
                                 f'frame{"s" if n != 1 else ""} ({base}-{n - 1 + base})', path)
     geom = frames[k]
-    if geom.format == 'orca' and geom.dropped:
+    if geom.format in PROGRAM_FORMATS and geom.dropped:
         listing = ', '.join(f'{t} (atom {i})' for i, t in geom.dropped)
         warnings.warn(GeometryWarning(
             f'{path}: ghost and dummy atoms removed from frame {k + base}: {listing}; atom '
-            "indices after them differ from ORCA's numbering"), stacklevel=2)
+            f"indices after them differ from {PROGRAM_FORMATS[geom.format]}'s numbering"),
+            stacklevel=2)
     ref = geom.converged_frame
     if frame is None and ref is not None and ref != k and not _same_frame(geom, frames[ref]):
         warnings.warn(GeometryWarning(

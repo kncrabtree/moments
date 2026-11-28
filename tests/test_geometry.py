@@ -283,8 +283,8 @@ def test_nonnumeric_coordinate(tmp_path):
 
 
 def test_unknown_identifier_located(tmp_path):
-    p = write(tmp_path, '2\nc\nO 0 0 0\nBq 1 0 0\n')
-    with pytest.raises(GeometryError, match=r"t\.xyz:4: unknown atom identifier 'Bq'"):
+    p = write(tmp_path, '2\nc\nO 0 0 0\nQq 1 0 0\n')
+    with pytest.raises(GeometryError, match=r"t\.xyz:4: unknown atom identifier 'Qq'"):
         read_geometry(p)
 
 
@@ -321,7 +321,7 @@ def test_format_detection(tmp_path):
     with pytest.raises(GeometryError, match='cannot tell the format'):
         read_geometry(write(tmp_path, 'hello\nworld\n', 'junk.dat'))
     with pytest.raises(ValueError, match='input_format'):
-        read_geometry(odd, input_format='molden')
+        read_geometry(odd, input_format='cclib')
 
 
 @pytest.mark.parametrize('fmt', ['gaussian', 'fchk'])
