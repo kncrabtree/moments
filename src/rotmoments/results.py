@@ -1,4 +1,6 @@
 """moments_calc: rotational and internal-rotation constants for one geometry."""
+from pathlib import Path
+
 import numpy as np
 import numpy.linalg as la
 import pandas as pd
@@ -444,11 +446,11 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     df = pd.DataFrame(rows,columns=['param','value','unit','comment'],dtype=object)
     
     if outfile is None:
-        outfile = xyzfile.split('.')[0]+"-moments.csv"
+        outfile = str(Path(xyzfile).with_suffix(''))+"-moments.csv"
     
     if not noplots:
         if plotfile is None:
-            plotfile = xyzfile.split('.')[0]
+            plotfile = str(Path(xyzfile).with_suffix(''))
         save_figures(figs,plotfile)
         
     if not nooutfile:

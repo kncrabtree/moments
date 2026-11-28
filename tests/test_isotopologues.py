@@ -121,3 +121,14 @@ def test_batch_folder_plot_names(tmp_path):
     names = sorted(p.name for p in (tmp_path / 'out').iterdir())
     assert names == ['ocs1-ab.png', 'ocs1-ac.png', 'ocs1-bc.png', 'ocs1.csv',
                      'ocs2-ab.png', 'ocs2-ac.png', 'ocs2-bc.png', 'ocs2.csv']
+
+
+def test_default_output_name_from_dotted_folder(tmp_path):
+    """Default outputs follow the input path minus its extension, even when a folder name has a dot."""
+    sub = tmp_path / 'a.b' / 'sub'
+    sub.mkdir(parents=True)
+    shutil.copy(DATA / 'ocs.xyz', sub / 'ocs.xyz')
+    cmd = [sys.executable, str(ROOT / 'moments.py'), './a.b/sub/ocs.xyz', '-q', '-s']
+    subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
+    assert (sub / 'ocs-moments.csv').exists()
+    assert not [p.name for p in tmp_path.iterdir() if p.name.startswith('-')]
