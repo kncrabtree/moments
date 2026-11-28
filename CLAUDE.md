@@ -18,10 +18,11 @@ moments.py -h                                                       # full optio
 ./run_examples.sh                                                   # regenerate everything under examples/
 ```
 
-**Tests:** `python -m pytest tests` (about 5 s). `tests/test_invariance.py`, `test_physics.py` and `test_isotopologues.py` hold the property tests: invariance, limits, textbook rotor kinetics and the batch modes. `tests/test_golden.py` is the regression check:
-- It reruns the `run_examples.sh` commands with `-s` and compares the CSVs against `examples/`.
-- It also reruns the literature cases in `tests/golden/` (`cases.py`).
-- **Golden comparison is numeric, not byte-for-byte.** Values are matched by key, (param, unit[, isotopologue column]), at rtol 1e-10 with small absolute floors. Printed text, row order and PNGs are free to change; a missing key or a changed number fails.
+**Tests:** `python -m pytest tests` (about 10 s). `tests/test_invariance.py`, `test_physics.py`, `test_isotopologues.py` and `test_result.py` hold the property and unit tests: invariance, limits, textbook rotor kinetics, batch modes, and the record, CSV and JSON round trips. `tests/test_golden.py` is the regression check:
+- It runs the CLI on the cases in `tests/golden/cases.py`. EXAMPLES mirror `run_examples.sh` and compare against `examples/`; the LITERATURE cases live in `tests/golden/<dir>/`.
+- Each CSV and its JSON sibling is compared with the committed files, read through `rotmoments.read_csv` and `from_json`.
+- Values are compared by key (per isotopologue column for batches) at rtol 1e-10, with an absolute floor per canonical unit: deg 1e-8, MHz 1e-6, amu A^2 1e-9, dimensionless 1e-10.
+- Key sets, units and metadata (except `version`) must be identical, and the CSV and JSON of one run must hold the same values. Printed text and PNGs are not compared.
 - Regenerate the goldens (`./run_examples.sh`, `python tests/golden/regen.py`) only for an intended change in the numbers, and review the diff.
 
 `run_examples.sh` must run from the repo root, with a `moments` command on PATH that runs this working tree.
