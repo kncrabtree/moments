@@ -44,3 +44,5 @@ packages = ["src/rotmoments"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
+filterwarnings = ["error::rotmoments.geometry.GeometryWarning"]

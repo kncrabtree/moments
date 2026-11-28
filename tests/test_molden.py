@@ -29,7 +29,8 @@ ECP = INPUTS / 'orca-ecp.molden'
 
 
 def constants(source, **kw):
-    v = to_record(compute(source, **kw)).values
+    result, _ = caught(compute, source, **kw)
+    v = to_record(result).values
     return np.array([v['A'], v['B'], v['C']])
 
 
@@ -90,7 +91,8 @@ def test_findif_molden_defaults_to_the_reference_geometry():
     assert g.frame == 1 and len(msgs) == 1
     assert 'interatomic distances differ by up to 0.00015 A' in msgs[0]
     assert 'CFOUR VIB=FINDIF' in msgs[0] and 'using [FR-COORD]' in msgs[0]
-    assert read_geometry(FINDIF, frame=0).frame == 0
+    first, msgs = caught(read_geometry, FINDIF, frame=0)
+    assert first.frame == 0 and msgs == []
     exact, msgs = caught(read_frames, EXACT)
     assert msgs == [] and np.array_equal(exact[0].coords, exact[1].coords)
     assert np.allclose(g.coords, exact[0].coords, rtol=0, atol=1e-9)

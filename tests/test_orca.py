@@ -22,7 +22,8 @@ GHOST = INPUTS / 'orca-ghost.out'
 
 
 def constants(source, **kw):
-    v = to_record(compute(source, **kw)).values
+    result, _ = caught(compute, source, **kw)
+    v = to_record(result).values
     return np.array([v['A'], v['B'], v['C']])
 
 

@@ -94,3 +94,9 @@ def test_ruled_table_truncated_and_missing_rule():
     with pytest.raises(GeometryError, match='expected a dashed rule') as e:
         _ruled_table([' header', ' oops'], 0, path='p.out')
     assert e.value.line == 2 and e.value.path == 'p.out'
+
+
+def test_stray_geometry_warnings_fail_the_test_run(tmp_path):
+    p = write(tmp_path, 'g.xyz', '2\nname\nO 0 0 0\nGH 5 5 5\n')
+    with pytest.raises(GeometryWarning, match='ghost atoms removed'):
+        read_geometry(p)

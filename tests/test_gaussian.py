@@ -27,7 +27,8 @@ TAIL = ' Normal termination of Gaussian 16 at Wed Apr  4 10:19:28 2018.'
 
 
 def constants(source, **kw):
-    v = to_record(compute(source, **kw)).values
+    result, _ = caught(compute, source, **kw)
+    v = to_record(result).values
     return np.array([v['A'], v['B'], v['C']])
 
 
