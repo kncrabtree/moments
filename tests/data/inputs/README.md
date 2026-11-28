@@ -11,6 +11,7 @@ lines the readers need, under cclib's license below:
 | gaussian-dvb-nosym.log | data/Gaussian/basicGaussian16/dvb_un_sp.log |
 | gaussian-trp-nosym.log | data/Gaussian/basicGaussian16/Trp_polar.log |
 | gaussian-dvb-scan.log | data/Gaussian/basicGaussian16/dvb_scan_relaxed.log |
+| gaussian-dvb-nmr.log | data/Gaussian/basicGaussian16/dvb_nmr.log |
 | gaussian-dvb-scan-unrelaxed.log | data/Gaussian/basicGaussian16/dvb_scan_unrelaxed.log |
 | gaussian-dvb-opt.fchk | data/FChk/basicGaussian16/dvb_gopt.fchk |
 | gaussian-dvb-nosym.fchk | data/FChk/basicGaussian16/dvb_un_sp.fchk |

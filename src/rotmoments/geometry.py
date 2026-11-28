@@ -843,16 +843,24 @@ def _gaussian_steps(lines, path):
     return [(s, f) for s, f, _ in steps], truncated
 
 
+# Row labels of the isotope block, whose rows repeat per chunk of atoms
+# (`Atom`, then `IAtWgt=` through `AtZNuc=`, a blank line, the next chunk).
+_GAUSS_ISOTOPE_ROWS = frozenset({'Atom', 'IAtWgt=', 'AtmWgt=', 'NucSpn=', 'AtZEff=', 'NQMom=',
+                                 'NMagM=', 'AtZNuc='})
+
+
 def _gaussian_stated_isotopes(lines, symbols, dropped):
-    """[(atom index, mass number)] for the atoms of the first `IAtWgt=` listing
-    whose mass number is not the most abundant isotope's. The listing is
-    ignored when its length matches neither the real atoms nor all table rows."""
+    """[(atom index, mass number)] for the atoms of the first isotope block's
+    `IAtWgt=` rows whose mass number is not the most abundant isotope's. The
+    rows of every chunk of the block are joined. The listing is ignored when
+    its length matches neither the real atoms nor all table rows."""
     nums, seen = [], False
     for ln in lines:
-        if ln.strip().startswith('IAtWgt='):
+        s = ln.strip()
+        if s.startswith('IAtWgt='):
             seen = True
-            nums += [int(v) for v in ln.split('=', 1)[1].split()]
-        elif seen:
+            nums += [int(v) for v in s.split('=', 1)[1].split()]
+        elif seen and s and s.split(None, 1)[0] not in _GAUSS_ISOTOPE_ROWS:
             break
     n = len(symbols)
     if len(nums) == n + len(dropped):

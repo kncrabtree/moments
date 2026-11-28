@@ -29,7 +29,10 @@ For `--format gaussian` the output holds:
 - the route line `#...` with its continuation lines;
 - each orientation table (Input, Standard, Z-Matrix) of the kept steps, from
   its header through the third dashed rule;
-- the `IAtWgt=`, `-- Stationary point found.`, `Optimization completed.`,
+- the isotope rows (`Atom`, `IAtWgt=`, `AtmWgt=`, `NucSpn=`, `AtZEff=`,
+  `NQMom=`, `NMagM=`, `AtZNuc=` and the blank lines between chunks) of every
+  run that holds an `IAtWgt=` row;
+- the `-- Stationary point found.`, `Optimization completed.`,
   `Optimization stopped.`, `Number of steps exceeded`, `Normal termination of
   Gaussian` and `Error termination` lines, and the `Step number` and
   `Rotational constants (GHZ)` lines of the kept steps.
@@ -159,9 +162,30 @@ def trim_cfour(lines, blocks=None):
 
 
 GAUSS_ORIENT = re.compile(r'^\s*(Input|Standard|Z-Matrix) orientation:\s*$')
-GAUSS_LINES = ('IAtWgt=', '-- Stationary point found', 'Optimization completed',
+GAUSS_LINES = ('-- Stationary point found', 'Optimization completed',
                'Optimization stopped', 'Number of steps exceeded', 'Normal termination of Gaussian',
                'Error termination')
+GAUSS_ISOTOPE_ROWS = ('Atom', 'IAtWgt=', 'AtmWgt=', 'NucSpn=', 'AtZEff=', 'NQMom=', 'NMagM=',
+                      'AtZNuc=')
+
+
+def _isotope_row_indices(lines):
+    """Indices of the isotope rows: each maximal run of isotope-row lines (blank lines
+    inside a run kept) that contains an `IAtWgt=` row. A long molecule's rows come in
+    chunks of atoms, so the run keeps its chunk structure."""
+    keep, run, blanks = set(), [], []
+    for i, ln in enumerate(lines + ['end']):
+        first = ln.split(None, 1)[0] if ln.strip() else None
+        if first in GAUSS_ISOTOPE_ROWS:
+            run += blanks + [i]
+            blanks = []
+        elif first is None and run:
+            blanks.append(i)
+        else:
+            if any(lines[j].strip().startswith('IAtWgt=') for j in run):
+                keep.update(run)
+            run, blanks = [], []
+    return keep
 
 
 def trim_gaussian(lines, blocks=None):
@@ -183,6 +207,7 @@ def trim_gaussian(lines, blocks=None):
                 keep.update(range(a, _ruled_end(lines, a)))
             end = steps[k + 1][0][0] if k + 1 < n else len(lines)
             windows.append((tables[0], end))
+    keep.update(_isotope_row_indices(lines))
     i = 0
     while i < len(lines):
         s = lines[i].strip()

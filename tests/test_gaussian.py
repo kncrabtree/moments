@@ -18,6 +18,7 @@ FREQ = INPUTS / 'gaussian-dvb-freq.log'
 NOSYM = INPUTS / 'gaussian-dvb-nosym.log'
 TRP = INPUTS / 'gaussian-trp-nosym.log'
 SCAN = INPUTS / 'gaussian-dvb-scan.log'
+NMR = INPUTS / 'gaussian-dvb-nmr.log'
 SCAN_UNRELAXED = INPUTS / 'gaussian-dvb-scan-unrelaxed.log'
 
 RULE = ' ' + '-' * 69
@@ -469,3 +470,45 @@ def test_scan_without_a_marker_warns_and_uses_the_last_step():
     assert len(msgs) == 1 and 'no convergence marker' in msgs[0] and 'last (frame 2)' in msgs[0]
     _, msgs = caught(read_geometry, SCAN_UNRELAXED, frame=0)
     assert msgs == []
+
+
+def test_isotope_rows_in_chunks_are_joined():
+    # dvb_nmr lists 20 atoms as two chunks of ten, with the other isotope rows between them.
+    g, msgs = caught(read_geometry, NMR)
+    assert g.natoms == 20 and len(msgs) == 1
+    carbons = [0, 1, 2, 3, 4, 5, 10, 11, 14, 15]
+    assert all(f'13C to atom {k}' in msgs[0] for k in carbons)
+    assert f'pass -i {",".join(f"{k}-13" for k in carbons)}' in msgs[0]
+    assert msgs[0].count('13C') == 10
+
+
+def test_chunked_rows_with_a_ghost_drop_the_ghost_entry(tmp_path):
+    rows = [(8, 0.0, 0.0, 0.1), (0, 0.0, 0.0, 1.0), (1, 0.0, 0.75, -0.5), (1, 0.0, -0.75, -0.5)]
+    head = [' Entering Gaussian System, Link 0=g16', ' #p hf/sto-3g',
+            '  Atom         1           2', ' IAtWgt=          18           1',
+            ' AtmWgt=  17.9991600   1.0078250', '', '  Atom         3           4',
+            ' IAtWgt=           2           1', ' AtmWgt=   2.0141018   1.0078250']
+    p = tmp_path / 'chunks.log'
+    p.write_text('\n'.join(head + table('Input', rows) + [TAIL]) + '\n')
+    _, msgs = caught(read_geometry, p)
+    assert len(msgs) == 2
+    assert '18O to atom 0' in msgs[0] and '2H to atom 1' in msgs[0] and '-i 0-18,1-2' in msgs[0]
+    assert 'Bq' in msgs[1]
+
+
+def test_trim_keeps_the_isotope_rows_with_their_chunks(tmp_path):
+    trim = load_trim()
+    src = tmp_path / 'src.log'
+    chunk = ['  Atom         1           2', ' IAtWgt=          16           1',
+             ' AtmWgt=  15.9949146   1.0078250', ' NucSpn=           0           1',
+             ' NMagM=    0.0000000   2.7928460', '']
+    src.write_text('\n'.join([' Entering Gaussian System', ' #p hf/sto-3g', RULE, 'junk line', *chunk,
+                              *chunk[:-1], 'Leave Link  101 at Wed', ' Atom 3 is not a row',
+                              *table('Input', WATER), TAIL]) + '\n')
+    dst = tmp_path / 'dst.log'
+    assert trim.main([str(src), str(dst), '--format', 'gaussian']) == 0
+    lines = dst.read_text().splitlines()
+    first = lines.index(chunk[0])
+    assert lines[first:first + 11] == chunk + chunk[:-1]
+    assert 'junk line' not in lines and 'Leave Link  101 at Wed' not in lines
+    assert not any('is not a row' in ln for ln in lines)
