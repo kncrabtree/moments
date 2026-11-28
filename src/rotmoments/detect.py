@@ -650,7 +650,7 @@ def format_rotor_search(search, name, one_based=False):
         words = ', '.join(f'{c.group} on {syms[c.frame_atom]}{c.frame_atom+base} ({c.symmetry_number}-fold)'
                           for c in search.other_folds)
         need = ','.join(str(f) for f in sorted({c.symmetry_number for c in search.other_folds}))
-        lines.append(f'other tops (not {_not_folds(search.folds)}): {words}; use --find-rotors {need} or all')
+        lines.append(f'other tops (not {_not_folds(search.folds)}): {words}; use --rotor-folds {need} or all')
     elif search.folds is not None:
         lines.append(f'other tops (not {_not_folds(search.folds)}): none')
     for atoms, reason in sorted(search.rejected, key=lambda r: tuple(r[0])):

@@ -30,11 +30,11 @@ def test_cli_lists_candidates_with_header(capsys):
 
 def test_cli_hidden_fold_note_and_explicit_folds(capsys):
     out = run(capsys, rot('sf5-benzene.xyz'), '--find-rotors').out
-    assert 'other tops (not 3-fold): SF5 on C0 (4-fold); use --find-rotors 4 or all' in out
+    assert 'other tops (not 3-fold): SF5 on C0 (4-fold); use --rotor-folds 4 or all' in out
     assert 'combined' not in out
-    out = run(capsys, rot('sf5-benzene.xyz'), '--find-rotors=4').out
+    out = run(capsys, rot('sf5-benzene.xyz'), '--find-rotors', '--rotor-folds=4').out
     assert 'S6,F7-F11' in out and 'combined: -r S6,F7-F11' in out
-    out = run(capsys, rot('sf5-benzene.xyz'), '--find-rotors', 'all').out
+    out = run(capsys, rot('sf5-benzene.xyz'), '--find-rotors', '--rotor-folds', 'all').out
     assert 'all tops' in out and 'S6,F7-F11' in out
 
 
@@ -69,10 +69,44 @@ def test_cli_refuses_conflicting_options(capsys, extra):
     assert 'cannot be combined' in capsys.readouterr().err
 
 
-def test_cli_rejects_a_swallowed_file_name(capsys):
-    with pytest.raises(SystemExit):
-        main(['--find-rotors', rot('toluene.xyz')])
-    assert 'file name goes before the option' in capsys.readouterr().err
+def test_cli_file_name_may_follow_the_flag(capsys):
+    out = run(capsys, '--find-rotors', rot('toluene.xyz')).out
+    assert 'C6,H7-H9' in out
+
+
+@pytest.mark.parametrize('extra', [['-s'], ['-d'], ['-f', 'csv'], ['--format=json'], ['-3d'], ['--dpi', '100'],
+                                   ['--plot-format', 'png'], ['--plot-layout', 'grid'], ['--transparent'],
+                                   ['--oblique'], ['--plot-labels', 'none']])
+def test_cli_refuses_output_options_with_find_rotors(capsys, tmp_path, monkeypatch, extra):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as e:
+        main([rot('toluene.xyz'), '--find-rotors', *extra])
+    assert e.value.code == 2
+    assert 'cannot be combined' in capsys.readouterr().err
+    assert os.listdir(tmp_path) == []
+
+
+@pytest.mark.parametrize('folds,expected', [('1', ['OH']), ('2,3', ['NO2', 'CH3']), ('all', ['OH', 'NO2', 'CH3']),
+                                             ('4', [])])
+def test_cli_rotor_folds_selects_tops(capsys, folds, expected):
+    path = os.path.join(ROOT, 'tests', 'golden', '4mnp', '4mnp1_mp2.xyz')
+    out = run(capsys, path, '--find-rotors', '--rotor-folds', folds).out
+    rows = [l.split() for l in out.splitlines() if l.split() and l.split()[0].isdigit()]
+    assert sorted(r[1] for r in rows) == sorted(expected)
+
+
+def test_cli_rotor_folds_needs_find_rotors(capsys):
+    with pytest.raises(SystemExit) as e:
+        main([rot('toluene.xyz'), '--rotor-folds', '3'])
+    assert e.value.code == 2
+    assert '--rotor-folds needs --find-rotors' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('bad', ['0', 'x', '3,', ''])
+def test_cli_rotor_folds_rejects_bad_values(capsys, bad):
+    with pytest.raises(SystemExit) as e:
+        main([rot('toluene.xyz'), '--find-rotors', '--rotor-folds', bad])
+    assert e.value.code == 2
 
 
 def test_cli_size_cap_line(capsys, monkeypatch):
@@ -82,7 +116,7 @@ def test_cli_size_cap_line(capsys, monkeypatch):
 
 
 def test_cli_lists_every_rejected_candidate(capsys):
-    out = run(capsys, rot('p-cyanophenol-model.xyz'), '--find-rotors=all').out
+    out = run(capsys, rot('p-cyanophenol-model.xyz'), '--find-rotors', '--rotor-folds=all').out
     lines = [l for l in out.splitlines() if l.startswith('excluded:')]
     # the nitrile group, whose reason is cut at its first semicolon
     assert 'excluded: C9,N10: Every rotor atom lies within 0.15 A of the rotor axis (largest offset 0.000 A)' in lines
@@ -93,7 +127,7 @@ def test_cli_lists_every_rejected_candidate(capsys):
     ('acetamide.xyz', 'amide, ester or acid C(=O)-X bond'),
 ])
 def test_cli_rejection_lines_name_the_reason(capsys, name, line):
-    out = run(capsys, rot(name), '--find-rotors=all').out
+    out = run(capsys, rot(name), '--find-rotors', '--rotor-folds=all').out
     assert any(l.startswith('excluded: ') and l.endswith(': ' + line) for l in out.splitlines())
 
 

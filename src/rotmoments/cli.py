@@ -83,7 +83,7 @@ def erham_iscd(text):
 
 
 def rotor_folds(text):
-    """argparse type of --find-rotors: a comma list of integers >= 1, or 'all' (returned as None)."""
+    """argparse type of --rotor-folds: a comma list of integers >= 1, or 'all' (returned as None)."""
     if text.strip().lower() == 'all':
         return None
     try:
@@ -91,8 +91,7 @@ def rotor_folds(text):
     except ValueError:
         folds = ()
     if not folds or any(f < 1 for f in folds):
-        raise argparse.ArgumentTypeError(f'expected integers >= 1 separated by commas, or all, not {text!r}; '
-                                         'the file name goes before the option')
+        raise argparse.ArgumentTypeError(f'expected integers >= 1 separated by commas, or all, not {text!r}')
     return folds
 
 
@@ -129,7 +128,8 @@ def main(argv=None):
     opt_group.add_argument('-n','--name',dest='molname',help='Molecule name (optional, if omitted it is read from line 2 of the input file or the input filename)')
     opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,action='append',help='Atoms of the rotor, as numbers, element labels, or inclusive ranges of either; atoms are indexed from 0 (--one-based: from 1). Example: -r 0,2,3,4 or -r C0,H2-H4 (a label such as H2 asserts that atom 2 is hydrogen; a label range asserts every atom in it). First atom must be the rotor atom closest to the rest of the molecular frame. Repeat the option for several rotors, e.g. -r 1,2,3,4 -r 5,6,7,8 (rotor n is the nth -r); the rotors must not share atoms, and the torsional coupling between them is reported.')
     opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',action='append',default=None,choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): for rotors with 4 or more atoms, principal when the rotor is symmetric about that axis (methyl, phenyl, SF5) and bond when it is not (ethyl, acetyl); com-frame for smaller rotors. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: the principal axis of the rotor atoms through their center of mass that lies nearest the bond to the frame (the symmetry axis of a methyl or SF5, the C2 axis of phenyl or NO2; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported. Give the option once to use one definition for every rotor, or once per rotor, in the order of the -r options (e.g. -ra principal -ra bond); any other count is an error. Default: auto.')
-    opt_group.add_argument('--find-rotors',dest='find_rotors',metavar='FOLDS',nargs='?',const=(3,),default=False,type=rotor_folds,help='List the internal-rotor candidates of the geometry and exit; nothing is computed or written. FOLDS is a comma list of top symmetry numbers (3 = CH3, CF3, SiH3, t-Bu; 4 = SF5; 2 = NO2, phenyl, planar NH2; 1 = OH, SH) or all. Default: 3. The fold is the top\'s own symmetry number, not the periodicity of the torsional potential, which also depends on the frame (reported as V). Also listed: the -r option that puts the tops together in one calculation. Groups of symmetry number 1 with two or more heavy atoms (CHO, vinyl, acetyl, ethyl) are never listed; give them with -r. Allowed with -i, --frame, --input-format, -b, --one-based, -q (print only the combined -r options) and -n; not with -r, -ra, -o, -p, -bo, -bf, the batch modes or the fit-block options. Give the file name before this option.')
+    opt_group.add_argument('--find-rotors',dest='find_rotors',action='store_true',help='List the internal-rotor candidates of the geometry and exit; nothing is computed or written. A candidate is the group on one side of an acyclic single bond; the listing gives its -r option, symmetry number n, the estimated periodicity V (est.) of its torsional potential, bond type, I_alpha, F and axis, one line for each would-be candidate that was rejected, and the -r options that put the tops together in one calculation. Groups of symmetry number 1 with two or more heavy atoms (CHO, vinyl, acetyl, ethyl) are never listed; give them with -r. Allowed with -i, --frame, --input-format, -b, --one-based, -q (print only the combined -r options), -n and --rotor-folds; not with -r, -ra, -o, -p, -s, -d, -f, the plot options, -bo, -bf, the batch modes or the fit-block options.')
+    opt_group.add_argument('--rotor-folds',dest='rotor_folds',metavar='N[,M]|all',type=rotor_folds,default=(3,),help='With --find-rotors, the top symmetry numbers to list: a comma list (3 = CH3, CF3, SiH3, t-Bu; 4 = SF5; 2 = NO2, phenyl, planar NH2; 1 = OH, SH) or all. The fold is the top\'s own symmetry number (rotation about its axis with the attached atom on it), not the periodicity of the torsional potential, which also depends on the frame (V (est.)). Default: 3.')
     opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of the csv output file; the json file is written beside it (.csv replaced by .json, .json appended, or the name itself if it ends in .json). If not specified, will use {input_filebase}-moments.csv')
     opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordinate plots. If not specified, will use {input_filebase}-planes.png, etc. A trailing .png, .pdf or .svg is stripped and sets the format (unless --plot-format is given)')
     plot_group = parser.add_argument_group('Plot options','Appearance of the plots (not allowed with -s).')
@@ -180,7 +180,9 @@ def main(argv=None):
     command = shlex.join([Path(sys.argv[0]).name if argv is None else 'moments', *raw_args])
     args = parser.parse_args(join_negative_view(raw_args))
 
-    finding = args.find_rotors is not False
+    finding = args.find_rotors
+    if not finding and any(tok.startswith('--rotor-folds') for tok in raw_args):
+        parser.error('--rotor-folds needs --find-rotors')
     if finding:
         #the search computes nothing for the molecule, so every option that asks for a calculation or file is refused
         refused = [name for name,given in (('-r',args.rotor_atoms),('-ra',args.rotor_axis_def),('-o',args.outfile),
@@ -188,6 +190,11 @@ def main(argv=None):
                                            ('-a',args.autosubs),('-m',args.manualsubs),('-e',args.explicitsubs),
                                            ('-c',args.combosubs),('-t',args.thresholdsubs)) if given is not None]
         refused += sorted({tok.split('=')[0] for tok in raw_args if tok.startswith(('--xiam','--belgi','--erham'))})
+        refused += [name for name,given in (('-s',args.noplots),('-d',args.nocsv),('-3d',args.plot3d),
+                                            ('--transparent',args.transparent)) if given]
+        refused += sorted({tok.split('=')[0] for tok in raw_args if tok in ('-f','--format') or tok.startswith('--format=')})
+        refused += ['--'+n.replace('_','-') for n in ('plot_format','dpi','plot_preset','plot_layout','plot_shading','oblique',
+                                                      'oblique_view','plot_labels','plot_overlays') if getattr(args,n) is not None]
         if refused:
             parser.error(f'--find-rotors only lists candidates and cannot be combined with {", ".join(refused)}')
 
@@ -302,7 +309,7 @@ def main(argv=None):
         try:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter('always',IsotopeWarning)
-                search = find_rotors(geometry,args.find_rotors,isotopes)
+                search = find_rotors(geometry,args.rotor_folds,isotopes)
         except ValueError as e:
             parser.error(str(e))
         for w in caught:
