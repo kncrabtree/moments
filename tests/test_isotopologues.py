@@ -121,6 +121,19 @@ def test_batch_folder_plot_names(tmp_path):
     assert names == ['ocs1-planes.png', 'ocs1.csv', 'ocs1.json', 'ocs2-planes.png', 'ocs2.csv', 'ocs2.json']
 
 
+def test_batch_outfile_and_plotfile_without_folder(tmp_path):
+    """-o and -p name per-calculation files, which only -bf writes: without it the batch
+    runs and writes just the batch table."""
+    shutil.copy(DATA / 'ocs.xyz', tmp_path / 'ocs.xyz')
+    cmd = [sys.executable, str(ROOT / 'moments.py'), 'ocs.xyz', '-q', '-m', '2-34', '-o', 'one.csv', '-p', 'fig']
+    subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['ocs-all.csv', 'ocs-all.json', 'ocs.xyz']
+    with_folder = cmd + ['-bf', 'out']
+    subprocess.run(with_folder, cwd=tmp_path, check=True, capture_output=True)
+    assert sorted(p.name for p in (tmp_path / 'out').iterdir()) == [
+        'fig1-planes.png', 'fig2-planes.png', 'one1.csv', 'one1.json', 'one2.csv', 'one2.json']
+
+
 def test_default_output_name_from_dotted_folder(tmp_path):
     """Default outputs follow the input path minus its extension, even when a folder name has a dot."""
     sub = tmp_path / 'a.b' / 'sub'

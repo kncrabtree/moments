@@ -449,8 +449,8 @@ def main(argv=None):
                 pfbase = str(p / basename)
 
         # numbered per-calculation names: {base}1.csv, {base}1-ab.png, ...
-        ofname = Path(ofbase).stem if args.outfile else basename
-        pfname = Path(pfbase).stem if plotfile else basename
+        ofname = Path(args.outfile).stem if args.outfile else basename
+        pfname = Path(plotfile).stem if plotfile else basename
         of = str(p / f'{ofname}1.csv') if ofbase else None
         pf = str(p / f'{pfname}1') if pfbase else None
 
