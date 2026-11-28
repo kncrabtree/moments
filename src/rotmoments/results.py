@@ -27,7 +27,7 @@ class XiamRepresentation:
     the angles in rad."""
     BJ: float
     BK: float
-    Bminus: float
+    B_minus: float
     delta: float
     epsilon: float
     beta: float
@@ -368,14 +368,14 @@ def to_dataframe(result):
         for rep,x in rot.xiam.items():
             rows.append([f'BJ{rep}',x.BJ/1000.,'GHz',f'XIAM (Bx+By)/2 ({rep} representation)'])
             rows.append([f'BK{rep}',x.BK/1000.,'GHz',f'XIAM Bz-(Bx+By)/2 ({rep} representation)'])
-            rows.append([f'B-{rep}',x.Bminus/1000.,'GHz',f'XIAM (Bx-By)/2 ({rep} representation)'])
+            rows.append([f'B-{rep}',x.B_minus/1000.,'GHz',f'XIAM (Bx-By)/2 ({rep} representation)'])
             rows.append([f'd{rep}',x.delta,'rad',f'CAM delta angle ({rep} representation)'])
             rows.append([f'e{rep}',x.epsilon,'rad',f'CAM epsilon angle ({rep} representation)'])
             rows.append([f'b{rep}',x.beta,'rad',f'CAM beta angle ({rep} representation)'])
             rows.append([f'g{rep}',x.gamma,'rad',f'CAM gamma angle ({rep} representation)'])
             rows.append([f'BJ{rep}',x.BJ/CM1,'cm-1',f'XIAM (Bx+By)/2 ({rep} representation)'])
             rows.append([f'BK{rep}',x.BK/CM1,'cm-1',f'XIAM Bz-(Bx+By)/2 ({rep} representation)'])
-            rows.append([f'B-{rep}',x.Bminus/CM1,'cm-1',f'XIAM (Bx-By)/2 ({rep} representation)'])
+            rows.append([f'B-{rep}',x.B_minus/CM1,'cm-1',f'XIAM (Bx-By)/2 ({rep} representation)'])
             rows.append([f'd{rep}',x.delta*180/np.pi,'deg',f'CAM delta angle ({rep} representation)'])
             rows.append([f'e{rep}',x.epsilon*180/np.pi,'deg',f'CAM epsilon angle ({rep} representation)'])
             rows.append([f'b{rep}',x.beta*180/np.pi,'deg',f'CAM beta angle ({rep} representation)'])

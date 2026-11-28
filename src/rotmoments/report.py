@@ -127,7 +127,7 @@ def _print_rotor(result):
         strs += strs
         for rep in reps:
             x = rot.xiam[rep]
-            vals = [x.BJ,x.BK,x.Bminus,x.delta,x.epsilon,x.beta,x.gamma]
+            vals = [x.BJ,x.BK,x.B_minus,x.delta,x.epsilon,x.beta,x.gamma]
             for i,v in enumerate(vals):
                 if i < 3:
                     strs[i] += f'{v/1000.: >14.7f} '
