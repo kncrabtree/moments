@@ -1,4 +1,4 @@
-rotmoments 0+unknown
+rotmoments 4.2.2.dev22+gde989c05a.d20261128
 Author:  Kyle N. Crabtree
 Cite:    https://zenodo.org/badge/latestdoi/674807150
 Python 3.13.2, numpy 2.4.3
