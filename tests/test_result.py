@@ -84,7 +84,8 @@ def test_result_geometry(result):
     assert ia == pytest.approx(result.principal_moments[0], rel=1e-10)
     assert result.distance_matrix.shape == (n, n)
     assert result.rotor.axis_definition == 'principal'
-    assert result.rotor.atoms == ROTOR
+    assert result.rotor.rotor_atoms == tuple(ROTOR)
+    assert all(type(i) is int for i in result.rotor.rotor_atoms)
 
 
 def test_auto_axis_is_resolved():

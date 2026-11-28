@@ -63,7 +63,7 @@ def print_result(result):
 def _print_rotor(result):
     rot = result.rotor
     a = result.atoms
-    print(f'\nRotor atoms: {[ a[i].symbol+str(i) for i in rot.atoms]}')
+    print(f'\nRotor atoms: {[ a[i].symbol+str(i) for i in rot.rotor_atoms]}')
 
     F0,F = rot.F0,rot.F
     axis,rho = rot.axis,rot.rho

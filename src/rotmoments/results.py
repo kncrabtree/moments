@@ -49,7 +49,7 @@ class RotorResult:
     All vectors are in the principal axis system (a,b,c), in angstrom;
     rotational constants are in MHz and I_alpha in amu A^2.
 
-    atoms: indices of the rotor atoms (first is bonded to the frame)
+    rotor_atoms: tuple of the rotor atom indices (first is bonded to the frame)
     frame_atom: index of the frame atom nearest the first rotor atom
     axis_definition: the axis definition used ('auto' is resolved)
     axis: unit direction lambda, from the frame toward the rotor
@@ -66,7 +66,7 @@ class RotorResult:
     ram_constants: rotational-constant tensor in the RAM frame
     xiam: XiamRepresentation for each of the six axis representations
     """
-    atoms: object
+    rotor_atoms: tuple
     frame_atom: int
     axis_definition: str
     axis: np.ndarray
@@ -301,7 +301,7 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
             delta,epsilon,beta,gamma = xiam_angles(lambda_rep,rho_rep)
             xiam[rep] = XiamRepresentation(BJ,BK,Bm,delta,epsilon,beta,gamma)
 
-        rotor = RotorResult(atoms=rotor_atoms,frame_atom=nearest,axis_definition=rotor_axis_def,
+        rotor = RotorResult(rotor_atoms=tuple(int(i) for i in rotor_atoms),frame_atom=nearest,axis_definition=rotor_axis_def,
                             axis=rotor_axis,axis_point=axis_point,axis_angles=axis_angles,
                             i_alpha=i_alpha,F0=F0,F=F,r=r,rho=rho,F_xiam_model=F_sym,
                             rho_model_angle=rho_model_angle,ram_rotation=ram_rot_matrix,
@@ -332,7 +332,7 @@ def to_dataframe(result):
     rot = result.rotor
     if rot is not None:
         rho = rot.rho
-        rows.append(['Rotor',rot.atoms,'index','Atoms in rotor'])
+        rows.append(['Rotor',str(np.asarray(rot.rotor_atoms)),'index','Atoms in rotor'])
         rows.append(['F0',rot.F0,'MHz','CAM Rotor Rotational Constant'])
         rows.append(['F0',rot.F0/1000.0,'GHz','CAM Rotor Rotational Constant (XIAM)'])
         rows.append(['F0',rot.F0/CM1,'cm-1','CAM Rotor Rotational Constant'])
