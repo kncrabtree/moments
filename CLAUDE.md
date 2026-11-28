@@ -35,7 +35,7 @@ moments.py -h                                                       # full optio
 - `rotor.py`: `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red). For two or more tops: `torsion_displacements`, `torsion_coupling` (the K, S and F matrices) and `xiam_model_coupling` (XIAM's symmetric-top F matrix).
 - `results.py`: `compute()` holds all the physics and returns a `Result`. `Result.rotors` is a tuple of `RotorResult` (each holding one `XiamRepresentation` per axis representation), empty without a rotor; `Result.rotor` returns `None` or the single rotor, and raises for two or more. It prints nothing, plots nothing, writes nothing and does not import matplotlib. `Result` stores values in internal units (MHz, amu Å², Å, rad). `moments_calc()` is the compatibility wrapper: compute, print, plot and write data files, returning `(table, figs, axes)` with `table = to_table(result)`.
   - `rotor_atoms` is a flat list (one rotor) or a list of lists, and `rotor_axis_def` is one string or one per rotor. Each rotor goes through the one-rotor path unchanged, with the frame = every atom in no rotor, so `rotor1.*` of a multi-rotor run is bit-identical to the one-rotor run of that rotor.
-  - For two or more rotors, `Result.coupling` is a `TorsionCoupling`; it is None otherwise. The printed report supports one rotor; `moments_calc(quiet=False)` raises for more.
+  - For two or more rotors, `Result.coupling` is a `TorsionCoupling`; it is None otherwise.
 - `tidy.py`: the output data model.
   - `PARAMS` holds the molecule-level keys and `ROTOR_PARAMS` the per-rotor keys without their `rotorN.` prefix, each with its canonical unit and description. Atom and rotor keys are matched by pattern.
   - `Record` holds a metadata dict plus an ordered `{key: float}` in canonical units; `to_record(result)` builds it.
@@ -51,7 +51,7 @@ moments.py -h                                                       # full optio
     4. Compute the RAM constants: the rotational-constant tensor rotated so the ρ line lies along x, with ρ_a ≥ 0.
     5. Compute the XIAM/CAM quantities (BJ, BK, B−, δ, ε, β, γ) for all six Ir…IIIl representations, using the symmetric-top ρ.
 
-- `plot.py`: `plot_result` (molecule plus rotor overlays), built on `plot_molecule` (ab/ac/bc projections, or 3D with `-3d`) and `plot_rotor` (the ρ and rotor axes); `save_figures` writes `{base}-ab.png` etc. matplotlib is imported lazily.
+- `plot.py`: `plot_result` (molecule plus rotor overlays), built on `plot_molecule` (ab/ac/bc projections, or 3D with `-3d`) and `plot_rotor` (the ρ and rotor axes); `save_figures` writes `{base}-ab.png` etc. matplotlib is imported lazily. With several rotors, rotor n uses color n of `ROTOR_COLORS` (axis solid, ρ dashed); one rotor is drawn as before.
 - `isotopologues.py`: the isotopologue lists for the batch modes `-a/-m/-e/-c/-t`.
 - `fitinput.py`: parameter blocks for fitting programs, built from a record, so any `Result`, table or read-back CSV/JSON gives the same text.
   - `xiam_block`, `xiam_blocks` and `xiam_representation` write XIAM block-3 lines: `BJ`, `BK`, `B-` in GHz and, for a rotor, `F0_1`, `delta_1`, `epsil_1`. XIAM derives F, ρ, β and γ from these.
@@ -61,7 +61,10 @@ moments.py -h                                                       # full optio
   - CLI: `--xiam`, `--xiam-out PATH` (`-` = stdout), `--xiam-rep` and `--xiam-kinetics`.
   - The optional XIAM integration tests run when `ROTMOMENTS_XIAM` names a XIAM binary.
 - `report.py`: `print_result` (the single-calculation report, which also shows cm⁻¹ and GHz) and `print_batch_table`.
+  - One rotor keeps the "Rotor atoms:" layout byte for byte.
+  - With two or more rotors there is one section per rotor (BJ/BK/B- only in rotor 1's XIAM table), then a "Torsional coupling" section with the I_α, I_red, F and XIAM-model F matrices.
 - `cli.py`: argparse `main()`.
+  - `-r` and `-ra` are repeatable (`-r 1,2,3,4 -r 5,6,7,8 -ra principal -ra bond`). One `-ra` applies to every rotor; otherwise one per rotor; no `-ra` means `auto`.
   - Writes CSV and/or JSON according to `-f`; `-d` writes no data files.
   - Batch modes build the isotopologue list, derive the labels and skip (with a warning) any entry identical to the parent or to an earlier entry, all before computing. They then run `moments_calc` once per isotopologue and join the records with `batch_table` into `<input stem>-all.csv/.json`.
   - Per-calculation files are written only with `-bf`, numbered `{base}1.csv`, `{base}2.csv`, ….
