@@ -98,6 +98,12 @@ def main(argv=None):
             except ValueError as e:
                 parser.error(str(e))
 
+    if args.xiam_tops is not None:
+        #reject before any calculation: the pair must be two different rotors from -r
+        nr = 0 if args.rotor_atoms is None else len(args.rotor_atoms)
+        if nr < 2 or args.xiam_tops[0] == args.xiam_tops[1] or not all(1 <= t <= nr for t in args.xiam_tops):
+            parser.error(f'--xiam-tops must name two different rotors from 1 to {nr} (N = number of -r options)')
+
     want_xiam = args.xiam or args.xiam_out is not None
     if want_xiam:
         #fail before any calculation output or file is written

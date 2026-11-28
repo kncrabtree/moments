@@ -1,8 +1,11 @@
 """The --xiam, --xiam-rep, --xiam-kinetics and --xiam-tops command-line options."""
+import subprocess
+import sys
+
 import pytest
 
 import rotmoments as rm
-from conftest import DATA
+from conftest import DATA, ROOT
 from rotmoments.cli import main
 
 ACET = DATA / 'acetaldehyde.xyz'
@@ -102,6 +105,51 @@ def test_cli_xiam_tops_argument(acet_copy):
     for bad in ('2', '1,2,3', 'a,b', ''):
         with pytest.raises(SystemExit):
             cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-q', '--xiam-out', '-', '--xiam-tops', bad)
-    #a pair cannot be selected from a single rotor
-    with pytest.raises(ValueError, match='tops'):
-        cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-q', '--xiam-out', '-', '--xiam-tops', '1,2')
+
+
+DMSE = ROOT / 'tests' / 'golden' / 'dmse' / 'dmse_rs.xyz'
+
+
+def run_cli(cwd, *args):
+    return subprocess.run([sys.executable, str(ROOT / 'moments.py'), *args], cwd=cwd,
+                          capture_output=True, text=True)
+
+
+@pytest.fixture
+def dmse_copy(tmp_path):
+    p = tmp_path / 'dmse_rs.xyz'
+    p.write_text(DMSE.read_text())
+    return p
+
+
+def test_cli_xiam_tops_out_of_range_is_usage_error(dmse_copy, tmp_path):
+    before = sorted(p.name for p in tmp_path.iterdir())
+    r = run_cli(tmp_path, dmse_copy.name, '-r', '1,2,3,4', '-r', '5,6,7,8', '-q', '-s', '-d',
+                '--xiam-out', '-', '--xiam-tops', '1,3')
+    assert r.returncode == 2
+    assert '--xiam-tops must name two different rotors from 1 to 2 (N = number of -r options)' in r.stderr
+    assert 'Traceback' not in r.stderr
+    assert sorted(p.name for p in tmp_path.iterdir()) == before
+
+
+def test_cli_xiam_tops_equal_is_usage_error(dmse_copy, tmp_path):
+    r = run_cli(tmp_path, dmse_copy.name, '-r', '1,2,3,4', '-r', '5,6,7,8', '-q', '-s', '-d',
+                '--xiam-out', '-', '--xiam-tops', '1,1')
+    assert r.returncode == 2
+    assert '--xiam-tops must name two different rotors from 1 to 2' in r.stderr
+    assert 'Traceback' not in r.stderr
+
+
+def test_cli_xiam_tops_with_one_rotor_is_usage_error(dmse_copy, tmp_path):
+    r = run_cli(tmp_path, dmse_copy.name, '-r', '1,2,3,4', '-q', '-s', '-d',
+                '--xiam-out', '-', '--xiam-tops', '1,2')
+    assert r.returncode == 2
+    assert '--xiam-tops must name two different rotors from 1 to 1 (N = number of -r options)' in r.stderr
+    assert 'Traceback' not in r.stderr
+
+
+def test_cli_xiam_tops_two_rotors_accepted(dmse_copy, tmp_path):
+    r = run_cli(tmp_path, dmse_copy.name, '-r', '1,2,3,4', '-r', '5,6,7,8', '-q', '-s', '-d',
+                '--xiam-out', '-', '--xiam-tops', '2,1')
+    assert r.returncode == 0, r.stderr
+    assert 'top 1: rotor atoms 5,6,7,8' in r.stdout
