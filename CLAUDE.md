@@ -97,6 +97,19 @@ Non-default choices add the angles to the other definitions to the printed outpu
 - American English everywhere.
 - Commit subjects ≤ 72 characters. One focused change per commit; a doc change that belongs to a code change goes in the same commit.
 
+## Delegation
+
+The main session orchestrates; briefed units of work go to agents defined in `.claude/agents/`:
+- `rm-sonnet`: the default implementer, for a briefed module, refactor or fix with its tests.
+- `rm-opus`: adversarial review of physics and numerics, and design before implementation.
+- `rm-haiku`: fully specified mechanical edits and known command sequences.
+
+Rules:
+- Each agent works in its own git worktree on `agent/<name>`. The orchestrator integrates with `git cherry-pick <base>..agent/<name>` onto the target branch, never a rebase.
+- Agents never edit `README.md`, `CLAUDE.md` or `ROADMAP.md`. They draft doc text in `scratch/` or their report, and the orchestrator folds it in.
+- A brief states the goal, the files to read, what is settled and what is not, the Python interpreter to use, and how the result is verified. Briefs and other ephemeral files live in the gitignored `scratch/`.
+- The orchestrator reviews every agent's diff and reruns the tests before integrating. Physics-bearing changes get an `rm-opus` review.
+
 ## Git
 
 - Bug fixes go on `main`; larger work goes on a branch. Commit only when asked or as part of an agreed task. Ask before pushing.

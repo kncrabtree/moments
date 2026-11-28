@@ -8,3 +8,4 @@ dist/
 .venv/
 src/rotmoments/_version.py
 CLAUDE.local.md
+scratch/
