@@ -131,3 +131,41 @@ def test_default_output_name_from_dotted_folder(tmp_path):
     subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
     assert (sub / 'ocs-moments.csv').exists()
     assert not [p.name for p in tmp_path.iterdir() if p.name.startswith('-')]
+
+
+def batch_columns(path, *args):
+    """({isotopologue label: abundance} of the batch CSV, stderr) of a -t run."""
+    from rotmoments import read_csv
+    cmd = [sys.executable, str(ROOT / 'moments.py'), path.name, '-q', '-bo', 'all.csv', *args]
+    proc = subprocess.run(cmd, cwd=path.parent, check=True, capture_output=True, text=True)
+    df, _ = read_csv(path.parent / 'all.csv')
+    return {c: df.loc['abundance', c] for c in df.columns[1:]}, proc.stderr
+
+
+def test_threshold_ignores_file_isotopes(tmp_path):
+    """-t refers to the most abundant isotope of every atom: a labeled input
+    file gives the list and abundances of the unlabeled one."""
+    (tmp_path / 'plain').mkdir()
+    (tmp_path / 'labeled').mkdir()
+    lines = (DATA / 'acetaldehyde.xyz').read_text().splitlines()
+    (tmp_path / 'plain' / 'a.xyz').write_text('\n'.join(lines) + '\n')
+    lines[2] += '\t13'
+    lines[4] += '\t18'
+    (tmp_path / 'labeled' / 'a.xyz').write_text('\n'.join(lines) + '\n')
+    want, err0 = batch_columns(tmp_path / 'plain' / 'a.xyz', '-t', '1e-5')
+    got, err = batch_columns(tmp_path / 'labeled' / 'a.xyz', '-t', '1e-5')
+    assert 'warning' not in err0
+    assert list(got) == list(want) and len(got) > 5
+    assert all(got[k] == want[k] for k in want)
+    assert min(want.values()) > 1e-5
+    assert err.count('ignoring the isotopes in the input file') == 1
+    assert 'C0-13' in err and 'O2-18' in err
+
+
+def test_threshold_accepts_explicit_most_abundant_label(tmp_path):
+    """A label naming the most abundant isotope is not a deviation."""
+    lines = (DATA / 'acetaldehyde.xyz').read_text().splitlines()
+    lines[2] += '\t12'
+    (tmp_path / 'a.xyz').write_text('\n'.join(lines) + '\n')
+    _, err = batch_columns(tmp_path / 'a.xyz', '-t', '1e-5')
+    assert 'warning' not in err
