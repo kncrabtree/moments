@@ -560,7 +560,7 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
                   input_nframes=int(geometry.nframes),coupling=coupling)
 
 
-def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False,plot_shading='flat',command=None,one_based=False,distances=None,written=None):
+def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False,plot_shading='flat',command=None,one_based=False,distances=None,written=None,notes=()):
     """
     Computes spectroscopic parameters from atomic coordinates
     with any number of internal rotors.
@@ -633,6 +633,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     distances : bool
         Print the interatomic distance matrix in the report. Default None:
         only for at most 15 atoms (the bond list is always printed)
+    notes : sequence of str
+        Lines printed under the input summary in the header of the report
     written : list
         Receives the paths of the files written, and the report then leaves
         listing them to the caller. Default None: the report ends with the
@@ -690,7 +692,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     csv_path,json_file = output_paths(outfile_default,formats)
     result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def,frame=frame,input_format=input_format)
     if not quiet:
-        print_result(result,command,one_based,distances)
+        print_result(result,command,one_based,distances,notes)
     figs,axes = [],[]
     if not noplots:
         figs,axes = plot_result(result,plot3d,layout=plot_layout,oblique=plot_oblique,preset=plot_preset,

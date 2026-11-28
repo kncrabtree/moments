@@ -147,14 +147,22 @@ def test_cli_one_based_frame(tmp_path):
     assert over.returncode == 2 and 'frame 3 requested but the file has 2 frames (1-2)' in over.stderr
 
 
+def echo(r):
+    """The line under the header's Input line, which must be the echo of the resolved atoms."""
+    lines = r.stdout.splitlines()
+    k = next(i for i, l in enumerate(lines) if l.startswith('Input:'))
+    assert lines[k + 2] == ''
+    return lines[k + 1]
+
+
 def test_cli_echo_line(tmp_path):
     r = cli(tmp_path, str(ACE), '-s', '-d', '--one-based', '-r', 'C2,H5-H7', '-i', 'H6-2')
-    assert r.stdout.splitlines()[0] == 'Atoms (0-based, as in the output keys): rotor 1 = C1,H4,H5,H6; isotopes H5-2'
+    assert echo(r) == 'Atoms (0-based, as in the output keys): rotor 1 = C1,H4,H5,H6; isotopes H5-2'
     #bare integers in the default base: no echo
     r = cli(tmp_path, str(ACE), '-s', '-d', '-r', '1,4,5,6')
     assert 'Atoms (0-based' not in r.stdout
     r = cli(tmp_path, str(ACE), '-s', '-d', '-r', 'C1,H4-H6')
-    assert r.stdout.splitlines()[0] == 'Atoms (0-based, as in the output keys): rotor 1 = C1,H4,H5,H6'
+    assert echo(r) == 'Atoms (0-based, as in the output keys): rotor 1 = C1,H4,H5,H6'
     r = cli(tmp_path, str(ACE), '-s', '-d', '-q', '--one-based', '-r', '2,5-7')
     assert r.stdout == ''
 

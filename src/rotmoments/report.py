@@ -29,7 +29,7 @@ def _author():
 
 
 def print_header(input_file, input_format, frame, nframes, units, name, isotopologue=None, abundance=None,
-                 isotopologues=None, command=None, one_based=False):
+                 isotopologues=None, command=None, one_based=False, notes=()):
     """Print the program, author, citation and environment lines, the command as
     invoked (if given) and the input summary. frame is the 0-based frame index
     (shown from 1 with one_based). The isotopologue label and abundance belong
@@ -54,6 +54,8 @@ def print_header(input_file, input_format, frame, nframes, units, name, isotopol
     if isotopologues is not None:
         parts.append(f'{isotopologues} isotopologues')
     print('Input:   ' + '; '.join(parts))
+    for note in notes:
+        print(note)
     print('')
 
 
@@ -69,15 +71,15 @@ def atom_name(atom, index):
     return f'{sym}{index}'
 
 
-def print_result(result, command=None, one_based=False, distances=None):
+def print_result(result, command=None, one_based=False, distances=None, notes=()):
     """Print the report for one Result (see results.compute). command is the
     command line shown in the header (None omits it); one_based numbers the
-    input frame from 1. The bonded distances are always printed; the distance
+    input frame from 1; notes are extra lines under the input summary. The bonded distances are always printed; the distance
     matrix is printed for at most MAX_MATRIX_ATOMS atoms, or whenever distances
     is true."""
     print_header(result.input_file, result.input_format, result.input_frame, result.input_nframes,
                  result.input_units, result.name, isotopologue_label(result.atoms), result.abundance,
-                 command=command, one_based=one_based)
+                 command=command, one_based=one_based, notes=notes)
     _print_structure(result, distances)
     _print_rotational_constants(result)
 

@@ -374,6 +374,7 @@ def main(argv=None):
             parser.error(f'{e} (atom labels are 0-based)')
 
     #name the resolved 0-based atoms when labels or one-based numbers were typed
+    notes = []
     typed = [*(args.rotor_atoms or []),*(s for s in (args.isotopes,args.manualsubs,args.explicitsubs,args.combosubs) if s)]
     if not args.quiet and (args.one_based or any(uses_labels(t) for t in typed)):
         parts = [f'rotor {n+1} = {",".join(atom_label(symbols,i) for i in r)}' for n,r in enumerate(rotor_lists or [])]
@@ -382,7 +383,7 @@ def main(argv=None):
         if args.manualsubs or args.combosubs or args.explicitsubs:
             parts.append('substitutions '+'; '.join(','.join(f'{atom_label(symbols,i)}-{mn}' for i,mn in d.items()) for d in batch_list))
         if parts:
-            print(f'Atoms (0-based, as in the output keys): {"; ".join(parts)}')
+            notes.append(f'Atoms (0-based, as in the output keys): {"; ".join(parts)}')
 
     if not batch_mode:
         df,figs,_ = calculate(
@@ -398,6 +399,7 @@ def main(argv=None):
                      command=command,
                      one_based=args.one_based,
                      distances=args.distances or None,
+                     notes=notes,
                      written=written,
                      **plot_kw)
         close_figures(figs)
@@ -498,7 +500,7 @@ def main(argv=None):
         if not args.quiet:
             print_header(geometry.path,geometry.format,geometry.frame,geometry.nframes,geometry.units,
                          args.molname or geometry.name,isotopologues=len(out_dfs),command=command,
-                         one_based=args.one_based)
+                         one_based=args.one_based,notes=notes)
             print_batch_table(table)
 
         if want_xiam:
