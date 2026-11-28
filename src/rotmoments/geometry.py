@@ -48,7 +48,9 @@ class Geometry:
     `mass_numbers` is None per atom for the most abundant isotope. `dropped`
     lists (file index, token) of the dummies and ghosts removed from the frame.
     `converged_frame` is the index of the frame printed at the last convergence
-    marker of a program output, else None.
+    marker of a program output, else None. `displaced` marks a CFOUR output of
+    a finite-difference job, whose later frames are displaced points around the
+    reference in frame 0.
     """
     symbols: tuple
     mass_numbers: tuple
@@ -61,6 +63,7 @@ class Geometry:
     nframes: int
     dropped: tuple = ()
     converged_frame: int = None
+    displaced: bool = False
 
     @property
     def natoms(self):
@@ -462,6 +465,7 @@ def _read_orca_frames(path, units='angstrom', one_based=False):
 _CFOUR_QCOMP = 'Coordinates used in calculation (QCOMP)'
 _CFOUR_MASS_HEADER = ['Line', 'Symbol', 'AtNr', 'At.', 'Mass']
 _CFOUR_DONE = 'Convergence criterion satisfied.  Optimization completed.'
+_CFOUR_DISPLACED = ('List of displaced geometries', 'Summary of displaced coordinates')
 _GHOST_Z_MIN = 998
 _ISOTOPE_MASS_TOL = 1e-3
 
@@ -547,8 +551,10 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
 
     The table is in bohr, in CFOUR's computational frame; `converged_frame` is
     the last frame before the final optimization-completed line, the geometry
-    at which the converged gradient was evaluated. Isotopes printed in the mass
-    table are not read (see _stated_isotope_warning).
+    at which the converged gradient was evaluated. A finite-difference job
+    (displaced geometries listed) is flagged `displaced`: its QCOMP tables are
+    the reference followed by the displaced points. Isotopes printed in the
+    mass table are not read (see _stated_isotope_warning).
     """
     try:
         with open(path, 'r', errors='replace') as f:
@@ -589,11 +595,12 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
     title = next((ln.split(':', 1)[1].strip() for ln in lines
                   if ln.strip().startswith('Job Title :')), '')
     name = title or Path(path).stem
+    displaced = any(ln.strip().startswith(_CFOUR_DISPLACED) for ln in lines)
     out = []
     for k, (syms, coords, dropped) in enumerate(frames):
         coords.flags.writeable = False
         out.append(Geometry(syms, (None,) * len(syms), coords, 'bohr', name, str(path),
-                            'cfour', k, len(frames), dropped, converged))
+                            'cfour', k, len(frames), dropped, converged, displaced))
     return out
 
 
@@ -960,6 +967,8 @@ READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames,
            'cfour': _read_cfour_frames, 'molden': _read_molden_frames,
            'gaussian': _read_gaussian_frames, 'fchk': _read_fchk_frames}
 # Program-output formats and the program named in messages about their numbering.
+# Program outputs that mark the converged geometry of a converged job.
+_MARKED_FORMATS = ('orca', 'cfour', 'gaussian')
 PROGRAM_FORMATS = {'orca': 'ORCA', 'cfour': 'CFOUR', 'molden': "the Molden file",
                    'gaussian': 'Gaussian', 'fchk': 'Gaussian'}
 
@@ -991,9 +1000,12 @@ def read_geometry(path, input_format=None, frame=None, units='angstrom', one_bas
     """One frame of `path` as a Geometry.
 
     `frame` is a 0-based index; negative values count from the end. The default
-    is the last frame, with a GeometryWarning when an xyz file holds several. For
-    a program output the default frame is compared with the frame at the last
-    convergence marker, with a GeometryWarning if they differ. A GeometryWarning
+    is the last frame, with a GeometryWarning when an xyz file holds several, or
+    a program output has several and no convergence marker. For a program
+    output the default frame is compared with the frame at the last convergence
+    marker, with a GeometryWarning if they differ. The default for a CFOUR
+    finite-difference output without a convergence marker is frame 0, the
+    reference, with a GeometryWarning. A GeometryWarning
     also lists the ghost and dummy atoms removed from the returned ORCA frame
     (`read_frames` leaves them to `Geometry.dropped`). `one_based`
     only sets the base of the frame numbers in messages; `frame` stays 0-based.
@@ -1003,10 +1015,23 @@ def read_geometry(path, input_format=None, frame=None, units='angstrom', one_bas
     n = len(frames)
     if frame is None:
         k = n - 1
-        if n > 1 and frames[0].format == 'xyz':
+        select = 'Select another with the frame argument (--frame on the command line).'
+        fmt = frames[0].format
+        if n > 1 and fmt == 'xyz':
             warnings.warn(GeometryWarning(
-                f'{path} has {n} frames; using the last (frame {k + base}). '
-                'Select another with the frame argument (--frame on the command line).'), stacklevel=2)
+                f'{path} has {n} frames; using the last (frame {k + base}). {select}'),
+                stacklevel=2)
+        elif n > 1 and fmt in _MARKED_FORMATS and frames[0].converged_frame is None:
+            if frames[0].displaced:
+                k = 0
+                warnings.warn(GeometryWarning(
+                    f'{path}: a CFOUR finite-difference job holds {n} geometries, the '
+                    f'reference followed by displaced points; using the reference (frame '
+                    f'{base}). {select}'), stacklevel=2)
+            else:
+                warnings.warn(GeometryWarning(
+                    f'{path} has {n} geometry frames and no convergence marker; using the '
+                    f'last (frame {k + base}). {select}'), stacklevel=2)
     else:
         k = frame + n if frame < 0 else frame
         if not 0 <= k < n:

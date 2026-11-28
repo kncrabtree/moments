@@ -1,0 +1,20 @@
+     * CFOUR Coupled-Cluster techniques for Computational Chemistry *
+   Job Title : water serial vpt2
+Line Symbol    AtNr   At. Mass
+  1  O          8    15.99491
+  2  H          1     1.00783
+  3  H          1     1.00783
+   Rotational constants (in MHz):
+     286930.7448562174        400626.9828910179       1011046.6326531740
+ ----------------------------------------------------------------
+         Coordinates used in calculation (QCOMP)
+ ----------------------------------------------------------------
+ Z-matrix   Atomic            Coordinates (in bohr)
+  Symbol    Number           X              Y              Z
+ ----------------------------------------------------------------
+     O         8         0.00000000    -0.00000000     0.11175706
+     H         1         0.00000000    -1.49496130    -0.88683281
+     H         1         0.00000000     1.49496130    -0.88683281
+ ----------------------------------------------------------------
+  Summary of displaced coordinates used in calculation
+  The final electronic energy is       -76.010978453793413 a.u.

@@ -290,3 +290,16 @@ def test_ghost_warning_describes_the_returned_frame(tmp_path):
     assert g.dropped == ((1, 'H'), (4, 'XX'))
     ghost_msgs = [m for m in msgs if 'ghost' in m]
     assert len(ghost_msgs) == 1 and 'from frame 2:' in ghost_msgs[0]
+
+
+def test_multi_frame_output_without_a_marker_warns_and_uses_the_last(tmp_path):
+    p = tmp_path / 'nomark.out'
+    p.write_text('\n'.join(ln for ln in SCAN.read_text().splitlines()
+                           if 'FINAL ENERGY EVALUATION' not in ln) + '\n')
+    g, msgs = caught(read_geometry, p)
+    assert g.frame == 12 and g.converged_frame is None
+    assert len(msgs) == 1 and 'no convergence marker' in msgs[0] and 'last (frame 12)' in msgs[0]
+    _, msgs = caught(read_geometry, p, frame=0)
+    assert msgs == []
+    _, msgs = caught(read_geometry, p, one_based=True)
+    assert 'last (frame 13)' in msgs[0]

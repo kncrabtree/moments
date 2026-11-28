@@ -19,8 +19,9 @@ For `--format cfour` the output holds:
   above it, and the nearest preceding `Rotational constants (in MHz):` line
   and the line after it;
 - the `Summary of Optimization Cycle`, `Convergence criterion satisfied`,
-  `@GEOPT-F`, `Job has terminated with error flag` and `The final electronic
-  energy is` lines.
+  `@GEOPT-F`, `Job has terminated with error flag`, `The final electronic
+  energy is`, `List of displaced geometries` and `Summary of displaced
+  coordinates` lines.
 
 For `--format gaussian` the output holds:
 - ` Entering Gaussian System` (the source line may carry a Link 0 path) and the
@@ -109,7 +110,8 @@ def trim_orca(lines, blocks=None):
 CFOUR_QCOMP = 'Coordinates used in calculation (QCOMP)'
 CFOUR_BANNER = 'CFOUR Coupled-Cluster techniques for Computational Chemistry'
 CFOUR_LINES = ('Summary of Optimization Cycle', 'Convergence criterion satisfied', '@GEOPT-F',
-               'Job has terminated with error flag', 'The final electronic energy is')
+               'Job has terminated with error flag', 'The final electronic energy is',
+               'List of displaced geometries', 'Summary of displaced coordinates')
 CFOUR_MASS_ROW = re.compile(r'^\s*\d+\s+\S+\s+-?\d+\s+[\d.]+\s*$')
 
 

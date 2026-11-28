@@ -18,6 +18,7 @@ FREQ = INPUTS / 'gaussian-dvb-freq.log'
 NOSYM = INPUTS / 'gaussian-dvb-nosym.log'
 TRP = INPUTS / 'gaussian-trp-nosym.log'
 SCAN = INPUTS / 'gaussian-dvb-scan.log'
+SCAN_UNRELAXED = INPUTS / 'gaussian-dvb-scan-unrelaxed.log'
 
 RULE = ' ' + '-' * 69
 HEAD = [' Entering Gaussian System, Link 0=g16', ' #p hf/sto-3g', ' IAtWgt=          16           1           1']
@@ -458,3 +459,13 @@ def test_trim_keeps_only_allowlisted_fchk_lines(tmp_path):
     assert read_geometry(dst).symbols == ('O',)
     with pytest.raises(SystemExit, match='blocks'):
         trim.main([str(src), str(dst), '--format', 'fchk', '--blocks', '0'])
+
+
+def test_scan_without_a_marker_warns_and_uses_the_last_step():
+    frames, msgs = caught(read_frames, SCAN_UNRELAXED)
+    assert len(frames) == 3 and msgs == []
+    g, msgs = caught(read_geometry, SCAN_UNRELAXED)
+    assert g.frame == 2 and g.converged_frame is None
+    assert len(msgs) == 1 and 'no convergence marker' in msgs[0] and 'last (frame 2)' in msgs[0]
+    _, msgs = caught(read_geometry, SCAN_UNRELAXED, frame=0)
+    assert msgs == []

@@ -19,6 +19,7 @@ GHOST = INPUTS / 'cfour-ghost.out'
 GHOST_JMOL = INPUTS / 'cfour-ghost.jmolplot'
 ISO = INPUTS / 'cfour-iso.out'
 FINDIF = INPUTS / 'cfour-findif.out'
+VPT2 = INPUTS / 'cfour-vpt2.out'
 
 
 def constants(source, **kw):
@@ -246,3 +247,72 @@ def test_trim_refuses_a_leaking_cfour_line():
     trim = load_trim()
     with pytest.raises(SystemExit, match='still contains'):
         trim.check_clean(['   Job Title : run in /home/someone/job/dir'])
+
+
+def with_displaced_tables(tmp_path, n, step=0.01):
+    """The VPT2 fixture with `n` further QCOMP tables, each the reference table with the
+    first atom's z moved by `step` bohr per table, after the displaced-geometry list."""
+    lines = VPT2.read_text().splitlines()
+    head = next(i for i, ln in enumerate(lines) if 'QCOMP' in ln)
+    first = head - 1
+    last = next(i for i in range(head + 5, len(lines)) if set(lines[i].strip()) == {'-'})
+    table = lines[first:last + 1]
+    out = list(lines)
+    for k in range(1, n + 1):
+        moved = list(table)
+        sym, z, x, y, zz = moved[6].split()
+        moved[6] = f'     {sym}         {z}         {x}    {y}     {float(zz) + k * step:.8f}'
+        out += moved
+    p = tmp_path / 'vpt2.out'
+    p.write_text('\n'.join(out) + '\n')
+    return p
+
+
+def test_finite_difference_output_defaults_to_the_reference_with_a_note(tmp_path):
+    p = with_displaced_tables(tmp_path, 4)
+    frames, msgs = caught(read_frames, p)
+    assert len(frames) == 5 and msgs == []
+    assert all(f.displaced for f in frames) and frames[0].converged_frame is None
+    g, msgs = caught(read_geometry, p)
+    assert g.frame == 0 and np.array_equal(g.coords, frames[0].coords)
+    assert len(msgs) == 1 and 'finite-difference' in msgs[0] and 'reference' in msgs[0]
+    assert 'frame 0)' in msgs[0] and '5 geometries' in msgs[0]
+    _, msgs = caught(read_geometry, p, one_based=True)
+    assert 'frame 1)' in msgs[0]
+    assert np.allclose(constants(p), constants(VPT2), rtol=0, atol=0)
+    last, msgs = caught(read_geometry, p, frame=-1)
+    assert last.frame == 4 and msgs == []
+    assert not np.allclose(constants(p, frame=-1), constants(VPT2), rtol=1e-4)
+
+
+def test_finite_difference_output_with_one_table_does_not_warn():
+    g, msgs = caught(read_geometry, VPT2)
+    assert g.frame == 0 and g.displaced and msgs == []
+
+
+def test_plain_output_is_not_flagged_displaced():
+    assert not read_geometry(OPT).displaced
+
+
+def test_optimization_without_a_marker_warns_and_uses_the_last_table(tmp_path):
+    p = tmp_path / 'u.out'
+    p.write_text('\n'.join(ln for ln in OPT.read_text().splitlines()
+                           if 'Convergence criterion satisfied' not in ln) + '\n')
+    g, msgs = caught(read_geometry, p)
+    assert g.frame == 10 and not g.displaced
+    assert any('no convergence marker' in m and 'last (frame 10)' in m for m in msgs)
+
+
+def test_trim_keeps_the_displaced_geometry_markers(tmp_path):
+    trim = load_trim()
+    src = tmp_path / 'src.out'
+    src.write_text('\n'.join(['  List of displaced geometries used in the calculation',
+                              '  Displaced point   1:', 'H 0.0 0.0 0.0',
+                              '  Summary of displaced coordinates used in calculation']
+                             + OPT.read_text().splitlines()) + '\n')
+    dst = tmp_path / 'dst.out'
+    assert trim.main([str(src), str(dst), '--format', 'cfour']) == 0
+    text = dst.read_text()
+    assert 'List of displaced geometries' in text and 'Summary of displaced coordinates' in text
+    assert 'Displaced point' not in text
+    assert read_frames(dst)[0].displaced
