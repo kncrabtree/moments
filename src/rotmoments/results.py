@@ -1,5 +1,6 @@
 """compute: rotational and internal-rotation constants for one geometry, held
 in a Result; moments_calc turns it into tables, files, text and plots."""
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from .inertia import bohr as bohr_radius
 from .io import readjmol
 from .plot import plot_result, save_figures
 from .report import print_result
-from .rotor import (rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
+from .rotor import (MIN_NORMALIZED_I_RED, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
                     xiam_model_coupling)
 from .tidy import output_paths, to_json, to_table, write_csv
 
@@ -197,17 +198,27 @@ class Result:
         return distance(self.pas_coords[None,:,:],self.pas_coords[:,None,:])
 
 
+def _is_ordered(x):
+    """True for an ordered sequence (list, tuple, range, array); the first
+    rotor atom must be well defined, so sets and dicts are refused."""
+    return isinstance(x,(Sequence,np.ndarray)) and not isinstance(x,(str,bytes))
+
+
 def _rotor_lists(rotor_atoms):
-    """The rotors as a list of lists of int: a flat sequence of integers is one
-    rotor, a sequence of such sequences is several. TypeError otherwise."""
+    """The rotors as a list of lists of int: a flat ordered sequence of
+    integers is one rotor, a sequence of such sequences is several. TypeError
+    for anything else, including unordered containers."""
     def is_int(x):
         return isinstance(x,(int,np.integer)) and not isinstance(x,(bool,np.bool_))
+    if not _is_ordered(rotor_atoms):
+        raise TypeError('rotor_atoms must be an ordered sequence (list, tuple, range or array), not '
+                        f'{type(rotor_atoms).__name__}: the first rotor atom must be well defined')
     seq = list(rotor_atoms)
     if not seq:
         raise ValueError('rotor_atoms is empty')
     if all(is_int(x) for x in seq):
         return [[int(x) for x in seq]]
-    if all(isinstance(x,(list,tuple,np.ndarray)) and np.ndim(x) == 1 for x in seq):
+    if all(_is_ordered(x) and np.ndim(x) == 1 for x in seq):
         out = []
         for x in seq:
             if len(x) == 0:
@@ -216,17 +227,30 @@ def _rotor_lists(rotor_atoms):
                 raise TypeError(f'rotor atoms must be integers; got {list(x)!r}')
             out.append([int(i) for i in x])
         return out
+    if any(isinstance(x,(set,frozenset,dict)) for x in seq):
+        raise TypeError('each rotor must be an ordered sequence, not a set or dict: the first rotor atom must be '
+                        'well defined')
     raise TypeError('rotor_atoms must be a sequence of integers (one rotor) or a sequence of such sequences; '
                     f'got {rotor_atoms!r}')
+
+
+AXIS_DEFINITION_NAMES = ('auto','com-frame','bond','principal','centroid','normal')
 
 
 def _axis_definitions_per_rotor(rotor_axis_def,n):
     """One axis definition per rotor from a string (all rotors) or a sequence."""
     if isinstance(rotor_axis_def,str):
-        return [rotor_axis_def]*n
-    defs = list(rotor_axis_def)
-    if len(defs) != n:
-        raise ValueError(f'rotor_axis_def has {len(defs)} entries for {n} rotor{"s" if n != 1 else ""}')
+        defs = [rotor_axis_def]*n
+    elif _is_ordered(rotor_axis_def):
+        defs = list(rotor_axis_def)
+        if len(defs) != n:
+            raise ValueError(f'rotor_axis_def has {len(defs)} entries for {n} rotor{"s" if n != 1 else ""}')
+    else:
+        defs = [None]
+    for d in defs:
+        if not isinstance(d,str):
+            raise ValueError('rotor_axis_def must be a string or a sequence of strings from '
+                             f'{", ".join(AXIS_DEFINITION_NAMES)}; got {rotor_axis_def!r}')
     return defs
 
 
@@ -236,6 +260,8 @@ def _check_rotor_set(rotor_lists,natoms):
     multi = len(rotor_lists) > 1
     for n,rot in enumerate(rotor_lists,1):
         label = f'Rotor {n}: ' if multi else ''
+        if len(rot) < 2:
+            raise ValueError(f'{label}A rotor needs at least 2 atoms; got {rot}')
         counts = {}
         for r in rot:
             counts[r] = counts.get(r,0)+1
@@ -300,6 +326,16 @@ def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmo
         raise ValueError(f'{label}Rotor atoms {loose} are not bonded to the rest of the rotor.')
     if not conn[rotor_atoms[0],nearest]:
         raise ValueError(f'{label}The first rotor atom ({a[rotor_atoms[0]].symbol}{rotor_atoms[0]}) is not bonded to the frame.')
+    #exactly one bond leaves the rotor: from its first atom to a frame atom
+    in_rotor = set(rotor_atoms)
+    bonds = [(i,j) for i in rotor_atoms for j in range(len(a)) if j not in in_rotor and conn[i,j]]
+    if len(bonds) != 1:
+        owner = {j:k for k,rot in enumerate(rotor_lists,1) for j in rot}
+        pairs = ', '.join(f'{a[i].symbol}{i}-{a[j].symbol}{j}' + (f' (rotor {owner[j]})' if j in owner else '')
+                          for i,j in bonds)
+        raise ValueError(f'{label}A rotor must have exactly one bond to the rest of the molecule, from its first '
+                         f'atom to a frame atom; found {len(bonds)}: {pairs}. The rotor is incomplete, closed '
+                         'into a ring, or bonded to another rotor.')
 
     #candidate rotor axes, each a (unit direction, point on axis) pair.
     #convention: the axis direction points from the frame toward the rotor.
@@ -330,6 +366,10 @@ def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmo
     rho = np.where(np.abs(rho) < 1e-12, 0.0, rho)
     F0 = amuMHz/i_alpha
     r = i_red/i_alpha
+    if not r >= MIN_NORMALIZED_I_RED:
+        raise ValueError(f'{label}The reduced moment of inertia is degenerate: I_red/I_alpha = {r:.3g} '
+                         f'(below {MIN_NORMALIZED_I_RED:g}); the rotor axis is nearly a principal axis of a frame '
+                         'with no inertia about it, so the torsion is not an internal rotation.')
     F = amuMHz/i_red
 
     #symmetric-top (XIAM) model: rho parallel to lambda_g*I_alpha/I_g.
@@ -468,7 +508,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         Dictionary containing nonstandard isotope mass numbers.
         Keys are atom indices, values are desired mass numbers.
     quiet : bool
-        If true, text output is not printed
+        If true, text output is not printed. The report supports one rotor:
+        with two or more rotors quiet=False raises ValueError.
     noplots : bool
         If true, no figures are generated
     plot3d : bool
@@ -528,6 +569,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     csv_path,json_file = output_paths(outfile_default,formats)
     result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def)
     if not quiet:
+        if len(result.rotors) > 1:
+            raise ValueError('the printed report supports one rotor; pass quiet=True')
         print_result(result)
     figs,axes = [],[]
     if not noplots:

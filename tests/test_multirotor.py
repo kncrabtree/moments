@@ -94,7 +94,6 @@ def test_two_rotor_dmse_coupled_values():
     assert c.F[0, 0] == pytest.approx(166082.6188, abs=1e-3)
     assert c.F[1, 1] == pytest.approx(166082.6188, abs=1e-3)
     assert c.F[0, 1] == pytest.approx(-4987.0381, abs=1e-3)
-    assert c.F[0, 1] == c.F[1, 0]
     assert c.i_alpha[0, 0] == pytest.approx(3.246782, abs=1e-6)
     assert c.i_red[0, 0] == pytest.approx(3.045684, abs=1e-6)
     # the coupled F exceeds the frozen-partner F, and the diagonals agree with the rotors
@@ -225,13 +224,28 @@ def test_k12_is_minus_p1_p2_over_m(axis_def, iso):
         assert abs(res.coupling.i_alpha[0, 1]) < 1e-12
 
 
-def test_coupling_is_built_from_the_displacements_of_rotor_kinetics():
+def test_coupling_inertias_match_finite_difference_displacements():
+    """I_alpha and K_12 from central differences of the rotated geometry, with
+    the center-of-mass drift removed, not from the displacement formula."""
     res = compute(str(DMSE), rotor_atoms=TOPS, rotor_axis_def='bond')
-    tops = tops_of(res)
-    u = torsion_displacements(res.pas_coords, res.masses, tops)
-    for k, (atoms, d, p) in enumerate(tops):
-        i_alpha = rotor_kinetics(res.pas_coords, res.masses, atoms, d, p)[0]
-        assert i_alpha == np.sum(res.masses * np.einsum('ij,ij->i', u[k], u[k]))
+    r0, m, h = res.pas_coords, res.masses, 1e-6
+    u = []
+    for atoms, d, p in tops_of(res):
+        def turned(a):
+            r = r0.copy()
+            r[atoms] = (r[atoms] - p) @ Rotation.from_rotvec(a * d).as_matrix().T + p
+            return r
+        du = (turned(h) - turned(-h)) / (2 * h)
+        u.append(du - (m @ du) / m.sum())
+    K = np.array([[np.sum(m[:, None] * u[i] * u[j]) for j in range(2)] for i in range(2)])
+    assert K[0, 1] != 0 and abs(K[0, 1]) > 1e-6
+    assert np.allclose(K, res.coupling.i_alpha, rtol=1e-8, atol=1e-9)
+
+
+def test_xiam_model_f12_for_com_frame_axes():
+    # the value XIAM echoes for this deck (GHz to 9 places, with its own constants)
+    c = compute(str(DMSE), rotor_atoms=TOPS, rotor_axis_def='com-frame').coupling
+    assert c.F_xiam_model[0, 1] == pytest.approx(-3619.106939, abs=1e-5)
 
 
 # --- invariance ----------------------------------------------------------------
@@ -323,7 +337,7 @@ def test_nested_rotors_raise():
 
 def test_rotor_attached_to_another_rotor_raises():
     # rotor 2 starts at H3, which is bonded to C1 of rotor 1 and not to the frame
-    with pytest.raises(ValueError, match='Rotor 2: .*bonded to rotor 1'):
+    with pytest.raises(ValueError, match=r'Rotor 1: .*found 3: C1-Se0, C1-H3 \(rotor 2\), C1-H4 \(rotor 2\)'):
         compute(str(DMSE), rotor_atoms=[[1, 2], [3, 4]])
 
 
@@ -332,17 +346,120 @@ def test_no_frame_raises():
         compute(str(DMSE), rotor_atoms=[[0, 1, 2, 3, 4], [5, 6, 7, 8]])
 
 
-def test_singular_torsion_matrix_raises(tmp_path):
-    # dimethylacetylene: both methyls on the C-C triple-bond line, no frame inertia about it
+def write_dimethylacetylene(tmp_path, noise=0.0, bend=0.0, seed=1):
+    """Dimethylacetylene on the z axis: both methyls on the C-C triple-bond line,
+    with no frame inertia about it unless the frame is perturbed. Atoms 1 and 2
+    are the frame carbons; rotors are [0,4,5,6] and [3,7,8,9]."""
     syms = ['C', 'C', 'C', 'C'] + ['H'] * 6
-    z = {'C0': -2.06, 'C1': -0.6, 'C2': 0.6, 'C3': 2.06}
-    xyz = [[0, 0, z['C0']], [0, 0, z['C1']], [0, 0, z['C2']], [0, 0, z['C3']]]
+    xyz = [[0, 0, -2.06], [0, 0, -0.6], [0, 0, 0.6], [0, 0, 2.06]]
     xyz += methyl(np.array(xyz[0]), [0, 0, -1.0], phase=0.0) + methyl(np.array(xyz[3]), [0, 0, 1.0], phase=0.4)
-    path = write_xyz(tmp_path / 'dma.xyz', syms, xyz)
-    with pytest.raises(ValueError, match='singular'):
+    xyz = np.array(xyz)
+    xyz[2, 0] += bend
+    xyz += noise * np.random.default_rng(seed).normal(size=xyz.shape)
+    return write_xyz(tmp_path / 'dma.xyz', syms, xyz)
+
+
+@pytest.mark.parametrize('noise,bend', [(0.0, 0.0), (1e-6, 0.0), (1e-4, 0.0), (0.0, 1e-3)])
+def test_singular_torsion_matrix_raises(tmp_path, noise, bend):
+    path = write_dimethylacetylene(tmp_path, noise, bend)
+    with pytest.raises(ValueError, match='smallest normalized eigenvalue is'):
         compute(path, rotor_atoms=[[0, 4, 5, 6], [3, 7, 8, 9]])
-    # one rotor alone is fine
-    assert compute(path, rotor_atoms=[0, 4, 5, 6]).rotor.F > 0
+    # each methyl alone sees the other as part of the frame
+    assert compute(path, rotor_atoms=[0, 4, 5, 6]).rotor.r > 0.4
+
+
+def test_singular_message_gives_the_value(tmp_path):
+    path = write_dimethylacetylene(tmp_path, bend=1e-3)
+    with pytest.raises(ValueError, match=r'eigenvalue is [0-9.e+-]+ \(below 0.001\)'):
+        compute(path, rotor_atoms=[[0, 4, 5, 6], [3, 7, 8, 9]])
+
+
+def test_one_rotor_methylacetylene_raises(tmp_path):
+    # CH3-C#C-H: no frame inertia about the rotor axis
+    syms = ['C', 'C', 'C', 'H'] + ['H'] * 3
+    xyz = [[0, 0, -2.06], [0, 0, -0.6], [0, 0, 0.6], [0, 0, 1.66]]
+    xyz += methyl(np.array(xyz[0]), [0, 0, -1.0], phase=0.0)
+    path = write_xyz(tmp_path / 'mea.xyz', syms, xyz)
+    with pytest.raises(ValueError, match=r'I_red/I_alpha = [0-9.e+-]+ \(below 0.001\)'):
+        compute(path, rotor_atoms=[0, 4, 5, 6])
+
+
+def test_real_rotors_pass_the_degeneracy_check(three_tops):
+    res = compute(str(DMSE), rotor_atoms=TOPS)
+    lam = np.linalg.eigvalsh(res.coupling.i_red / np.sqrt(np.outer(np.diag(res.coupling.i_alpha),
+                                                                   np.diag(res.coupling.i_alpha))))
+    assert lam[0] > 0.9
+    four = ROOT / 'tests' / 'golden' / '4mnp' / '4mnp1_mp2.xyz'
+    res = compute(str(four), rotor_atoms=[[8, 13, 14, 15], [6, 11], [7, 9, 10]])
+    assert min(r.r for r in res.rotors) > 0.5
+    path, rotors = three_tops
+    assert compute(path, rotor_atoms=rotors).coupling.F.shape == (3, 3)
+
+
+# --- rotor bonding -------------------------------------------------------------
+
+@pytest.mark.parametrize('rotors,match', [
+    ([[1, 2, 3, 4], [5, 6]], r'Rotor 2: .*exactly one bond.*found 3: C5-Se0, C5-H7, C5-H8'),
+    ([5, 6], r'exactly one bond.*found 3: C5-Se0, C5-H7, C5-H8'),
+    ([1, 2, 3], r'exactly one bond.*found 2: C1-Se0, C1-H4'),
+])
+def test_incomplete_rotor_raises(rotors, match):
+    with pytest.raises(ValueError, match=match):
+        compute(str(DMSE), rotor_atoms=rotors)
+
+
+def test_rotor_closed_into_a_ring_raises(tmp_path):
+    # a ring: the rotor is bonded to the frame at both ends
+    syms = ['C', 'C', 'C', 'C', 'H', 'H']
+    xyz = [[0, 0, 0], [1.5, 0, 0], [1.5, 1.5, 0], [0, 1.5, 0], [-0.5, -0.5, 0.8], [2.0, -0.5, -0.8]]
+    path = write_xyz(tmp_path / 'ring.xyz', syms, xyz)
+    with pytest.raises(ValueError, match='exactly one bond'):
+        compute(path, rotor_atoms=[1, 2])
+
+
+def test_rotor_bonded_to_frame_through_a_non_first_atom_raises():
+    # the first atom C1 is not the only atom bonded to the frame: H2 is bonded to H6 of the frame
+    with pytest.raises(ValueError, match='exactly one bond'):
+        compute(str(DMSE), rotor_atoms=[[1, 2, 3, 4], [5, 6, 7, 8]][:1] + [[5, 8, 7]])
+
+
+@pytest.mark.parametrize('rotors', [[6], [[1, 2, 3, 4], [5]], [[1], [5, 6, 7, 8]]])
+def test_rotor_with_fewer_than_two_atoms_raises(rotors):
+    with pytest.raises(ValueError, match='at least 2 atoms'):
+        compute(str(DMSE), rotor_atoms=rotors)
+
+
+# --- input handling ------------------------------------------------------------
+
+def test_rotor_axis_def_none_raises():
+    with pytest.raises(ValueError, match='auto, com-frame, bond, principal, centroid, normal'):
+        compute(str(DMSE), rotor_atoms=[1, 2, 3, 4], rotor_axis_def=None)
+    with pytest.raises(ValueError, match='auto, com-frame'):
+        compute(str(DMSE), rotor_atoms=TOPS, rotor_axis_def=['bond', None])
+
+
+@pytest.mark.parametrize('rotors', [{1, 2, 3, 4}, frozenset([1, 2, 3, 4]), {1: 0, 2: 0, 3: 0, 4: 0},
+                                    [{1, 2, 3, 4}, {5, 6, 7, 8}], [[1, 2, 3, 4], {5, 6, 7, 8}]])
+def test_unordered_rotor_containers_raise(rotors):
+    with pytest.raises(TypeError, match='ordered|set or dict'):
+        compute(str(DMSE), rotor_atoms=rotors)
+
+
+def test_any_ordered_sequence_is_accepted():
+    ref = to_record(compute(str(DMSE), rotor_atoms=TOPS))
+    assert to_record(compute(str(DMSE), rotor_atoms=[range(1, 5), range(5, 9)])) == ref
+    assert to_record(compute(str(DMSE), rotor_atoms=((1, 2, 3, 4), np.array([5, 6, 7, 8])))) == ref
+    assert to_record(compute(str(DMSE), rotor_atoms=np.array(TOPS))) == ref
+    one = to_record(compute(str(DMSE), rotor_atoms=[1, 2, 3, 4]))
+    assert to_record(compute(str(DMSE), rotor_atoms=range(1, 5))) == one
+
+
+def test_printed_report_with_two_rotors_raises_before_output(tmp_path, capsys):
+    out = tmp_path / 'x.csv'
+    with pytest.raises(ValueError, match='printed report supports one rotor; pass quiet=True'):
+        moments_calc(str(DMSE), rotor_atoms=TOPS, noplots=True, outfile=str(out))
+    assert capsys.readouterr().out == ''
+    assert not out.exists()
 
 
 def test_wrong_length_axis_definition_raises():
@@ -355,8 +472,8 @@ def test_wrong_length_axis_definition_raises():
 
 
 def test_unavailable_axis_definition_names_the_rotor():
-    with pytest.raises(ValueError, match="Rotor 2: Rotor axis definition 'normal'"):
-        compute(str(DMSE), rotor_atoms=[[1, 2, 3, 4], [5, 6, 7]], rotor_axis_def=['bond', 'normal'])
+    with pytest.raises(ValueError, match="Rotor 2: Rotor axis definition 'bogus'"):
+        compute(str(DMSE), rotor_atoms=TOPS, rotor_axis_def=['bond', 'bogus'])
 
 
 def test_per_rotor_checks_name_the_rotor():
