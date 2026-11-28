@@ -304,6 +304,16 @@ def test_forced_values():
                                                  for l in nonplanar.split('\n'))
 
 
+def test_forced_projection_of_rho_along_c_raises():
+    rec = rm.to_record(perox('peroxC1'))
+    for key in ('rho_a', 'rho_b'):
+        rec.values['rotor1.' + key] = 0.0
+    with pytest.raises(ValueError, match='iscd -1 keeps only the ab-plane part of rho, and rho of top 1 lies along c'):
+        rm.erham_block(rec, iscd=-1)
+    text = rm.erham_block(rec, iscd=1)
+    assert 'nan' not in text and parse(text)['tops'][0][2] == pytest.approx(90.0)
+
+
 def test_iscd_plus_minus_4_only_when_forced():
     res = perox('peroxC2h')
     assert rm.erham_symmetry(res)[0] == -1

@@ -688,6 +688,13 @@ def _erham_rhos(rec, sel):
     return rhos
 
 
+def _erham_check_projectable(rhos, code):
+    """ISCD < 0 keeps only the ab-plane part of rho, which must not vanish."""
+    for n, r in enumerate(rhos, 1):
+        if np.hypot(r[0], r[1]) <= 1e-9 * np.linalg.norm(r):
+            raise ValueError(f'iscd {code} keeps only the ab-plane part of rho, and rho of top {n} lies along c')
+
+
 def _erham_resolve(rhos, iscd, ialpha=None, ns=None):
     """(ISCD, NC, relation, projected): relation is the symmetry operation of the equivalent-top
     case (None otherwise); projected is True when ISCD < 0 puts rho into the ab plane. ialpha and
@@ -773,6 +780,8 @@ def _erham_block(rec, tops, iscd, periodicity):
     ns = _erham_periodicity(rec, sel, periodicity)
     rhos = _erham_rhos(rec, sel)
     code, nc, rel, projected = _erham_resolve(rhos, iscd, *_erham_kinetics(rec, sel, periodicity))
+    if projected:
+        _erham_check_projectable(rhos, code)
     tilt = [_erham_tilt(r) for r in rhos]
     ivalp = 0 if code < 0 else 1
     two = len(sel) == 2
