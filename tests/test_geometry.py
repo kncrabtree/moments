@@ -298,7 +298,7 @@ def test_format_detection(tmp_path):
         read_geometry(odd, input_format='molden')
 
 
-@pytest.mark.parametrize('fmt', ['orca', 'gaussian', 'fchk'])
+@pytest.mark.parametrize('fmt', ['gaussian', 'fchk'])
 def test_other_formats_not_yet_supported(tmp_path, fmt):
     p = write(tmp_path, frame_text(WATER))
     with pytest.raises(GeometryError, match=f'{fmt} input is not supported yet'):
@@ -306,10 +306,9 @@ def test_other_formats_not_yet_supported(tmp_path, fmt):
 
 
 def test_sniffed_program_outputs_not_yet_supported(tmp_path):
-    orca = write(tmp_path, '                 * O   R   C   A *\n', 'job.out')
     gau = write(tmp_path, ' Entering Gaussian System, Link 0=g16\n', 'job.log')
     fchk = write(tmp_path, 'title\nNumber of atoms                          I                3\n',
                  'job.fchk')
-    for p, fmt in ((orca, 'orca'), (gau, 'gaussian'), (fchk, 'fchk')):
+    for p, fmt in ((gau, 'gaussian'), (fchk, 'fchk')):
         with pytest.raises(GeometryError, match=f'{fmt} input is not supported yet'):
             read_geometry(p)

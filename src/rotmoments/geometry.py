@@ -1,9 +1,10 @@
 """Molecular geometries: the Geometry record and its readers.
 
-`read_geometry` and `read_frames` read xyz and allxyz files. Atom identifiers
-follow `elements.parse_atom_token`. Dummy atoms (X, XX) and ORCA ghost atoms
-(`Sym : x y z`) are removed, so atom indices count only real nuclei and match
-the `atom.<Sym><i>` keys. `READERS` maps a format name to its frame reader, the
+`read_geometry` and `read_frames` read xyz and allxyz files and ORCA output
+files. Atom identifiers in xyz files follow `elements.parse_atom_token`. Dummy
+atoms (X, XX) and ghost atoms (ORCA `Sym : x y z` in xyz files, a zero nuclear
+charge in the output's A.U. table) are removed, so atom indices count only real
+nuclei and match the `atom.<Sym><i>` keys. `READERS` maps a format name to its frame reader, the
 plug point for further formats.
 """
 import warnings
@@ -42,6 +43,8 @@ class Geometry:
 
     `mass_numbers` is None per atom for the most abundant isotope. `dropped`
     lists (file index, token) of the dummies and ghosts removed from the frame.
+    `converged_frame` is the index of the frame printed at the last convergence
+    marker of a program output, else None.
     """
     symbols: tuple
     mass_numbers: tuple
@@ -53,6 +56,7 @@ class Geometry:
     frame: int
     nframes: int
     dropped: tuple = ()
+    converged_frame: int = None
 
     @property
     def natoms(self):
@@ -88,7 +92,7 @@ def detect_format(path):
     if len(first) == 1 and first[0].isdigit():
         found.append('xyz')
     if len(found) == 1:
-        return found[0] if found[0] == 'xyz' else _unsupported(found[0], path)
+        return found[0] if found[0] in ('xyz', 'orca') else _unsupported(found[0], path)
     what = 'matches several formats' if found else 'matches no known format'
     raise GeometryError(f"cannot tell the format from the extension {ext!r} or the contents "
                         f"({what}); pass the input format explicitly", path)
@@ -240,7 +244,136 @@ def _read_xyz_frames(path, units='angstrom'):
     return out
 
 
-READERS = {'xyz': _read_xyz_frames}
+_ORCA_ANG = 'CARTESIAN COORDINATES (ANGSTROEM)'
+_ORCA_AU = 'CARTESIAN COORDINATES (A.U.)'
+_ORCA_FINAL = 'FINAL ENERGY EVALUATION AT THE STATIONARY POINT'
+_CONVERGED_TOL = 1e-6
+
+
+def _orca_table(lines, header):
+    """Rows under the dashed rule below lines[header], up to a blank line.
+
+    Returns ([(line number, line)], complete); `complete` is False when the
+    file ends before the blank line.
+    """
+    if header + 1 >= len(lines) or not set(lines[header + 1].strip()) <= {'-'}:
+        return [], False
+    rows = []
+    for i in range(header + 2, len(lines)):
+        if not lines[i].strip():
+            return rows, True
+        rows.append((i + 1, lines[i]))
+    return rows, False
+
+
+def _orca_frame(lines, a, au_header, path):
+    """(symbols, coords, dropped) of the ANGSTROEM block at lines[a].
+
+    Returns None when the block or the A.U. block after it is cut off.
+
+    The A.U. block that follows gives each atom's nuclear charge: ZA is zero for
+    ghost and dummy atoms, which the ANGSTROEM block prints like real ones.
+    """
+    rows, done = _orca_table(lines, a)
+    if not done:
+        return None
+    if au_header is None:
+        return None
+    au_rows, au_done = _orca_table(lines, au_header)
+    if not au_done:
+        return None
+    au_rows = au_rows[1:]
+    if len(au_rows) != len(rows):
+        raise GeometryError(f'ANGSTROEM block at line {a + 1} has {len(rows)} atoms, '
+                            f'the following A.U. block has {len(au_rows)}', path, au_header + 1)
+    syms, xyz, dropped = [], [], []
+    for idx, ((ln, row), (ln_au, row_au)) in enumerate(zip(rows, au_rows)):
+        t, t_au = row.split(), row_au.split()
+        if len(t) != 4:
+            raise GeometryError(f"expected 'symbol x y z', got {row.strip()!r}", path, ln)
+        if len(t_au) != 8 or t_au[1] != t[0]:
+            raise GeometryError(f'A.U. row {row_au.strip()!r} does not match atom {t[0]!r} '
+                                'of the ANGSTROEM block', path, ln_au)
+        try:
+            za = float(t_au[2])
+            x = [float(v) for v in t[1:4]]
+        except ValueError as e:
+            raise GeometryError(f"expected 'symbol x y z', got {row.strip()!r}", path, ln) from e
+        if za == 0:
+            dropped.append((idx, t[0]))
+            continue
+        try:
+            sym = parse_atom_token(t[0])[0]
+        except ValueError as e:
+            raise GeometryError(str(e), path, ln) from e
+        syms.append(sym)
+        xyz.append(x)
+    if not syms:
+        raise GeometryError('no atoms in the frame', path, a + 1)
+    return tuple(syms), np.asarray(xyz, dtype=np.float64).reshape(-1, 3), \
+        tuple(dropped)
+
+
+def _read_orca_frames(path, units='angstrom'):
+    """Every geometry block of an ORCA output, isotopes left to the caller.
+
+    Masses printed in the output are average or tabulated masses, not isotope
+    assignments, so every atom takes the most abundant isotope.
+    """
+    try:
+        with open(path, 'r', errors='replace') as f:
+            lines = f.read().splitlines()
+    except OSError as e:
+        raise GeometryError(f'cannot read file ({e.strerror})', path) from e
+    stem = Path(path).stem
+    ang = [i for i, ln in enumerate(lines) if ln.strip() == _ORCA_ANG]
+    au = [i for i, ln in enumerate(lines) if ln.strip() == _ORCA_AU]
+    marked = [i for i, ln in enumerate(lines) if _ORCA_FINAL in ln]
+    frames, starts = [], []
+    for k, a in enumerate(ang):
+        stop = ang[k + 1] if k + 1 < len(ang) else len(lines)
+        following = [x for x in au if a < x < stop]
+        frame = _orca_frame(lines, a, following[0] if following else None, path)
+        if frame is None:
+            if k + 1 < len(ang):
+                raise GeometryError(f'ANGSTROEM block at line {a + 1} is malformed or not '
+                                    'followed by a complete A.U. block', path, a + 1)
+            n = len(frames)
+            rng = f'frames are 0-{n - 1}' if n else 'no complete frame remains'
+            warnings.warn(GeometryWarning(
+                f'{path}:{a + 1}: incomplete geometry block at the end of the file was '
+                f'skipped; {rng}'), stacklevel=3)
+            break
+        frames.append(frame)
+        starts.append(a)
+    if not frames:
+        raise GeometryError(f'no geometry found (looked for {_ORCA_ANG!r})', path)
+    text = '\n'.join(lines)
+    if 'GEOMETRY OPTIMIZATION CYCLE' in text and 'OPTIMIZATION RUN DONE' not in text:
+        warnings.warn(GeometryWarning(f'{path}: the geometry optimization did not finish'),
+                      stacklevel=3)
+    if 'ORCA TERMINATED NORMALLY' not in text:
+        warnings.warn(GeometryWarning(f'{path}: ORCA did not terminate normally'),
+                      stacklevel=3)
+    converged = None
+    if marked:
+        later = [k for k, a in enumerate(starts) if a > marked[-1]]
+        converged = later[0] if later else None
+    removed = next((f[2] for f in frames if f[2]), ())
+    if removed:
+        listing = ', '.join(f'{t} (atom {i})' for i, t in removed)
+        warnings.warn(GeometryWarning(
+            f'{path}: ghost and dummy atoms removed: {listing}; atom indices after them '
+            "differ from ORCA's numbering"), stacklevel=3)
+    out = []
+    for k, (syms, coords, dropped) in enumerate(frames):
+        coords.flags.writeable = False
+        out.append(Geometry(syms, (None,) * len(syms), coords, 'angstrom', stem, str(path),
+                            'orca', k, len(frames), dropped, converged))
+    return out
+
+
+READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames}
 
 
 def read_frames(path, input_format=None, units='angstrom'):
@@ -264,13 +397,15 @@ def read_geometry(path, input_format=None, frame=None, units='angstrom'):
     """One frame of `path` as a Geometry.
 
     `frame` is a 0-based index; negative values count from the end. The default
-    is the last frame, with a GeometryWarning when the file holds several.
+    is the last frame, with a GeometryWarning when an xyz file holds several. For
+    a program output the default frame is compared with the frame at the last
+    convergence marker, with a GeometryWarning if they differ.
     """
     frames = read_frames(path, input_format, units)
     n = len(frames)
     if frame is None:
         k = n - 1
-        if n > 1:
+        if n > 1 and frames[0].format == 'xyz':
             warnings.warn(GeometryWarning(
                 f'{path} has {n} frames; using the last (frame {k}). '
                 'Select another with the frame argument (--frame on the command line).'), stacklevel=2)
@@ -279,4 +414,12 @@ def read_geometry(path, input_format=None, frame=None, units='angstrom'):
         if not 0 <= k < n:
             raise GeometryError(f'frame {frame} requested but the file has {n} '
                                 f'frame{"s" if n != 1 else ""} (0-{n - 1})', path)
-    return frames[k]
+    geom = frames[k]
+    ref = geom.converged_frame
+    if frame is None and ref is not None and ref != k and not np.allclose(
+            geom.coords, frames[ref].coords, rtol=0, atol=_CONVERGED_TOL):
+        warnings.warn(GeometryWarning(
+            f'{path}: the default frame {k} differs from frame {ref}, the geometry at '
+            'the last convergence marker; select one with the frame argument '
+            '(--frame on the command line)'), stacklevel=2)
+    return geom
