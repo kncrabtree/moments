@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .fitinput import (BELGI_C1_FRAMES, BELGI_MIRROR_TOL, ERHAM_ISCD, ERHAM_PLANE_TOL, KINETICS, belgi_block, belgi_blocks,
                        erham_block, erham_blocks, xiam_block, xiam_blocks, xiam_representation)
+from .detect import combined_command, find_rotors, format_rotor_search
 from .geometry import INPUT_FORMATS, GeometryError, GeometryWarning, read_geometry
 from .isotopologues import batch_isotopes
 from .report import print_batch_table, print_files_written, print_header
@@ -81,6 +82,20 @@ def erham_iscd(text):
     return value
 
 
+def rotor_folds(text):
+    """argparse type of --find-rotors: a comma list of integers >= 1, or 'all' (returned as None)."""
+    if text.strip().lower() == 'all':
+        return None
+    try:
+        folds = tuple(int(x) for x in text.split(','))
+    except ValueError:
+        folds = ()
+    if not folds or any(f < 1 for f in folds):
+        raise argparse.ArgumentTypeError(f'expected integers >= 1 separated by commas, or all, not {text!r}; '
+                                         'the file name goes before the option')
+    return folds
+
+
 def join_negative_view(argv):
     """argv with a space-separated '--oblique-view -30,25' joined into one '--oblique-view=-30,25'
     token: argparse would otherwise read the negative azimuth as an option."""
@@ -114,6 +129,7 @@ def main(argv=None):
     opt_group.add_argument('-n','--name',dest='molname',help='Molecule name (optional, if omitted it is read from line 2 of the input file or the input filename)')
     opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,action='append',help='Atoms of the rotor, as numbers, element labels, or inclusive ranges of either; atoms are indexed from 0 (--one-based: from 1). Example: -r 0,2,3,4 or -r C0,H2-H4 (a label such as H2 asserts that atom 2 is hydrogen; a label range asserts every atom in it). First atom must be the rotor atom closest to the rest of the molecular frame. Repeat the option for several rotors, e.g. -r 1,2,3,4 -r 5,6,7,8 (rotor n is the nth -r); the rotors must not share atoms, and the torsional coupling between them is reported.')
     opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',action='append',default=None,choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): for rotors with 4 or more atoms, principal when the rotor is symmetric about that axis (methyl, phenyl, SF5) and bond when it is not (ethyl, acetyl); com-frame for smaller rotors. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: the principal axis of the rotor atoms through their center of mass that lies nearest the bond to the frame (the symmetry axis of a methyl or SF5, the C2 axis of phenyl or NO2; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported. Give the option once to use one definition for every rotor, or once per rotor, in the order of the -r options (e.g. -ra principal -ra bond); any other count is an error. Default: auto.')
+    opt_group.add_argument('--find-rotors',dest='find_rotors',metavar='FOLDS',nargs='?',const=(3,),default=False,type=rotor_folds,help='List the internal-rotor candidates of the geometry and exit; nothing is computed or written. FOLDS is a comma list of top symmetry numbers (3 = CH3, CF3, SiH3, t-Bu; 4 = SF5; 2 = NO2, phenyl, planar NH2; 1 = OH, SH) or all. Default: 3. The fold is the top\'s own symmetry number, not the periodicity of the torsional potential, which also depends on the frame (reported as V). Also listed: the -r option that puts the tops together in one calculation. Groups of symmetry number 1 with two or more heavy atoms (CHO, vinyl, acetyl, ethyl) are never listed; give them with -r. Allowed with -i, --frame, --input-format, -b, --one-based, -q (print only the combined -r options) and -n; not with -r, -ra, -o, -p, -bo, -bf, the batch modes or the fit-block options. Give the file name before this option.')
     opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of the csv output file; the json file is written beside it (.csv replaced by .json, .json appended, or the name itself if it ends in .json). If not specified, will use {input_filebase}-moments.csv')
     opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordinate plots. If not specified, will use {input_filebase}-planes.png, etc. A trailing .png, .pdf or .svg is stripped and sets the format (unless --plot-format is given)')
     plot_group = parser.add_argument_group('Plot options','Appearance of the plots (not allowed with -s).')
@@ -163,6 +179,17 @@ def main(argv=None):
     raw_args = sys.argv[1:] if argv is None else list(argv)
     command = shlex.join([Path(sys.argv[0]).name if argv is None else 'moments', *raw_args])
     args = parser.parse_args(join_negative_view(raw_args))
+
+    finding = args.find_rotors is not False
+    if finding:
+        #the search computes nothing for the molecule, so every option that asks for a calculation or file is refused
+        refused = [name for name,given in (('-r',args.rotor_atoms),('-ra',args.rotor_axis_def),('-o',args.outfile),
+                                           ('-p',args.plotfile),('-bo',args.boutfile),('-bf',args.boutfolder),
+                                           ('-a',args.autosubs),('-m',args.manualsubs),('-e',args.explicitsubs),
+                                           ('-c',args.combosubs),('-t',args.thresholdsubs)) if given is not None]
+        refused += sorted({tok.split('=')[0] for tok in raw_args if tok.startswith(('--xiam','--belgi','--erham'))})
+        if refused:
+            parser.error(f'--find-rotors only lists candidates and cannot be combined with {", ".join(refused)}')
 
     formats = tuple(x.strip() for x in args.formats.split(','))
     if not formats or set(formats) - {'csv','json'}:
@@ -263,6 +290,37 @@ def main(argv=None):
             print(f'warning: {w.message}',file=sys.stderr)
         else:
             warnings.showwarning(w.message,w.category,w.filename,w.lineno)
+
+    if finding:
+        isotopes = None
+        try:
+            if args.isotopes is not None:
+                isotopes = dict(resolve_isotopes(args.isotopes,geometry.symbols,args.one_based))
+        except SelectionError as e:
+            parser.error(f'-i: {e}')
+        told = set()
+        try:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter('always',IsotopeWarning)
+                search = find_rotors(geometry,args.find_rotors,isotopes)
+        except ValueError as e:
+            parser.error(str(e))
+        for w in caught:
+            if issubclass(w.category,IsotopeWarning):
+                if str(w.message) not in told:
+                    told.add(str(w.message))
+                    print(f'warning: {w.message}',file=sys.stderr)
+            else:
+                warnings.showwarning(w.message,w.category,w.filename,w.lineno)
+        if args.quiet:
+            cmd = combined_command(search,args.one_based)
+            if cmd:
+                print(cmd)
+        else:
+            print_header(geometry.path,geometry.format,geometry.frame,geometry.nframes,geometry.units,
+                         args.molname or geometry.name,command=command,one_based=args.one_based)
+            print(format_rotor_search(search,Path(geometry.path).name,args.one_based))
+        return
 
     want_xiam = args.xiam or args.xiam_out is not None
     if want_xiam:
