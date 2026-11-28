@@ -5,7 +5,7 @@
       "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
-        "molecule": "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)",
+        "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
         "input_units": "angstrom",
         "isotopologue": "Parent",
@@ -744,7 +744,7 @@
       "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
-        "molecule": "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)",
+        "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
         "input_units": "angstrom",
         "isotopologue": "C0-13",
@@ -1483,7 +1483,7 @@
       "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
-        "molecule": "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)",
+        "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
         "input_units": "angstrom",
         "isotopologue": "C4-13",
@@ -2222,7 +2222,7 @@
       "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
-        "molecule": "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)",
+        "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
         "input_units": "angstrom",
         "isotopologue": "C8-13",
@@ -2961,7 +2961,7 @@
       "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
-        "molecule": "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)",
+        "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
         "input_units": "angstrom",
         "isotopologue": "C10-13",
@@ -3700,7 +3700,7 @@
       "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
-        "molecule": "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)",
+        "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
         "input_units": "angstrom",
         "isotopologue": "C13-13",
@@ -4439,7 +4439,7 @@
       "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
-        "molecule": "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)",
+        "molecule": "BELGI TAPE5 example (PROSPE)",
         "input_file": "tape5.xyz",
         "input_units": "angstrom",
         "isotopologue": "C17-13",

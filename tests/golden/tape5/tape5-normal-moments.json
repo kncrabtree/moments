@@ -2,7 +2,7 @@
   "schema": "rotmoments-result/2",
   "metadata": {
     "version": "0+unknown",
-    "molecule": "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)",
+    "molecule": "BELGI TAPE5 example (PROSPE)",
     "input_file": "tape5.xyz",
     "input_units": "angstrom",
     "isotopologue": "Parent",

@@ -1,6 +1,6 @@
 # schema: "rotmoments-batch/2"
 # version: "0+unknown"
-# molecule: "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)"
+# molecule: "BELGI TAPE5 example (PROSPE)"
 # input_file: "tape5.xyz"
 # input_units: "angstrom"
 # rotors: [{"atoms": [0, 1, 2, 3], "frame_atom": 4, "axis_definition": "com-frame", "axis_definition_requested": "com-frame"}]
