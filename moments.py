@@ -112,6 +112,26 @@ def vec_align(vec1,vec2):
         return np.eye(3)
 
 
+def xiam_angles(lam,rho,tol=1e-10):
+    """
+    XIAM/CAM angles for one axis representation.
+
+    lam, rho: rotor axis direction cosines and rho vector in (x,y,z) order.
+    Returns (delta, epsilon, beta, gamma) in radians, following XIAM
+    (iamadj.f): delta = acos(lam_z), epsilon = sign(lam_y)*acos(lam_x/sqrt(lam_x^2+lam_y^2)),
+    i.e. epsilon = atan2(lam_y, lam_x) in (-pi, pi]; beta, gamma likewise for rho.
+    Components smaller than tol are treated as zero so that round-off does not
+    flip the sign of epsilon/gamma for planar molecules.
+    """
+    lam = np.where(np.abs(lam) < tol, 0.0, lam)
+    rho = np.where(np.abs(rho) < tol*max(1.0,la.norm(rho)), 0.0, rho)
+    delta = np.arccos(np.clip(lam[2]/la.norm(lam),-1.,1.))
+    epsilon = np.arctan2(lam[1],lam[0])
+    beta = np.arccos(np.clip(rho[2]/la.norm(rho),-1.,1.))
+    gamma = np.arctan2(rho[1],rho[0])
+    return delta,epsilon,beta,gamma
+
+
 def rotor_axis_definitions(coords,masses,rotor_atoms,frame_atom):
     """
     Candidate internal-rotation axes for a rotor.
@@ -222,22 +242,19 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     pi.append(np.sum(m*(pcoords[:,0]**2 + pcoords[:,1]**2)))
     pcoords = pcoords[:,np.argsort(pi)]
     
-    #convention: first atom defines positive a and b directions
-    if pcoords[0][0] < 0 and pcoords[0][1] < 0:
-        pcoords[:,0] *= -1
-        pcoords[:,1] *= -1
-        pax[:,0] *= -1
-        pax[:,1] *= -1
-    elif pcoords[0][0] < 0:
-        pcoords[:,0] *= -1
-        pcoords[:,2] *= -1
-        pax[:,0] *= -1
-        pax[:,2] *= -1
-    elif pcoords[0][1] < 0:
-        pcoords[:,1] *= -1
-        pcoords[:,2] *= -1
-        pax[:,1] *= -1
-        pax[:,2] *= -1
+    #convention: the first atom with a nonzero a (b) coordinate defines the
+    #positive a (b) direction; c then follows from right-handedness.
+    #A tolerance keeps round-off from deciding the sign when atoms lie on a
+    #principal plane or axis.
+    pas_tol = 1e-6
+    sign_ab = [1.,1.]
+    for k in (0,1):
+        nz = np.flatnonzero(np.abs(pcoords[:,k]) > pas_tol)
+        if len(nz) > 0 and pcoords[nz[0],k] < 0:
+            sign_ab[k] = -1.
+    flips = np.asarray([sign_ab[0],sign_ab[1],sign_ab[0]*sign_ab[1]])
+    pcoords *= flips[None,:]
+    pax *= flips[None,:]
 
     distance_matrix = distance(pcoords[None,:,:],pcoords[:,None,:])
     vdw = np.asarray([x.vdw for x in a])
@@ -454,6 +471,13 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
 
         #frame atom nearest the first (attachment) rotor atom
         other_idx = [x for x in range(len(pcoords)) if x not in rotor_atoms]
+        #the first rotor atom must be the rotor atom closest to the frame
+        frame_dist = [np.min(la.norm(pcoords[other_idx]-pcoords[r],axis=1)) for r in rotor_atoms]
+        if int(np.argmin(frame_dist)) != 0:
+            closest = rotor_atoms[int(np.argmin(frame_dist))]
+            raise ValueError(f'The first rotor atom ({a[rotor_atoms[0]].symbol}{rotor_atoms[0]}) must be the rotor atom '
+                             f'bonded to the frame; {a[closest].symbol}{closest} is closer to the frame. '
+                             f'Reorder the rotor atoms so that {closest} is first.')
         nearest = other_idx[np.argmin(np.sum((pcoords[rotor_atoms[0]]-pcoords[other_idx])**2,axis=1))]
 
         #candidate rotor axes, each a (unit direction, point on axis) pair.
@@ -463,7 +487,10 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
             raise ValueError(f"Rotor axis definition '{rotor_axis_def}' is not available for this rotor "
                              f"(available: {', '.join(axes_def)})")
         rotor_axis, axis_point = axes_def[rotor_axis_def]
-        rotor_axis = rotor_axis.copy()
+        #zero direction cosines that are only round-off (e.g. lambda_c of a
+        #planar molecule) so their sign cannot flip D_ac, D_bc or the angles
+        rotor_axis = np.where(np.abs(rotor_axis) < 1e-10, 0.0, rotor_axis)
+        rotor_axis /= la.norm(rotor_axis)
 
         #I_alpha: moment of inertia of the rotor atoms about the chosen axis
         proj = np.multiply(np.dot(chc-axis_point,rotor_axis)[:,None],rotor_axis[None,:])
@@ -548,15 +575,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
             Bm = (XYZ_rep[0]-XYZ_rep[1])/2.
             rho_rep = rho[ax] #rho[0] = rho_a, 1=b, 2=c
             lambda_rep = rotor_axis[ax] 
-            s = np.sign(rho_rep[1])
-            if s==0:
-                s=1
-
-            delta = np.arccos(lambda_rep[2])
-            epsilon = np.arccos(lambda_rep[0]*s/np.sqrt(lambda_rep[0]**2+lambda_rep[1]**2))
-            beta = np.arccos(rho_rep[2]/la.norm(rho_rep,2))
-
-            gamma = np.arccos(rho_rep[0]*s/np.sqrt(rho_rep[0]**2+rho_rep[1]**2))
+            delta,epsilon,beta,gamma = xiam_angles(lambda_rep,rho_rep)
 
             df.loc[len(df)] = [f'BJ{rep}',BJ/1000.,'GHz',f'XIAM (Bx+By)/2 ({rep} representation)']
             df.loc[len(df)] = [f'BK{rep}',BK/1000.,'GHz',f'XIAM Bz-(Bx+By)/2 ({rep} representation)']
@@ -642,14 +661,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
                     Bm = (XYZ_rep[0]-XYZ_rep[1])/2.
                     rho_rep = rho[ax] #rho[0] = rho_a, 1=b, 2=c
                     lambda_rep = rotor_axis[ax]
-                    s = np.sign(rho_rep[1])
-                    if s==0:
-                        s=1
-
-                    delta = np.arccos(lambda_rep[2])
-                    epsilon = np.arccos(lambda_rep[0]*s/np.sqrt(lambda_rep[0]**2+lambda_rep[1]**2))
-                    beta = np.arccos(rho_rep[2]/la.norm(rho_rep,2))
-                    gamma = np.arccos(rho_rep[0]*s/np.sqrt(rho_rep[0]**2+rho_rep[1]**2))
+                    delta,epsilon,beta,gamma = xiam_angles(lambda_rep,rho_rep)
                     vals = [BJ,BK,Bm,delta,epsilon,beta,gamma]
                     for i,v in enumerate(vals):
                         if (i % len(vals)) < 3:
