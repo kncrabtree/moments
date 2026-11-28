@@ -137,10 +137,10 @@ def rotor_axis_definitions(coords,masses,rotor_atoms,frame_atom):
     Candidate internal-rotation axes for a rotor.
 
     Returns a dict name -> (unit direction, point on axis). All directions
-    point from the rotor toward the frame.
+    point from the frame toward the rotor (as for the XIAM internal axis).
 
-    'com-frame' : rotor center of mass -> frame_atom
-    'bond'      : first rotor atom -> frame_atom, through the first rotor atom
+    'com-frame' : frame_atom -> rotor center of mass
+    'bond'      : frame_atom -> first rotor atom, through the first rotor atom
     'principal' : unique principal axis of the rotor atoms through their center
                   of mass (only for rotors with 3 or more atoms)
     """
@@ -148,9 +148,9 @@ def rotor_axis_definitions(coords,masses,rotor_atoms,frame_atom):
     rm = masses[rotor_atoms]
     rcom = com(rc,rm)
     out = {}
-    v = coords[frame_atom]-rcom
+    v = rcom-coords[frame_atom]
     out['com-frame'] = (v/la.norm(v),rcom)
-    v = coords[frame_atom]-coords[rotor_atoms[0]]
+    v = coords[rotor_atoms[0]]-coords[frame_atom]
     out['bond'] = (v/la.norm(v),coords[rotor_atoms[0]].copy())
     if len(rotor_atoms) >= 3:
         I = calc_I(rc.copy(),rm)
@@ -481,7 +481,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         nearest = other_idx[np.argmin(np.sum((pcoords[rotor_atoms[0]]-pcoords[other_idx])**2,axis=1))]
 
         #candidate rotor axes, each a (unit direction, point on axis) pair.
-        #convention: the axis direction points from the rotor toward the frame
+        #convention: the axis direction points from the frame toward the rotor
         axes_def = rotor_axis_definitions(pcoords,m,rotor_atoms,nearest)
         if rotor_axis_def not in axes_def:
             raise ValueError(f"Rotor axis definition '{rotor_axis_def}' is not available for this rotor "
@@ -519,6 +519,11 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         
 
         rho_norm = rho/np.sqrt(np.sum(rho**2))
+        #the RAM a axis is the line along rho; fix its sign (rho_a >= 0) so the
+        #RAM frame, which is the minimal rotation taking a onto that axis, does
+        #not depend on the sign convention of the rotor axis direction
+        if rho_norm[0] < 0:
+            rho_norm = -rho_norm
         #rot_vec = np.cross(np.asarray([1,0,0]),rho_norm)
         ram_rot_matrix = vec_align([1,0,0],rho_norm)
         inv_rot_matrix = la.inv(ram_rot_matrix)

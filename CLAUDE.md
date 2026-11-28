@@ -53,4 +53,12 @@ moments.py -h                                                       # full optio
 - `principal`: the rotor's unique principal axis through its center of mass. Needs 3 or more rotor atoms.
 - `bond`: from the first rotor atom to the nearest frame atom.
 
+Sign conventions:
+- **Rotor axis (λ):** points from the frame toward the rotor, as in XIAM.
+- **XIAM angles:** ε and γ follow XIAM: `atan2(λ_y, λ_x)`.
+- **RAM frame:** the minimal rotation taking a onto the ρ line, with ρ_a ≥ 0.
+- **Principal axes:** the first atom with a nonzero a (b) coordinate fixes +a (+b), using a 1e-6 Å tolerance.
+
+The first rotor atom must be the rotor atom closest to the frame, and moments raises an error otherwise.
+
 Non-default choices add the angles to the other definitions to the printed output and the CSV. The default output must stay byte-identical, so check it against `git show HEAD:moments.py` as described above.

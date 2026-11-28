@@ -79,3 +79,9 @@ The current renderer draws flat vdW/6 circles with z-order depth tricks (2D) and
 - The `-ra/--rotor-axis {com-frame,principal,bond}` option is implemented and merged.
 - Possible fourth definition: BELGI MOMENTS's axis from the methyl C to the centroid of the three H atoms.
 - Decide on the default with the PI once the benchmark is done.
+- **Isotopologue dependence:** the `com-frame` axis direction moves with isotopic substitution in the rotor. For phenol-OD it gives F = 12.30 cm⁻¹; Larsen measured 12.02, and a direction fixed in the frame gives 12.03. The relaxed torsional motion is the same for OH and OD under the Born–Oppenheimer approximation, so the axis direction should not depend on rotor masses. `com-frame` may be getting the parent value right for the wrong reason. Options:
+  - define the direction from the parent isotopologue, or from frame atoms only;
+  - add an axis through the rotor center of mass with its direction taken from the frame.
+- **C→H-centroid axis option** (used by BELGI MOMENTS and Pandey 1977): add it only if the benchmark shows it beats the other definitions in some class of rotors.
+- **Multiple rotors:** not supported now. Consider it, since XIAM, BELGI-2tops and ERHAM inputs for two-top molecules need relative signs (now consistent with XIAM: λ points from the frame toward the rotor).
+- **Documentation to add:** F vs F0 for 2-fold tops, and the RAM b/c axis choice for D_ac/D_bc in C1 molecules.
