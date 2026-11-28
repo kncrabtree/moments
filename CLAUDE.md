@@ -106,6 +106,7 @@ The main session orchestrates; briefed units of work go to agents defined in `.c
 
 Rules:
 - Each agent works in its own git worktree on `agent/<name>`. The orchestrator integrates with `git cherry-pick <base>..agent/<name>` onto the target branch, never a rebase.
+- A new worktree starts from the remote's default branch, not the orchestrator's branch. Every brief names its base branch, and the agent's first step is `git merge --ff-only <base>`. If that isn't a fast-forward, the agent stops and reports.
 - Agents never edit `README.md`, `CLAUDE.md` or `ROADMAP.md`. They draft doc text in `scratch/` or their report, and the orchestrator folds it in.
 - A brief states the goal, the files to read, what is settled and what is not, the Python interpreter to use, and how the result is verified. Briefs and other ephemeral files live in the gitignored `scratch/`.
 - The orchestrator reviews every agent's diff and reruns the tests before integrating. Physics-bearing changes get an `rm-opus` review.

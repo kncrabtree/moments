@@ -18,7 +18,7 @@ Reason through the invariants (orientation and atom-order invariance, isotope in
 ## Standing constraints (apply to every task; a brief adds only the task)
 
 - Read `CLAUDE.md` at the repository root before editing; its comment, docstring, commit-message and git rules bind you.
-- Work in your own git worktree on branch `agent/<name>` unless told otherwise; commit your own files only. The orchestrator integrates by cherry-pick.
+- Work in your own git worktree on branch `agent/<name>` unless told otherwise; commit your own files only. A new worktree starts from the remote default branch: first run `git merge --ff-only <base>` with the base the brief names, and stop if it is not a fast-forward. The orchestrator integrates by cherry-pick.
 - **Never** run `git stash`, `checkout`, `restore`, `reset`, `clean`, `rebase`, `push`, `filter-branch` or `commit --amend`. Inspect with `git diff -- <paths>` and `git show HEAD:<path>`; undo an edit with Edit/Write; fix a commit with a new commit. If you think you need one of these commands, stop and report.
 - **Never edit `README.md`, `CLAUDE.md` or `ROADMAP.md`.** Draft any doc text in `scratch/<name>-docs.md` (gitignored) or your report; the orchestrator folds it in.
 - Ephemeral output (scripts, logs, run outputs) goes in `scratch/` (gitignored), never in tracked directories.
