@@ -318,34 +318,54 @@ def collection(ax):
     return ax.collections[0]
 
 
-def test_flat_is_the_default_and_sticks_carry_the_element_color(acet):
+def flat_parts(acet):
+    """(vertices, face, edge, linewidth) of every patch of the flat default, and the atom count."""
+    col = collection(plot_result(acet, layout='separate')[1][0])
+    parts = list(zip((p.vertices for p in col.get_paths()), col.get_facecolor(), col.get_edgecolor(),
+                     col.get_linewidth()))
+    return parts, len(acet.atoms)
+
+
+def test_flat_balls_are_flat_and_sticks_have_a_darker_body_and_a_stripe(acet):
     from matplotlib import colors as mcolors
-    col = collection(plot_result(acet, layout='separate')[1][0])
-    filled = {tuple(np.round(f, 6)) for f in col.get_facecolor() if f[3] > 0}
+    parts, n = flat_parts(acet)
+    balls = [x for x in parts if len(x[0]) > 5]
+    quads = [x for x in parts if len(x[0]) in (4, 5)]
+    assert len(balls) == n and len(quads) % 2 == 0
     want = {tuple(np.round(mcolors.to_rgba(a.color), 6)) for a in acet.atoms}
-    assert filled == want                                   # no stripe, no darkening
-    # balls and sticks use one outline rule: 0.45 x fill, one width
-    edge = col.get_edgecolor()
-    widths = {round(float(w), 6) for w, e in zip(col.get_linewidth(), edge) if e[3] > 0}
-    assert len(widths) == 1
-    ec = {tuple(np.round(e[:3], 6)) for e in edge if e[3] > 0}
-    assert ec == {tuple(np.round(np.asarray(mcolors.to_rgb(a.color)) * R.EDGE_DARKEN, 6)) for a in acet.atoms}
+    assert {tuple(np.round(f, 6)) for _, f, _, _ in balls} == want            # flat fill
+    for _, f, e, w in balls:
+        assert e[3] > 0 and abs(w - 0.4) < 1e-9
+    bodies, stripes = quads[0::2], quads[1::2]
+    elem = [np.asarray(mcolors.to_rgb(a.color)) for a in acet.atoms]
+    for _, f, e, w in bodies:
+        base = next(c for c in elem if np.allclose(f[:3], 0.8 * c, atol=1e-6))    # darker than the element color
+        assert np.allclose(e[:3], 0.45 * base, atol=1e-6) and abs(w - 0.35) < 1e-9
+    for _, f, e, _ in stripes:
+        assert e[3] == 0 and any(np.allclose(f[:3], 0.65 * c + 0.35, atol=1e-6) for c in elem)
 
 
-def test_flat_sticks_are_stroked_only_along_their_two_long_sides(acet):
-    col = collection(plot_result(acet, layout='separate')[1][0])
-    paths = col.get_paths()
-    sides = [p.vertices for p in paths if len(p.vertices) == 2]
-    quads = [p.vertices for p, f in zip(paths, col.get_facecolor()) if len(p.vertices) > 2 and f[3] > 0
-             and len(p.vertices) in (4, 5)]
-    assert sides and len(sides) % 2 == 0
-    # one filled quad and two strokes per half-bond, plus one disc per atom
-    assert len(paths) == len(acet.atoms) + 3 * len(sides) // 2
-    # every stroke runs parallel to a quad's long edge, and none crosses a stick
-    for v in sides:
-        d = v[1] - v[0]
-        assert any(abs(d[0] * (q[1] - q[0])[1] - d[1] * (q[1] - q[0])[0]) < 1e-9 * np.linalg.norm(d) * np.linalg.norm(q[1] - q[0])
-                   for q in quads)
+def test_flat_sticks_are_stroked_on_all_four_sides(acet):
+    parts, n = flat_parts(acet)
+    bodies = [v for v, f, e, w in parts if len(v) in (4, 5) and e[3] > 0]
+    assert bodies
+    for v in bodies:
+        assert len(v) == 5 and np.allclose(v[0], v[-1])       # closed polygon stroked all around
+
+
+def test_flat_stripe_side_follows_the_light(acet):
+    parts, n = flat_parts(acet)
+    quads = [v for v, f, e, w in parts if len(v) in (4, 5)]
+    seen = 0
+    for b, s in zip(quads[0::2], quads[1::2]):
+        d = b[1] - b[0]
+        nrm = np.array([-d[1], d[0]]) / np.linalg.norm(d)
+        side = (s[:4].mean(0) - b[:4].mean(0)) @ nrm
+        # a stick drawn in the screen plane is lit on the side facing the light's projection
+        if abs(R.LIGHT @ nrm) > 0.9 * np.linalg.norm(R.LIGHT):
+            assert side * (R.LIGHT @ nrm) > 0
+            seen += 1
+    assert seen
 
 
 def test_edge_width_scales_with_the_preset(acet):

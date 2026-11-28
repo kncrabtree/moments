@@ -53,6 +53,13 @@ SHADE_DARK = 0.35           # fraction of black in the darkest shade of a ball o
 SHADE_LIGHT = {'layers': 0.7, 'highlight': 0.75}   # fraction of white in the brightest shade
 
 
+FLAT_STICK_DARK = 0.2       # fraction of black in a flat stick's body
+FLAT_STICK_LIGHT = 0.35     # fraction of white in a flat stick's stripe
+FLAT_STICK_EDGE = 0.875     # stick outline width as a fraction of the ball outline width
+FLAT_STRIPE_CENTER = 0.325  # stripe center offset, in stick radii, for a fully side-lit stick
+FLAT_STRIPE_HALF = 0.325    # stripe half-width in stick radii
+
+
 def _shaded_disc(center, r, color, shading, edge_lw):
     """Patches of one ball, back to front. 'flat': one disc in the element color with an
     outline; 'layers': discs that shrink and drift toward the light, darkening to the edge
@@ -80,10 +87,10 @@ def _shaded_disc(center, r, color, shading, edge_lw):
 
 
 def _stick(p, q, w, color, shading, edge_lw):
-    """A half-bond (p, q are (x, y, depth) screen points) as patches. 'flat': a quad in the
-    element color whose two long sides carry the ball outline (no stroke across the ends).
-    Shaded: a dark body, a color band and a highlight band, with the bands displaced toward
-    the lit side by stick_shine, using the darkening and lightening amounts of the balls."""
+    """A half-bond (p, q are (x, y, depth) screen points) as patches. 'flat': a body slightly
+    darker than the element color, stroked on all four sides, with a lighter stripe displaced
+    toward the lit side by stick_shine. Shaded: a dark body, a color band and a highlight band,
+    displaced the same way, using the darkening and lightening amounts of the balls."""
     from matplotlib.patches import PathPatch, Polygon
     from matplotlib.path import Path
     shine = R.stick_shine(p, q)
@@ -92,13 +99,12 @@ def _stick(p, q, w, color, shading, edge_lw):
     nrm, off = shine
     p, q = np.asarray(p, float)[:2], np.asarray(q, float)[:2]
 
-    def band(lo, hi, fc):
-        return Polygon([p + lo * nrm, q + lo * nrm, q + hi * nrm, p + hi * nrm], closed=True, fc=fc, ec='none')
+    def band(lo, hi, fc, ec='none', lw=0.0):
+        return Polygon([p + lo * nrm, q + lo * nrm, q + hi * nrm, p + hi * nrm], closed=True, fc=fc, ec=ec, lw=lw)
     if shading == 'flat':
-        out = [band(-w, w, color)]
-        for sgn in (-1, 1):
-            out.append(PathPatch(Path([p + sgn * w * nrm, q + sgn * w * nrm]), fill=False, ec=_edge(color), lw=edge_lw))
-        return out
+        c = FLAT_STRIPE_CENTER * w * (off @ nrm)
+        return [band(-w, w, _mix(color, 'black', FLAT_STICK_DARK), _edge(color), FLAT_STICK_EDGE * edge_lw),
+                band(c - FLAT_STRIPE_HALF * w, c + FLAT_STRIPE_HALF * w, _mix(color, 'white', FLAT_STICK_LIGHT))]
     c = off * w                                           # vector from the axis to the lit line
     cn = 0.5 * (c @ nrm)
     out = [band(-w, w, _mix(color, 'black', SHADE_DARK))]
