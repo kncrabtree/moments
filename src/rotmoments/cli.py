@@ -4,7 +4,8 @@ import sys
 import warnings
 from pathlib import Path
 
-from .fitinput import BELGI_C1_FRAMES, BELGI_CS_TOL, KINETICS, belgi_block, belgi_blocks, xiam_block, xiam_blocks, xiam_representation
+from .fitinput import (BELGI_C1_FRAMES, BELGI_CS_TOL, ERHAM_ISCD, ERHAM_PLANE_TOL, KINETICS, belgi_block, belgi_blocks,
+                       erham_block, erham_blocks, xiam_block, xiam_blocks, xiam_representation)
 from .geometry import INPUT_FORMATS, GeometryError, GeometryWarning, read_geometry
 from .isotopologues import batch_isotopes
 from .report import print_batch_table
@@ -51,6 +52,30 @@ def xiam_tops(text):
     return (i,j)
 
 
+def erham_tops(text):
+    """argparse type of --erham-tops: 'i' or 'i,j' as a tuple of rotor numbers."""
+    try:
+        tops = tuple(int(x) for x in text.split(','))
+    except ValueError:
+        tops = ()
+    if len(tops) not in (1,2):
+        raise argparse.ArgumentTypeError(f'expected one or two rotor numbers i or i,j, not {text!r}')
+    return tops
+
+
+def erham_iscd(text):
+    """argparse type of --erham-iscd: 'auto' or an ISCD value."""
+    if text == 'auto':
+        return text
+    try:
+        value = int(text)
+    except ValueError:
+        value = None
+    if value not in ERHAM_ISCD:
+        raise argparse.ArgumentTypeError(f'expected auto or one of {", ".join(map(str,ERHAM_ISCD))}, not {text!r}')
+    return value
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='Moments Calculator',description='Computes rotational constants and optionally internal rotation constants from xyz coordinates.',epilog='For additional documentation, see https://github.com/kncrabtree/moments.\nAuthor: Kyle N. Crabtree, kncrabtree@ucdavis.edu')
 
@@ -88,6 +113,13 @@ def main(argv=None):
     belgi_group.add_argument('--belgi-rotor',dest='belgi_rotor',metavar='N',type=int,help='The rotor (rotor number, always counted from 1 whatever --one-based says, in the order given to -r) the block covers; the other rotors are frozen. Required with two or more -r')
     belgi_group.add_argument('--belgi-c1-frame',dest='belgi_c1_frame',default='minimal',choices=BELGI_C1_FRAMES,help='Frame of a C1 block. minimal (default): the RAM frame, writing DAB, DACI and DBCI; reduced: also rotated about a so that DBCI is zero')
 
+    erham_group = parser.add_argument_group('ERHAM parameter lines','Write the ERHAM input lines RHO, BETA and ALPHA per top (one or two tops) and A B C in MHz. Needs -r. ERHAM decks have no comment syntax: delete the header lines that start with ! before pasting.')
+    erham_group.add_argument('--erham',dest='erham',action='store_true',help='Write the ERHAM parameter lines to {input_filebase}-erham.txt, or for a batch to the batch output name with -erham.txt in place of .csv (default {input_filebase}-all-erham.txt). With --batch-folder, each calculation also gets {base}N-erham.txt. Nothing is written unless this option or --erham-out is given')
+    erham_group.add_argument('--erham-out',dest='erham_out',metavar='PATH',help='Write the ERHAM parameter lines to PATH instead of the default path; "-" prints them to stdout. Implies --erham')
+    erham_group.add_argument('--erham-tops',dest='erham_tops',metavar='I[,J]',type=erham_tops,help='The rotor (I) or pair of rotors (I,J) written as top 1 and top 2 (rotor numbers, always counted from 1 whatever --one-based says, in the order given to -r); the other rotors are frozen. Required with three or more -r')
+    erham_group.add_argument('--erham-iscd',dest='erham_iscd',metavar='ISCD',default='auto',type=erham_iscd,help=f'ISCD of input 2: auto (default) or one of {", ".join(map(str,ERHAM_ISCD))}. auto: for one top -1 when rho lies in the ab plane (within {ERHAM_PLANE_TOL} deg) and 1 otherwise; for two tops the symmetry-equivalent case (-2, 2, 3) when rho_2 is a principal-axis image of rho_1, else the non-equivalent -1 or 1. Decided separately for each isotopologue. +-4 is never chosen automatically')
+    erham_group.add_argument('--erham-n',dest='erham_n',metavar='N',type=int,help='Periodicity N of the torsional potential written for every top. Default: 3 for a methyl-type top (first atom plus three atoms of one element); any other top needs this option')
+
     isogroup = parser.add_mutually_exclusive_group()
     isogroup.add_argument('-i','--isotopes',dest='isotopes',help='Use nonstandard isotopes. Specify as list of atoms-massnumber (example: -i 0-18,1-2,2-2,3-13 for ^18O,D,D,^13C, if those are the first 4 atoms in the file). Atoms may be labels or ranges, split from the mass number at the last dash: -i O0-18,H1-H2-2 or -i 1-2-2. Alternatively, add the mass number to the end of the respective line in the input file. Isotopes specified on the command line will supersede those specified in the input file. An atom may only appear once (if the same atom is indicated multiple times, only the last entry will be used).')
     isogroup.add_argument('-t','--threshold-subs',type=float,dest='thresholdsubs',help='Perform calculation for parent and every isotopologue whose natural abundance is above the indicated threshold. The threshold may be entered in either floating point or scientific notation. Note that the fractional abundance calculation is for the whole molecule, not the individual nucleus. For instance, for a hydrocarbon, a threshold of 0.01 will include all single-13C substitutions, while for a Cl-containing molecule it would not include any 13-C substitutions owing to the abundances of the two primary Cl isotopes. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile).')
@@ -124,6 +156,19 @@ def main(argv=None):
             parser.error(f'--belgi-rotor is required with two or more -r (N = {nr})')
         if args.belgi_rotor is not None and not 1 <= args.belgi_rotor <= nr:
             parser.error(f'--belgi-rotor must be a rotor from 1 to {nr} (N = number of -r options)')
+
+    want_erham = args.erham or args.erham_out is not None
+    if want_erham:
+        nr = 0 if args.rotor_atoms is None else len(args.rotor_atoms)
+        if nr == 0:
+            parser.error('--erham needs a rotor: give -r')
+        if args.erham_tops is not None and (len(set(args.erham_tops)) != len(args.erham_tops)
+                                            or not all(1 <= t <= nr for t in args.erham_tops)):
+            parser.error(f'--erham-tops must name different rotors from 1 to {nr} (N = number of -r options)')
+        if args.erham_tops is None and nr > 2:
+            parser.error(f'--erham-tops is required with more than two -r (N = {nr})')
+        if args.erham_n is not None and args.erham_n < 1:
+            parser.error('--erham-n must be a positive integer')
 
     frame = args.frame
     if args.one_based and frame is not None and frame >= 0:
@@ -202,6 +247,14 @@ def main(argv=None):
         except ValueError as e:
             parser.error(str(e))
 
+    if want_erham:
+        #fail before any calculation output or file is written
+        try:
+            erham_block(compute(geometry,rotor_atoms=rotor_atoms,rotor_axis_def=axis_defs),
+                        args.erham_tops,args.erham_iscd,args.erham_n)
+        except ValueError as e:
+            parser.error(str(e))
+
     told = set()
 
     def calculate(**kw):
@@ -263,6 +316,12 @@ def main(argv=None):
             emit_text(belgi_block(df,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),path)
             if path != '-' and not args.quiet:
                 print(f'BELGI block written to {path}')
+
+        if want_erham:
+            path = args.erham_out or str(Path(args.filename).with_suffix(''))+'-erham.txt'
+            emit_text(erham_block(df,args.erham_tops,args.erham_iscd,args.erham_n),path)
+            if path != '-' and not args.quiet:
+                print(f'ERHAM lines written to {path}')
 
     else:
         #generate a list of isotopes, perform calculation for each; collecting output.
@@ -364,6 +423,15 @@ def main(argv=None):
             if ofbase:
                 for n,d in enumerate(out_dfs):
                     emit_text(belgi_block(d,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),str(p / f'{ofname}{n+1}-belgi.txt'))
+
+        if want_erham:
+            path = args.erham_out or str(Path(boutfile).with_suffix(''))+'-erham.txt'
+            emit_text(erham_blocks(out_dfs,args.erham_tops,args.erham_iscd,args.erham_n),path)
+            if path != '-' and not args.quiet:
+                print(f'ERHAM blocks written to {path}')
+            if ofbase:
+                for n,d in enumerate(out_dfs):
+                    emit_text(erham_block(d,args.erham_tops,args.erham_iscd,args.erham_n),str(p / f'{ofname}{n+1}-erham.txt'))
 
 
 if __name__ == '__main__':
