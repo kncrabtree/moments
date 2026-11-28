@@ -229,8 +229,8 @@ def test_candidates_invariant_under_permutation_rotation_translation(tmp_path, n
     assert set(want) == set(have)
     for k, c in want.items():
         d = have[k]
-        assert (d.symmetry_number, d.periodicity, d.local_periodicity, d.bond, d.axis_definition, d.group) == \
-            (c.symmetry_number, c.periodicity, c.local_periodicity, c.bond, c.axis_definition, c.group)
+        assert (d.symmetry_number, d.periodicity, d.bond, d.axis_definition, d.group) == \
+            (c.symmetry_number, c.periodicity, c.bond, c.axis_definition, c.group)
         assert d.i_alpha == pytest.approx(c.i_alpha, rel=1e-9) and d.F == pytest.approx(c.F, rel=1e-9)
     assert {frozenset(new_of_old[a] for a in ref.candidates[k].atoms) for k in ref.combined} == \
         {frozenset(got.candidates[k].atoms) for k in got.combined}
@@ -346,3 +346,34 @@ BOND_CASES = [
 @pytest.mark.parametrize('name,syms,edges,degrees,bridge,expected', BOND_CASES, ids=[c[0] for c in BOND_CASES])
 def test_bond_classification_edge_cases(name, syms, edges, degrees, bridge, expected):
     assert graph_class(syms, edges, degrees, *bridge) == expected
+
+
+def periodicities(path):
+    s = find_rotors(path, folds=None)
+    return {(c.group, c.frame_atom): (c.frame_symmetry, c.periodicity) for c in s.candidates+s.other_folds}
+
+
+@pytest.mark.parametrize('path,expected', [
+    ('tests/data/phenol_rs_larsen1979.xyz', {('OH', 0): (2, 2)}),
+    ('tests/data/rotors/toluene.xyz', {('CH3', 0): (2, 6)}),
+    ('tests/data/rotors/nitromethane.xyz', {('CH3', 1): (2, 6)}),
+    ('tests/data/rotors/sf5-benzene.xyz', {('SF5', 0): (2, 4)}),
+    ('tests/data/rotors/ch3sf5.xyz', {('CH3', 1): (4, 12)}),
+    ('tests/data/rotors/methyl-formate.xyz', {('CH3', 2): (1, 3)}),
+    ('tests/golden/35dma/35dma_b3lypd3bj_6311ppgdp.xyz', {('CH3', 2): (1, 3), ('CH3', 4): (1, 3), ('CH3', 8): (1, 3)}),
+    ('tests/golden/4mnp/4mnp1_mp2.xyz', {('CH3', 3): (1, 3), ('NO2', 1): (1, 2), ('OH', 0): (1, 1)}),
+])
+def test_periodicity_estimate_uses_the_frame_axis(path, expected):
+    assert periodicities(os.path.join(ROOT, path)) == expected
+
+
+def test_frame_axis_must_follow_the_top_axis(tmp_path):
+    # toluene with the ring tilted 8 degrees about an in-plane axis: the frame's principal axis
+    # nearest the top axis is then more than 5 degrees from it, so the frame gives no fold
+    from rotmoments.symmetry import rotate
+    syms, xyz = read_xyz(rot('toluene.xyz'))
+    xyz = np.array(xyz)
+    ring = [i for i in range(len(syms)) if i not in (6, 7, 8, 9)]
+    xyz[ring] = rotate(xyz[ring], np.array([0.0, 0.0, 1.0]), xyz[0], np.radians(8.0))
+    path = write_xyz(tmp_path / 'tilted.xyz', syms, xyz)
+    assert periodicities(path) == {('CH3', 0): (1, 3)}

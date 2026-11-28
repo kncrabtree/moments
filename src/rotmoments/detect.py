@@ -2,7 +2,7 @@
 
 A candidate is the group on one side of an acyclic single bond. Its fold is its own symmetry
 number sigma (CH3 3, SF5 4, NO2 2, OH 1), not the periodicity of the torsional potential,
-which also depends on the symmetry of the frame (reported as V).
+which also depends on the symmetry of the frame (reported as the estimate V).
 """
 import dataclasses
 import math
@@ -43,9 +43,9 @@ class RotorCandidate:
     atoms: the attached atom first, then the rest ascending (the order `compute` needs)
     symmetry_number: sigma of the top about its symmetry line (parent masses)
     symmetry_deviation: worst atom displacement (A) of that rotation
-    frame_symmetry, local_frame_symmetry: sigma of the whole frame, and of the frame atoms within
-        two bonds of the attachment, about the top's line
-    periodicity, local_periodicity: lcm(sigma, frame sigma), strict and local
+    frame_symmetry: sigma of the frame about its own principal axis when that axis is the top axis
+        (see `frame_symmetry`), else 1
+    periodicity: lcm(sigma, frame_symmetry), an estimate of the periodicity of the torsional potential
     bond: 'single', 'conjugated' or 'undetermined' (valence counting cannot decide)
     axis_definition: what the 'auto' axis resolves to; axis_bond_angle: its angle to the bond (deg)
     i_alpha, F0, F: from `compute` for this top with the isotopologue's masses
@@ -60,9 +60,7 @@ class RotorCandidate:
     symmetry_number: int
     symmetry_deviation: float
     frame_symmetry: int
-    local_frame_symmetry: int
     periodicity: int
-    local_periodicity: int
     bond: str
     axis_definition: str
     axis_bond_angle: float
@@ -244,6 +242,48 @@ class BondOrders:
                             return 'resonance'
             return 'conjugated'
         return 'single'
+
+
+#the frame has a symmetry axis along the torsion axis when its principal axis nearest the top axis is
+#within FRAME_AXIS_ANGLE (deg) of it and passes within FRAME_ATTACH_TOL (A) of the frame atom bonded to the
+#top; such an axis is a fold of the whole frame, not of its local environment. The benchmark frames
+#with the symmetry of the top (phenol, thiophenol, selenophenol, pentafluorophenol, toluene, CH3SF5)
+#match to 4.0 degrees and 0.002 A at most; frames without it miss by 0.5 A or more (3,5-dimethylanisole)
+#or 20 degrees or more (4-methyl-2-nitrophenol)
+FRAME_AXIS_ANGLE = 5.0
+FRAME_ATTACH_TOL = 0.1
+#frame atoms map onto their images within this displacement (A) under a frame fold: a ring of an
+#optimized structure deviates by up to 0.13 A (phenol), while the nearest wrong folds miss by 0.49 A
+#(C5 on the four fluorines of an SF5 group) and 2.4 A or more (rings)
+FRAME_TOL = 0.3
+
+
+def frame_symmetry(coords, masses, symbols, frame, top_axis, frame_atom):
+    """Symmetry number of the frame atoms about their own principal axis (through their center of
+    mass) nearest the top axis, or 1 when that axis is more than FRAME_AXIS_ANGLE from the top axis or
+    misses `frame_atom` by more than FRAME_ATTACH_TOL, or when the frame lies on the axis."""
+    xf = coords[frame]
+    mf = masses[frame]
+    c = (mf[:, None]*xf).sum(0)/mf.sum()
+    ev, vec = la.eigh(calc_I(xf-c, mf))
+    t = top_axis/la.norm(top_axis)
+    k = int(np.argmax(np.abs(vec.T @ t)))
+    #a degenerate pair of moments leaves its axes arbitrary in their plane: take the one along the top axis
+    same = [j for j in range(3) if abs(ev[j]-ev[k]) <= SYMMETRIC_TOP_TOL*max(ev[2], 1e-12)]
+    if len(same) > 1:
+        proj = vec[:, same] @ (vec[:, same].T @ t)
+        axis = proj/la.norm(proj)
+    else:
+        axis = vec[:, k]
+    if math.degrees(math.atan2(la.norm(np.cross(axis, t)), abs(axis @ t))) > FRAME_AXIS_ANGLE:
+        return 1
+    v = coords[frame_atom]-c
+    if la.norm(v-(v @ axis)*axis) > FRAME_ATTACH_TOL:
+        return 1
+    off = xf-c
+    if np.all(la.norm(off-np.outer(off @ axis, axis), axis=1) <= AXIS_FLOOR):
+        return 1
+    return symmetry_number(coords, symbols, frame, axis, c, angular_tol=0.0, floor=FRAME_TOL)[0]
 
 
 def _top_first(a, b):
@@ -462,17 +502,8 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
     valid.sort(key=lambda t: (t[0]['attach'], tuple(t[0]['order'])))
 
     def sigma_frame(top, other):
-        sf, _ = symmetry_number(X, syms, sorted(other['atoms']), top['axis'], top['point'])
-        near = {top['frame_atom']}
-        grown = 0
-        while True:
-            more = near | {w for a in near for w in adj[a] if w in other['atoms']}
-            offaxis = any(la.norm(np.cross(X[a]-top['point'], top['axis'])) > SYM_TOL for a in near)
-            if (grown >= 2 and offaxis) or more == near:
-                break
-            near, grown = more, grown+1
-        sl, _ = symmetry_number(X, syms, sorted(near), top['axis'], top['point'])
-        return sf, sl
+        """sigma of the frame about its own principal axis nearest the top axis, 1 when there is no such axis."""
+        return frame_symmetry(X, mp, syms, sorted(other['atoms']), top['axis'], top['frame_atom'])
 
     perms = _molecular_operations(X, syms)
     shown = [t for t in valid if folds is None or t[0]['sigma'] in folds]
@@ -482,7 +513,7 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
 
     def build(t, k):
         top, other, cls, r = t
-        sf, sl = sigma_frame(top, other)
+        sf = sigma_frame(top, other)
         sigma = top['sigma']
         notes = []
         mn = {a: m for a, m in zip(range(n), geometry.mass_numbers) if m is not None}
@@ -510,8 +541,8 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
             equivalent = tuple(eq)
         return RotorCandidate(atoms=tuple(top['order']), frame_atom=top['frame_atom'],
                               group=group_formula(syms, top['order'], top['attach']), symmetry_number=sigma,
-                              symmetry_deviation=float(top['deviation']), frame_symmetry=sf, local_frame_symmetry=sl,
-                              periodicity=math.lcm(sigma, sf), local_periodicity=math.lcm(sigma, sl), bond=cls,
+                              symmetry_deviation=float(top['deviation']), frame_symmetry=sf,
+                              periodicity=math.lcm(sigma, sf), bond=cls,
                               axis_definition=r.axis_definition, axis_bond_angle=float(ang), i_alpha=float(r.i_alpha),
                               F0=float(r.F0), F=float(r.F), contains=contains, within=within, equivalent=equivalent,
                               notes=tuple(notes))
@@ -580,11 +611,10 @@ def format_rotor_search(search, name, one_based=False):
     hidden by the fold filter, those excluded by the size cap, and the combined command."""
     base = int(bool(one_based))
     syms = search.symbols
-    rows = [['#', 'group', 'on', '-r spec', 'n', 'V(local)', 'bond', 'I_alpha/amu A^2', 'F/GHz', 'axis']]
+    rows = [['#', 'group', 'on', '-r spec', 'n', 'V (est.)', 'bond', 'I_alpha/amu A^2', 'F/GHz', 'axis']]
     for k, c in enumerate(search.candidates, 1):
-        v = f'{c.periodicity}' if c.local_periodicity == c.periodicity else f'{c.periodicity} (local {c.local_periodicity})'
         rows.append([str(k), c.group, f'{syms[c.frame_atom]}{c.frame_atom+base}', rotor_spec(syms, c.atoms, one_based),
-                     str(c.symmetry_number), v, c.bond, f'{c.i_alpha:.3f}', f'{c.F/1e3:.1f}', c.axis_definition])
+                     str(c.symmetry_number), str(c.periodicity), c.bond, f'{c.i_alpha:.3f}', f'{c.F/1e3:.1f}', c.axis_definition])
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     fmt = lambda r: '  '+'  '.join(x.ljust(w) for x, w in zip(r, widths)).rstrip()
     lines = [f'rotor candidates: {name} ({_fold_words(search.folds)}; atoms numbered from {base})']

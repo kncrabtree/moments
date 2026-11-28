@@ -32,10 +32,10 @@ def rotate(x, axis, point, angle):
     return point+v*c+np.cross(k, v)*s+np.outer(v @ k, k)*(1-c)
 
 
-def rotation_deviation(coords, symbols, atoms, axis, point, n):
+def rotation_deviation(coords, symbols, atoms, axis, point, n, angular_tol=ANGULAR_TOL, floor=AXIS_FLOOR):
     """(worst displacement in A, fits) of the best same-element pairing of `atoms` after a rotation
-    by 2 pi/n about the line. fits is True when every atom lands within max(ANGULAR_TOL times its
-    distance from the line, AXIS_FLOOR) of its partner; no such pairing gives (math.inf, False)."""
+    by 2 pi/n about the line. fits is True when every atom lands within max(angular_tol times its
+    distance from the line, floor) of its partner; no such pairing gives (math.inf, False)."""
     idx = list(atoms)
     x = coords[idx]
     y = rotate(x, axis, point, 2*math.pi/n)
@@ -57,7 +57,7 @@ def rotation_deviation(coords, symbols, atoms, axis, point, n):
             return math.inf, False
         used.add(bj)
         worst = max(worst, best)
-        if best > max(ANGULAR_TOL*r_perp[i], AXIS_FLOOR):
+        if best > max(angular_tol*r_perp[i], floor):
             fits = False
     return worst, fits
 
@@ -73,16 +73,17 @@ def attachment_on_axis(coords, attach, bond_axis, axis, point):
     return math.degrees(math.atan2(la.norm(np.cross(b, k)), abs(b @ k))) <= BOND_ANGLE_TOL
 
 
-def symmetry_number(coords, symbols, atoms, axis, point, bond_axis=None):
+def symmetry_number(coords, symbols, atoms, axis, point, bond_axis=None, angular_tol=ANGULAR_TOL, floor=AXIS_FLOOR):
     """(sigma, deviation): the largest n in FOLDS_TESTED whose rotation maps the group onto
     itself (see rotation_deviation), and its worst displacement (A); (1, 0.0) when there is none.
 
     bond_axis: the bond direction (frame toward the first atom) of a top. With it a fold of 2 or
-    more is accepted only when `attachment_on_axis` holds; without it the group is tested alone."""
+    more is accepted only when `attachment_on_axis` holds; without it the group is tested alone.
+    angular_tol and floor set the per-atom tolerance of rotation_deviation."""
     if bond_axis is not None and not attachment_on_axis(coords, atoms[0], bond_axis, axis, point):
         return 1, 0.0
     for n in FOLDS_TESTED:
-        dev, fits = rotation_deviation(coords, symbols, atoms, axis, point, n)
+        dev, fits = rotation_deviation(coords, symbols, atoms, axis, point, n, angular_tol, floor)
         if fits:
             return n, dev
     return 1, 0.0
