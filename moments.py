@@ -525,6 +525,18 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
 
 
     if rotor_atoms is not None:
+        #reject repeated and out-of-range indices before any use of the rotor atoms
+        rotor_counts = {}
+        for r in rotor_atoms:
+            rotor_counts[int(r)] = rotor_counts.get(int(r),0)+1
+        repeated = sorted(r for r,c in rotor_counts.items() if c > 1)
+        if repeated:
+            raise ValueError(f'Rotor atom indices must be unique; repeated: {repeated}')
+        for r in rotor_atoms:
+            if int(r) < 0 or int(r) >= len(pcoords):
+                raise ValueError(f'Rotor atom index out of range: {int(r)} (the molecule has {len(pcoords)} atoms, '
+                                 f'indexed from 0)')
+
         if not quiet:
             print(f'\nRotor atoms: {[ x.symbol+str(i) for x,i in zip(a[rotor_atoms],rotor_atoms)]}')
 
