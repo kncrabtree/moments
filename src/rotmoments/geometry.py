@@ -376,6 +376,41 @@ def _orca_frame(lines, a, au_header, path):
         tuple(dropped)
 
 
+def _warn_truncated(path, line, n, one_based, stacklevel):
+    """Warn that the geometry block at `line` ends the file unfinished and was
+    skipped, leaving `n` complete frames."""
+    rng = f'frames are {one_based}-{n - 1 + one_based}' if n else 'no complete frame remains'
+    warnings.warn(GeometryWarning(
+        f'{path}:{line}: incomplete geometry block at the end of the file was '
+        f'skipped; {rng}'), stacklevel=stacklevel)
+
+
+def _stated_isotope_warning(path, symbols, stated, one_based, program):
+    """Warn that a program output assigns isotopes, which are read only from -i.
+
+    `stated` is [(atom index, mass number or mass in u)] for the atoms of the
+    output whose isotope is not the most abundant one; an int is a mass number
+    and a float a mass that matches no isotope. The message shows the matching
+    `-i` specification.
+    """
+    if not stated:
+        return
+    parts, spec = [], []
+    for k, v in stated:
+        sym = symbols[k]
+        if isinstance(v, int):
+            parts.append(f'{v}{sym} to atom {k + one_based}')
+            spec.append(f'{k + one_based}-{v}')
+        else:
+            parts.append(f'a mass of {v:.5f} u, matching no isotope of {sym}, to atom '
+                         f'{k + one_based}')
+    msg = (f'{path}: the {program} output assigns {"; ".join(parts)}; rotmoments takes '
+           'isotopes only from -i or the input file, so the most abundant isotope is used')
+    if spec:
+        msg += f'; pass -i {",".join(spec)}'
+    warnings.warn(GeometryWarning(msg), stacklevel=4)
+
+
 def _read_orca_frames(path, units='angstrom', one_based=False):
     """Every geometry block of an ORCA output, isotopes left to the caller.
 
@@ -400,11 +435,7 @@ def _read_orca_frames(path, units='angstrom', one_based=False):
             if k + 1 < len(ang):
                 raise GeometryError(f'ANGSTROEM block at line {a + 1} is malformed or not '
                                     'followed by a complete A.U. block', path, a + 1)
-            n = len(frames)
-            rng = f'frames are {one_based}-{n - 1 + one_based}' if n else 'no complete frame remains'
-            warnings.warn(GeometryWarning(
-                f'{path}:{a + 1}: incomplete geometry block at the end of the file was '
-                f'skipped; {rng}'), stacklevel=3)
+            _warn_truncated(path, a + 1, len(frames), one_based, stacklevel=4)
             break
         frames.append(frame)
         starts.append(a)
@@ -429,7 +460,146 @@ def _read_orca_frames(path, units='angstrom', one_based=False):
     return out
 
 
-READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames}
+_CFOUR_QCOMP = 'Coordinates used in calculation (QCOMP)'
+_CFOUR_MASS_HEADER = ['Line', 'Symbol', 'AtNr', 'At.', 'Mass']
+_CFOUR_DONE = 'Convergence criterion satisfied.  Optimization completed.'
+_CFOUR_GHOST_MIN = 998
+_ISOTOPE_MASS_TOL = 1e-3
+
+
+def _cfour_frame(rows, path):
+    """(symbols, coords in bohr, dropped) of one QCOMP table.
+
+    Rows are `ZSYM AtNr x y z`. AtNr 0 is a Z-matrix dummy, 998 and 999 are the
+    ghosts GX and GH (no nucleus), and 1-118 is the element; the symbol column
+    is not consulted because CFOUR rewrites it in upper case.
+    """
+    syms, xyz, dropped = [], [], []
+    for idx, (ln, row) in enumerate(rows):
+        t = row.split()
+        try:
+            if len(t) != 5:
+                raise ValueError
+            z = int(t[1])
+            x = [float(v) for v in t[2:5]]
+        except ValueError:
+            raise GeometryError(f"expected 'symbol atomic-number x y z', got {row.strip()!r}",
+                                path, ln) from None
+        if z == 0 or z >= _CFOUR_GHOST_MIN:
+            dropped.append((idx, t[0]))
+            continue
+        try:
+            sym = parse_atom_token(str(z))[0]
+        except ValueError as e:
+            raise GeometryError(str(e), path, ln) from e
+        syms.append(sym)
+        xyz.append(x)
+    if not syms:
+        raise GeometryError('no atoms in the frame', path, rows[0][0] if rows else None)
+    return tuple(syms), np.asarray(xyz, dtype=np.float64).reshape(-1, 3), tuple(dropped)
+
+
+def _cfour_masses(lines):
+    """[(atomic number, mass)] of the first `Line Symbol AtNr At. Mass` table, one
+    row per Z-matrix line, or None."""
+    for i, ln in enumerate(lines):
+        if ln.split() == _CFOUR_MASS_HEADER:
+            out = []
+            for row in lines[i + 1:]:
+                t = row.split()
+                try:
+                    if len(t) != 4:
+                        raise ValueError
+                    out.append((int(t[2]), float(t[3])))
+                except ValueError:
+                    break
+            return out
+    return None
+
+
+def _nearest_isotope(sym, mass):
+    """Mass number of the isotope of `sym` within _ISOTOPE_MASS_TOL u of `mass`, or None."""
+    for a, iso in elements[sym]['isotopes'].items():
+        if abs(iso['mass'] - mass) < _ISOTOPE_MASS_TOL:
+            return a
+    return None
+
+
+def _cfour_stated_isotopes(masses, symbols, zs_rows):
+    """[(atom index, mass number or mass)] for the real atoms whose printed mass
+    is not the most abundant isotope's. `zs_rows` are the atomic numbers of the
+    QCOMP rows; the mass table has one row per Z-matrix line, dummies and
+    ghosts included, and is ignored if it describes another molecule."""
+    if masses is None or [z for z, _ in masses] != zs_rows:
+        return []
+    real = [m for z, m in masses if 0 < z < _CFOUR_GHOST_MIN]
+    stated = []
+    for k, (sym, mass) in enumerate(zip(symbols, real)):
+        mn = _nearest_isotope(sym, mass)
+        if mn is None:
+            stated.append((k, mass))
+        elif mn != elements[sym]['default']:
+            stated.append((k, mn))
+    return stated
+
+
+def _read_cfour_frames(path, units='angstrom', one_based=False):
+    """Every `Coordinates used in calculation (QCOMP)` table of a CFOUR output.
+
+    The table is in bohr, in CFOUR's computational frame; `converged_frame` is
+    the last frame before the final optimization-completed line, the geometry
+    at which the converged gradient was evaluated. Isotopes printed in the mass
+    table are not read (see _stated_isotope_warning).
+    """
+    try:
+        with open(path, 'r', errors='replace') as f:
+            lines = f.read().splitlines()
+    except OSError as e:
+        raise GeometryError(f'cannot read file ({e.strerror})', path) from e
+    heads = [i for i, ln in enumerate(lines) if ln.strip() == _CFOUR_QCOMP]
+    frames, starts, first_zs = [], [], None
+    for k, a in enumerate(heads):
+        stop = heads[k + 1] if k + 1 < len(heads) else len(lines)
+        rows, complete = _ruled_table(lines[:stop], a, path=path)
+        if not complete:
+            if k + 1 < len(heads):
+                raise GeometryError(f'QCOMP table at line {a + 1} is not closed by a dashed '
+                                    'rule', path, a + 1)
+            _warn_truncated(path, a + 1, len(frames), one_based, stacklevel=4)
+            break
+        frames.append(_cfour_frame(rows, path))
+        starts.append(a)
+        if first_zs is None:
+            first_zs = [int(r.split()[1]) for _, r in rows]
+    if not frames:
+        raise GeometryError(f'no geometry found (looked for {_CFOUR_QCOMP!r})', path)
+    text = '\n'.join(lines)
+    done = [i for i, ln in enumerate(lines) if _CFOUR_DONE in ln]
+    if ('Summary of Optimization Cycle' in text and not done) or '@GEOPT-F' in text:
+        warnings.warn(GeometryWarning(f'{path}: the geometry optimization did not finish'),
+                      stacklevel=3)
+    if 'Job has terminated with error flag' in text or 'The final electronic energy is' not in text:
+        warnings.warn(GeometryWarning(f'{path}: CFOUR did not terminate normally'), stacklevel=3)
+    _stated_isotope_warning(path, frames[0][0],
+                            _cfour_stated_isotopes(_cfour_masses(lines), frames[0][0], first_zs),
+                            one_based, 'CFOUR')
+    converged = None
+    if done:
+        before = [k for k, a in enumerate(starts) if a < done[-1]]
+        converged = before[-1] if before else None
+    title = next((ln.split(':', 1)[1].strip() for ln in lines
+                  if ln.strip().startswith('Job Title :')), '')
+    name = title or Path(path).stem
+    out = []
+    for k, (syms, coords, dropped) in enumerate(frames):
+        coords.flags.writeable = False
+        out.append(Geometry(syms, (None,) * len(syms), coords, 'bohr', name, str(path),
+                            'cfour', k, len(frames), dropped, converged))
+    return out
+
+
+READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames,
+           'cfour': _read_cfour_frames}
 # Program-output formats and the program named in messages about their numbering.
 PROGRAM_FORMATS = {'orca': 'ORCA', 'cfour': 'CFOUR', 'molden': "the Molden file",
                    'gaussian': 'Gaussian', 'fchk': 'Gaussian'}

@@ -1,0 +1,248 @@
+"""CFOUR output reader and its fixtures."""
+import importlib.util
+import subprocess
+import sys
+import warnings
+
+import numpy as np
+import pytest
+
+from conftest import DATA, ROOT
+from rotmoments import GeometryError, GeometryWarning, compute, read_csv, read_frames, read_geometry
+from rotmoments.tidy import to_record
+
+INPUTS = DATA / 'inputs'
+OPT = INPUTS / 'cfour-acetaldehyde-opt.out'
+JMOL = INPUTS / 'cfour-acetaldehyde.jmolplot'
+DUMMY = INPUTS / 'cfour-dummy-opt.out'
+GHOST = INPUTS / 'cfour-ghost.out'
+GHOST_JMOL = INPUTS / 'cfour-ghost.jmolplot'
+ISO = INPUTS / 'cfour-iso.out'
+FINDIF = INPUTS / 'cfour-findif.out'
+
+
+def constants(source, **kw):
+    v = to_record(compute(source, **kw)).values
+    return np.array([v['A'], v['B'], v['C']])
+
+
+def printed_mhz(path, nth):
+    """The nth (0-based) `Rotational constants (in MHz)` triple of a fixture, as A, B, C."""
+    lines = path.read_text().splitlines()
+    heads = [i for i, ln in enumerate(lines) if ln.strip().startswith('Rotational constants (in MHz)')]
+    return np.array(lines[heads[nth] + 1].split(), dtype=float)[::-1]
+
+
+def caught(fn, *args, **kw):
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter('always')
+        out = fn(*args, **kw)
+    return out, [str(x.message) for x in w if issubclass(x.category, GeometryWarning)]
+
+
+def test_opt_output_frames_and_converged_marker():
+    frames, msgs = caught(read_frames, OPT)
+    assert len(frames) == 11 and msgs == []
+    g, msgs = caught(read_geometry, OPT)
+    assert msgs == []
+    assert (g.format, g.units, g.frame, g.converged_frame, g.natoms) == ('cfour', 'bohr', 10, 10, 7)
+    assert g.name == 'acetaldehyde SCF/DZ opt Cs'
+    assert g.mass_numbers == (None,) * 7 and g.dropped == ()
+
+
+def test_default_frame_constants_follow_the_printed_ones():
+    # The constants printed before the last table belong to the geometry of
+    # the previous step; CFOUR's old conversion constants add about -7e-7.
+    ratio = constants(OPT) / printed_mhz(OPT, -1)
+    assert np.all(abs(ratio - 1) < 2e-6)
+
+
+def test_jmolplot_agrees_with_the_output_frame():
+    out, _ = caught(read_geometry, OPT)
+    jm, _ = caught(read_geometry, JMOL)
+    assert jm.symbols == out.symbols and jm.units == 'angstrom'
+    assert np.allclose(jm.coords, out.coords * 0.529177210544, rtol=0, atol=2e-7)
+    assert np.allclose(constants(JMOL), constants(OPT), rtol=5e-7, atol=0)
+
+
+def test_dummy_is_dropped_with_a_warning_and_constants_unchanged():
+    g, msgs = caught(read_geometry, DUMMY)
+    assert g.symbols == ('C', 'C', 'O', 'H', 'H', 'H', 'H')
+    assert g.dropped == ((3, 'X'),)
+    assert len(msgs) == 1 and 'X (atom 3)' in msgs[0] and "CFOUR's numbering" in msgs[0]
+    assert np.allclose(constants(DUMMY), constants(OPT), rtol=1e-7, atol=0)
+
+
+def test_ghost_is_dropped_from_the_output_and_jmolplot():
+    g, msgs = caught(read_geometry, GHOST)
+    assert g.symbols == ('C', 'C', 'O', 'H', 'H', 'H', 'H')
+    assert g.dropped == ((7, 'GH'),)
+    assert len(msgs) == 1 and 'GH (atom 7)' in msgs[0]
+    j, msgs = caught(read_geometry, GHOST_JMOL)
+    assert j.symbols == g.symbols and any('GH' in m for m in msgs)
+    assert np.allclose(j.coords, g.coords * 0.529177210544, rtol=0, atol=2e-7)
+    # Same Z-matrix geometry as the finite-difference reference job.
+    assert np.allclose(constants(GHOST), constants(FINDIF), rtol=1e-7, atol=0)
+
+
+def test_stated_isotopes_are_ignored_with_a_matching_i_spec():
+    g, msgs = caught(read_geometry, ISO)
+    assert g.mass_numbers == (None,) * 7
+    assert len(msgs) == 1
+    assert '13C to atom 1' in msgs[0] and '2H to atom 3' in msgs[0] and '-i 1-13,3-2' in msgs[0]
+    ratio = constants(ISO, isotopes={1: 13, 3: 2}) / printed_mhz(ISO, 0)
+    assert np.all(abs(ratio - 1) < 2e-6)
+    _, msgs = caught(read_geometry, ISO, one_based=True)
+    assert '-i 2-13,4-2' in msgs[0] and '13C to atom 2' in msgs[0]
+
+
+def test_default_isotopes_do_not_warn():
+    _, msgs = caught(read_geometry, OPT)
+    assert msgs == []
+
+
+def test_mass_matching_no_isotope_is_reported_without_a_suggestion(tmp_path):
+    p = tmp_path / 'm.out'
+    p.write_text(ISO.read_text().replace('13.00335', '12.50000'))
+    _, msgs = caught(read_geometry, p)
+    assert 'a mass of 12.50000 u, matching no isotope of C, to atom 1' in msgs[0]
+    assert '-i 3-2' in msgs[0] and '1-13' not in msgs[0]
+
+
+def test_findif_output_has_one_frame():
+    frames, msgs = caught(read_frames, FINDIF)
+    assert len(frames) == 1 and msgs == []
+
+
+def test_job_title_else_stem(tmp_path):
+    p = tmp_path / 'out'
+    p.write_text('\n'.join(ln for ln in OPT.read_text().splitlines()
+                           if not ln.strip().startswith('Job Title')) + '\n')
+    assert read_geometry(p).name == 'out'
+    p.write_text(OPT.read_text().replace('acetaldehyde SCF/DZ opt Cs', ''))
+    assert read_geometry(p).name == 'out'
+
+
+def test_missing_completion_marker_warns_that_the_optimization_did_not_finish(tmp_path):
+    p = tmp_path / 'u.out'
+    p.write_text('\n'.join(ln for ln in OPT.read_text().splitlines()
+                           if 'Convergence criterion satisfied' not in ln) + '\n')
+    g, msgs = caught(read_geometry, p)
+    assert any('optimization did not finish' in m for m in msgs)
+    assert g.converged_frame is None
+
+
+def test_error_flag_warns_that_cfour_did_not_terminate_normally(tmp_path):
+    p = tmp_path / 'e.out'
+    p.write_text(OPT.read_text() + '  Job has terminated with error flag\n')
+    _, msgs = caught(read_geometry, p)
+    assert any('did not terminate normally' in m for m in msgs)
+    p.write_text('\n'.join(ln for ln in OPT.read_text().splitlines()
+                           if 'The final electronic energy' not in ln) + '\n')
+    _, msgs = caught(read_geometry, p)
+    assert any('did not terminate normally' in m for m in msgs)
+
+
+def test_truncated_last_table_is_skipped_and_a_middle_one_raises(tmp_path):
+    lines = OPT.read_text().splitlines()
+    heads = [i for i, ln in enumerate(lines) if 'QCOMP' in ln]
+    p = tmp_path / 'cut.out'
+    p.write_text('\n'.join(lines[:heads[-1] + 6]) + '\n')
+    frames, msgs = caught(read_frames, p)
+    assert len(frames) == 10
+    assert any('incomplete geometry block' in m and 'frames are 0-9' in m for m in msgs)
+    bad = lines[:heads[3] + 6] + lines[heads[4]:]
+    p.write_text('\n'.join(bad) + '\n')
+    with pytest.raises(GeometryError, match='not closed by a dashed rule'):
+        read_frames(p)
+
+
+def test_unknown_atomic_number_raises_with_its_line(tmp_path):
+    p = tmp_path / 'z.out'
+    lines = ISO.read_text().splitlines()
+    k = next(i for i, ln in enumerate(lines) if ln.split()[:2] == ['O', '8'] and len(ln.split()) == 5)
+    lines[k] = lines[k].replace(' 8 ', '500')
+    p.write_text('\n'.join(lines) + '\n')
+    with pytest.raises(GeometryError, match=rf'z\.out:{k + 1}: atomic number 500'):
+        read_frames(p)
+
+
+def test_malformed_row_raises(tmp_path):
+    p = tmp_path / 'r.out'
+    lines = ISO.read_text().splitlines()
+    k = next(i for i, ln in enumerate(lines) if ln.split()[:2] == ['O', '8'] and len(ln.split()) == 5)
+    lines[k] = ' '.join(lines[k].split()[:4])
+    p.write_text('\n'.join(lines) + '\n')
+    with pytest.raises(GeometryError, match='expected'):
+        read_frames(p)
+
+
+def test_no_qcomp_table_raises(tmp_path):
+    p = tmp_path / 'n.out'
+    p.write_text('     * CFOUR Coupled-Cluster techniques for Computational Chemistry *\n')
+    with pytest.raises(GeometryError, match='no geometry found'):
+        read_frames(p, input_format='cfour')
+
+
+def test_bohr_flag_is_rejected():
+    with pytest.raises(ValueError, match='applies only to xyz'):
+        read_geometry(OPT, units='bohr')
+
+
+@pytest.mark.parametrize('path', [OPT, DUMMY, GHOST, ISO, FINDIF])
+def test_detected_by_content(path):
+    from rotmoments.geometry import detect_format
+    assert detect_format(path) == 'cfour'
+    assert detect_format(JMOL) == 'xyz'
+
+
+def test_cfour_output_named_log_or_out_is_detected(tmp_path):
+    from rotmoments.geometry import detect_format
+    for name in ('x.log', 'x.out', 'out'):
+        (tmp_path / name).write_text(OPT.read_text())
+        assert detect_format(tmp_path / name) == 'cfour'
+
+
+def test_cli_end_to_end(tmp_path):
+    p = tmp_path / 'acet.out'
+    p.write_text(OPT.read_text())
+    proc = subprocess.run([sys.executable, str(ROOT / 'moments.py'), str(p), '-r', '1,4,5,6',
+                           '-s', '-q'], cwd=tmp_path, capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    table = read_csv(tmp_path / 'acet-moments.csv')
+    assert table.metadata['input_format'] == 'cfour'
+    assert table.metadata['input_frame'] == 10
+    assert abs(table.values['A'] / constants(p)[0] - 1) < 1e-12
+    assert 'rotor1.F0' in table.values
+
+
+def load_trim():
+    spec = importlib.util.spec_from_file_location('trim', ROOT / 'tools' / 'fixtures' / 'trim.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_trim_keeps_only_allowlisted_cfour_lines(tmp_path):
+    trim = load_trim()
+    src = tmp_path / 'src.out'
+    src.write_text('\n'.join([
+        '  Host name: somebox.example.org',
+        '  --invoking executable-- /home/someone/cfour/bin/xjoda',
+        'some other line',
+    ] + OPT.read_text().splitlines()) + '\n')
+    dst = tmp_path / 'dst.out'
+    assert trim.main([str(src), str(dst), '--format', 'cfour', '--blocks', '0,-1']) == 0
+    text = dst.read_text()
+    assert 'Host' not in text and 'some other line' not in text and '/home' not in text
+    assert text.count('(QCOMP)') == 2
+    assert 'Job Title : acetaldehyde SCF/DZ opt Cs' in text
+    assert 'Convergence criterion satisfied' in text
+    frames, _ = caught(read_frames, dst)
+    assert len(frames) == 2
+
+
+def test_trim_refuses_a_leaking_cfour_line():
+    trim = load_trim()
+    with pytest.raises(SystemExit, match='still contains'):
+        trim.check_clean(['   Job Title : run in /home/someone/job/dir'])

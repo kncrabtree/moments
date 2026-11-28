@@ -1,0 +1,58 @@
+     * CFOUR Coupled-Cluster techniques for Computational Chemistry *
+   Job Title : acetaldehyde SCF/DZ opt with dummy
+Line Symbol    AtNr   At. Mass
+  1  C          6    12.00000
+  2  C          6    12.00000
+  3  O          8    15.99491
+  4  X          0     0.00000
+  5  H          1     1.00783
+  6  H          1     1.00783
+  7  H          1     1.00783
+  8  H          1     1.00783
+   Summary of Optimization Cycle:
+   Summary of Optimization Cycle:
+   Summary of Optimization Cycle:
+   Summary of Optimization Cycle:
+   Summary of Optimization Cycle:
+   Summary of Optimization Cycle:
+   Summary of Optimization Cycle:
+   Summary of Optimization Cycle:
+   Summary of Optimization Cycle:
+   Rotational constants (in MHz):
+       9058.0702099857         10097.9047722059         57248.1169579341
+ ----------------------------------------------------------------
+         Coordinates used in calculation (QCOMP)
+ ----------------------------------------------------------------
+ Z-matrix   Atomic            Coordinates (in bohr)
+  Symbol    Number           X              Y              Z
+ ----------------------------------------------------------------
+     C         6         0.22963160     0.80251350     0.00000000
+     C         6        -2.38475642    -0.31270966    -0.00000000
+     O         8         2.17101833    -0.44086846    -0.00000000
+     X         0         0.22963160     0.80251350    -1.88972652
+     H         1         0.33598663     2.85561272     0.00000000
+     H         1        -2.30209373    -2.35133677    -0.00000000
+     H         1        -3.41441362     0.33030807     1.65246152
+     H         1        -3.41441362     0.33030807    -1.65246152
+ ----------------------------------------------------------------
+   Summary of Optimization Cycle:
+   Rotational constants (in MHz):
+       9058.0410263855         10097.8672155933         57248.1109289263
+ ----------------------------------------------------------------
+         Coordinates used in calculation (QCOMP)
+ ----------------------------------------------------------------
+ Z-matrix   Atomic            Coordinates (in bohr)
+  Symbol    Number           X              Y              Z
+ ----------------------------------------------------------------
+     C         6         0.22963395     0.80251084    -0.00000000
+     C         6        -2.38476253    -0.31270948     0.00000000
+     O         8         2.17102201    -0.44086810     0.00000000
+     X         0         0.22963395     0.80251084    -1.88972652
+     H         1         0.33598515     2.85561660    -0.00000000
+     H         1        -2.30211530    -2.35133905     0.00000000
+     H         1        -3.41440887     0.33031914     1.65246348
+     H         1        -3.41440887     0.33031914    -1.65246348
+ ----------------------------------------------------------------
+   Summary of Optimization Cycle:
+   Convergence criterion satisfied.  Optimization completed.
+  The final electronic energy is      -152.869538878601475 a.u.
