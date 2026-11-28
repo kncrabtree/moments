@@ -58,7 +58,14 @@ moments.py -h                                                       # full optio
   - The `auto` representation puts z nearest ρ, because XIAM's predictions depend on the representation under its default `woods 33`.
   - Barrier, distortion and spin terms are never written.
   - A warning line appears when the rho model angle exceeds `SYMMETRIC_TOP_TOL`.
-  - CLI: `--xiam`, `--xiam-out PATH` (`-` = stdout), `--xiam-rep` and `--xiam-kinetics`.
+  - Two rotors give a pair block.
+    - Model mode writes F0_n, delta_n and epsil_n for both tops and no F12, so XIAM derives it.
+    - Exact mode writes F_n, rho_n, beta_n, gamma_n and F12 = `coupling.F.1.2`.
+  - Three or more rotors raise unless `tops=(i, j)` selects a pair: 1-based rotor numbers, top order is the selection order, and the other rotors are frozen in the frame. That gives the same result as a calculation that lists only the pair.
+  - The `auto` representation for a pair maximizes the smaller |ρ_z|/|ρ| of the two tops.
+  - When top 1 lies on z, a header line says to add `adjf 16` to block 2. Without it, XIAM silently drops top 2's angles.
+  - Top order sets the sign of F12 and the labels of the (1,1) and (1,−1) EE species.
+  - CLI: `--xiam`, `--xiam-out PATH` (`-` = stdout), `--xiam-rep`, `--xiam-kinetics` and `--xiam-tops i,j`.
   - The optional XIAM integration tests run when `ROTMOMENTS_XIAM` names a XIAM binary.
 - `report.py`: `print_result` (the single-calculation report, which also shows cm⁻¹ and GHz) and `print_batch_table`.
   - One rotor keeps the "Rotor atoms:" layout byte for byte.
