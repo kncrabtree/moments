@@ -1,6 +1,7 @@
 """Command-line interface (rotmoments / moments)."""
 import argparse
 import dataclasses
+import re
 import sys
 import warnings
 from pathlib import Path
@@ -15,7 +16,7 @@ from .selection import SelectionError, atom_label, resolve_atoms, resolve_isotop
 from .tidy import REPRESENTATIONS, batch_table, isotopologue_label, output_paths, to_json, write_csv
 from .elements import Atom, IsotopeWarning
 from .plot import FORMATS, split_plot_name
-from .render import DEFAULT_OVERLAYS, LABEL_MODES, LAYOUTS, PRESETS, parse_overlays
+from .render import DEFAULT_OVERLAYS, LABEL_MODES, LAYOUTS, PRESETS, SHADINGS, parse_overlays
 
 
 def close_figures(figs):
@@ -79,6 +80,20 @@ def erham_iscd(text):
     return value
 
 
+def join_negative_view(argv):
+    """argv with a space-separated '--oblique-view -30,25' joined into one '--oblique-view=-30,25'
+    token: argparse would otherwise read the negative azimuth as an option."""
+    out, i = [], 0
+    while i < len(argv):
+        if argv[i] == '--oblique-view' and i + 1 < len(argv) and re.match(r'-[\d.]', argv[i + 1]):
+            out.append(f'{argv[i]}={argv[i + 1]}')
+            i += 2
+        else:
+            out.append(argv[i])
+            i += 1
+    return out
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='Moments Calculator',description='Computes rotational constants and optionally internal rotation constants from xyz coordinates.',epilog='For additional documentation, see https://github.com/kncrabtree/moments.\nAuthor: Kyle N. Crabtree, kncrabtree@ucdavis.edu')
 
@@ -104,8 +119,10 @@ def main(argv=None):
     plot_group.add_argument('--dpi',dest='dpi',type=int,help='Resolution of PNG plots. Default: 300')
     plot_group.add_argument('--transparent',dest='transparent',action='store_true',help='Transparent plot background')
     plot_group.add_argument('--plot-preset',dest='plot_preset',choices=list(PRESETS),help='Figure width and font sizes: single (3.37 in), double (7 in) or screen (11 in). Default: double')
-    plot_group.add_argument('--plot-layout',dest='plot_layout',choices=list(LAYOUTS),help='row: the ab, ac and bc panels in one figure, written to {base}-planes (default); grid: third-angle arrangement with the oblique view in the fourth cell; separate: {base}-ab, {base}-ac and {base}-bc')
-    plot_group.add_argument('--oblique',dest='oblique',nargs='?',const='auto',metavar='AZ,EL',help='Also write an oblique view to {base}-oblique. Without a value, the view with the least overlap; AZ,EL (degrees) turns the ab view; write a negative azimuth as --oblique=-30,25')
+    plot_group.add_argument('--plot-layout',dest='plot_layout',choices=list(LAYOUTS),help='row: the ab, ac and bc panels in one figure, written to {base}-planes; grid: third-angle arrangement with the oblique view in the fourth cell (not with -3d); separate: {base}-ab, {base}-ac and {base}-bc on one scale. Default: row, or grid for an elongated molecule whose row panels would be very flat')
+    plot_group.add_argument('--plot-shading',dest='plot_shading',choices=list(SHADINGS),help='flat: element colors with outlines (default); layers or highlight: shaded balls and sticks lit from the upper left')
+    plot_group.add_argument('--oblique',dest='oblique',action='store_true',default=None,help='Also write an oblique view to {base}-oblique, in the view with the least overlap')
+    plot_group.add_argument('--oblique-view',dest='oblique_view',metavar='AZ,EL',help='Also write an oblique view to {base}-oblique, the ab view turned by AZ about the screen y axis, then by EL about the screen x axis (degrees). A negative azimuth may be written with a space or an equals sign: --oblique-view -30,25')
     plot_group.add_argument('--plot-labels',dest='plot_labels',choices=list(LABEL_MODES),help='Atom labels: auto (crowded labels dropped, every atom labeled in at least one panel; default), all, inside (on the ball) or none')
     plot_group.add_argument('--plot-overlays',dest='plot_overlays',metavar='LIST',help='Comma-separated overlays from principal, axis, rho, com (rotor center of mass) and angles (line angles in the legend), or none. Default: principal,axis,rho')
     opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of the csv output file for a batch calculation; the json file is written beside it. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
@@ -141,7 +158,7 @@ def main(argv=None):
     isogroup.add_argument('-c','--combo-subs',dest='combosubs',help='Perform calculation for parent and every combination of the indicated substitutions. The format is the same as for --isotopes, with the exception that the same atom may apper multiple times. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atom 0 is C, atom 1 is D, and atom 2 is S. Passing -c 0-13,1-2,2-33,2-34 will perform the calculations 12-1-32 (parent), 13-1-32, 12-2-32, 12-1-33, 12-1-34, 13-2-32, 13-1-33, 13-1-34, 12-2-33, 12-2-34, 13-2-33, and 13-2-34.')
 
 
-    args = parser.parse_args(argv)
+    args = parser.parse_args(join_negative_view(sys.argv[1:] if argv is None else list(argv)))
 
     formats = tuple(x.strip() for x in args.formats.split(','))
     if not formats or set(formats) - {'csv','json'}:
@@ -183,10 +200,12 @@ def main(argv=None):
             parser.error('--erham-n must be a positive integer')
 
     #plot options are checked before any calculation
-    plot_given = [n for n in ('plot_format','dpi','plot_preset','plot_layout','oblique','plot_labels','plot_overlays')
-                  if getattr(args,n) is not None]
+    plot_given = [n for n in ('plot_format','dpi','plot_preset','plot_layout','plot_shading','oblique','oblique_view',
+                              'plot_labels','plot_overlays') if getattr(args,n) is not None]
     if args.transparent:
         plot_given.append('transparent')
+    if args.plot3d and args.plot_layout == 'grid':
+        parser.error('--plot-layout grid needs exact plane views and cannot be combined with -3d')
     if args.noplots and plot_given:
         parser.error('plot options are not allowed with -s: '+', '.join('--'+n.replace('_','-') for n in plot_given))
     plotfile,ext_format = split_plot_name(args.plotfile) if args.plotfile else (None,None)
@@ -195,18 +214,19 @@ def main(argv=None):
         bad = [x for x in plot_formats if x not in FORMATS]
         if bad:
             parser.error(f'--plot-format: unknown format {bad[0]!r}; choose from {", ".join(FORMATS)}')
+        if ext_format is not None and ext_format not in plot_formats:
+            parser.error(f'-p {args.plotfile} names the {ext_format} format but --plot-format asks for '
+                         f'{",".join(plot_formats)}')
     else:
         plot_formats = (ext_format or 'png',)
-    oblique = False
-    if args.oblique == 'auto':
-        oblique = True
-    elif args.oblique is not None:
+    oblique = bool(args.oblique)
+    if args.oblique_view is not None:
         try:
-            oblique = tuple(float(x) for x in args.oblique.split(','))
+            oblique = tuple(float(x) for x in args.oblique_view.split(','))
             if len(oblique) != 2:
                 raise ValueError
         except ValueError:
-            parser.error(f'--oblique: expected AZ,EL in degrees, not {args.oblique!r}')
+            parser.error(f'--oblique-view: expected AZ,EL in degrees, not {args.oblique_view!r}')
     if args.dpi is not None and args.dpi < 1:
         parser.error('--dpi must be a positive integer')
     try:
@@ -217,7 +237,7 @@ def main(argv=None):
                    plot_formats=plot_formats,plot_preset=args.plot_preset or 'double',
                    plot_labels=args.plot_labels or 'auto',plot_overlays=plot_overlays,
                    plot_index_base=int(bool(args.one_based)),plot_dpi=args.dpi or 300,
-                   plot_transparent=args.transparent)
+                   plot_transparent=args.transparent,plot_shading=args.plot_shading or 'flat')
 
     frame = args.frame
     if args.one_based and frame is not None and frame >= 0:
@@ -275,6 +295,13 @@ def main(argv=None):
                      'give it once for all rotors, or once per rotor')
 
     batch_mode = args.autosubs is not None or args.manualsubs is not None or args.explicitsubs is not None or args.combosubs is not None or args.thresholdsubs is not None
+
+    if batch_mode and args.boutfolder is None and not args.noplots:
+        ignored = ['--'+n.replace('_','-') for n in plot_given]
+        ignored += (['-3d'] if args.plot3d else []) + (['-p'] if args.plotfile else [])
+        if ignored:
+            print(f'warning: plot options have no effect in a batch run without --batch-folder: '
+                  f'{", ".join(ignored)}',file=sys.stderr)
 
     isotopes = None
     if args.isotopes is not None:

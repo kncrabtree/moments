@@ -530,7 +530,7 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
                   input_format=geometry.format,input_frame=int(geometry.frame),coupling=coupling)
 
 
-def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False):
+def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False,plot_shading='flat'):
     """
     Computes spectroscopic parameters from atomic coordinates
     with any number of internal rotors.
@@ -571,9 +571,12 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         If provided, the output plot files will be named [plotfile]-planes.png,
         [plotfile]-ab.png etc, and [plotfile]-oblique.png
     plot_layout : str
-        'row' (default): ab, ac and bc panels in one figure; 'grid':
-        third-angle arrangement with the oblique view in the fourth cell;
-        'separate': one figure per panel
+        'row': ab, ac and bc panels in one figure; 'grid': third-angle
+        arrangement with the oblique view in the fourth cell; 'separate': one
+        figure per panel on a common scale. Default: 'row', or 'grid' for an
+        elongated molecule whose row panels would be very flat
+    plot_shading : str
+        'flat' (default; element colors with outlines), 'layers' or 'highlight'
     plot_oblique : bool or (azim, elev)
         Also draw an oblique view: the automatic one for True, else the ab
         view turned by azim and elev (degrees)
@@ -649,7 +652,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     figs,axes = [],[]
     if not noplots:
         figs,axes = plot_result(result,plot3d,layout=plot_layout,oblique=plot_oblique,preset=plot_preset,
-                                labels=plot_labels,index_base=plot_index_base,overlays=plot_overlays)
+                                labels=plot_labels,index_base=plot_index_base,overlays=plot_overlays,shading=plot_shading)
     df = to_table(result)
 
     if not noplots:

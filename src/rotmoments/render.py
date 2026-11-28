@@ -8,6 +8,7 @@ projection is orthographic, so lengths in the screen plane are true angstrom
 and one scale serves every panel of a figure. matplotlib is not imported here;
 plot.py draws what this module computes.
 """
+import re
 from collections import namedtuple
 
 import numpy as np
@@ -25,19 +26,30 @@ SHADE_LAYERS = 9            # discs of the layered sphere shading
 PAD = 0.35                  # angstrom of margin around the drawn atoms
 LABEL_PAD = 0.55            # extra margin that holds labels placed beside the balls
 MIN_AXIS_ANGLE = 20.0       # degrees: the automatic oblique view keeps this far from a, b and c
-SPOKE_LABEL_OFFSET = 0.22   # angstrom between a spoke's + end and its label
-LIGHT = np.array([-0.45, 0.55])   # screen direction the light comes from (upper left)
+SPOKE_LABEL_OFFSETS = (0.22, 0.42, 0.62)   # angstrom candidates between a spoke's + end and its label
+#the 3D direction the light comes from (screen x right, y up, z toward the viewer): upper left,
+#in front of the molecule. LIGHT is its screen projection, the offset direction of ball highlights
+LIGHT3 = np.array([-0.45, 0.55, 0.70]) / np.linalg.norm([-0.45, 0.55, 0.70])
+LIGHT = LIGHT3[:2]
 COINCIDENT_TOL = 0.12       # angstrom: atoms closer than this in projection share a label
 
 OVERLAYS = ('principal', 'axis', 'rho', 'com', 'angles')
 DEFAULT_OVERLAYS = ('principal', 'axis', 'rho')
 LABEL_MODES = ('auto', 'all', 'inside', 'none')
 LAYOUTS = ('row', 'grid', 'separate')
+SHADINGS = ('flat', 'layers', 'highlight')
+#lw: overlay line width, edge: outline width of balls and sticks (points)
 PRESETS = {
-    'single': dict(width=3.37, font=7.0, lw=0.9),
-    'double': dict(width=7.0, font=8.0, lw=1.1),
-    'screen': dict(width=11.0, font=11.0, lw=1.6),
+    'single': dict(width=3.37, font=7.0, lw=0.9, edge=0.3),
+    'double': dict(width=7.0, font=8.0, lw=1.1, edge=0.4),
+    'screen': dict(width=11.0, font=11.0, lw=1.6, edge=0.6),
 }
+EDGE_DARKEN = 0.45          # outline color = this fraction of the fill color
+ROW_MIN_ASPECT = 0.12       # the default row layout becomes the grid when its tallest panel is
+                            # shorter than this fraction of the figure width
+FORCE_LABEL_COST = 24.0     # an atom unlabeled in every panel is labeled in its cheapest panel only
+                            # when that placement costs at most this much
+OVERLAY_REACH = 1.0         # overlay lines are computed this many panel spans beyond the limits
 MIN_LABEL_FONT = 6.0        # points: smallest label size; crowded labels are dropped instead
 LABEL_DROP_COST = 1.0       # a label whose best placement costs more is dropped from the panel
 
@@ -106,7 +118,8 @@ def auto_view(pcoords, radii, bonds, min_axis_angle=MIN_AXIS_ANGLE, ngrid=4000):
     sum_nonbonded max(0, 1.3 - d_proj/(r_i+r_j))^2 + 2 sum_bonded max(0, 0.6 - d_proj/L)^2.
     It uses only the principal-axis geometry and pair-symmetric terms, so atom
     order and input orientation do not enter; scores are rounded before the
-    argmin so round-off cannot reorder ties."""
+    argmin so round-off cannot reorder ties, and tied scores go to the direction
+    farthest from all three axes (smallest largest component)."""
     k = np.arange(ngrid) + 0.5
     phi = np.arccos(1 - 2 * k / ngrid)
     th = np.pi * (1 + 5 ** 0.5) * k
@@ -122,7 +135,8 @@ def auto_view(pcoords, radii, bonds, min_axis_angle=MIN_AXIS_ANGLE, ngrid=4000):
     over = np.where(~bonded, np.maximum(0, 1.3 - proj / rsum), 0) ** 2
     fore = np.where(bonded, np.maximum(0, 0.6 - proj / length), 0) ** 2
     score = np.round(over.sum(1) + 2 * fore.sum(1), 10)
-    return view_from_direction(dirs[np.argmin(score)])
+    near = np.round(np.abs(dirs).max(1), 10)
+    return view_from_direction(dirs[np.lexsort((near, score))[0]])
 
 
 # ------------------------------------------------------------------ the scene
@@ -213,25 +227,34 @@ class Scene:
         return (xy - self.r[:, None]).min(0) - pad, (xy + self.r[:, None]).max(0) + pad
 
 
-def highlight_normal(p, q):
-    """Unit screen normal of the 2D stick p-q on the lit side. The sign is set by the light
-    direction, not by the order of p and q, so both halves of a bond and every bond of a
-    figure are lit from the same side. None for a zero-length stick."""
-    d = np.asarray(q, float)[:2] - np.asarray(p, float)[:2]
-    ln = np.hypot(*d)
-    if ln < 1e-9:
+def stick_shine(p, q):
+    """Lit-side offset of the stick p-q, both (x, y, depth) screen points of the 3D axis.
+    Returns (n, shine): the unit screen normal n of the stick and the offset of the stripe
+    center from the stick axis in units of the stick radius, as a 2D vector. With t the unit
+    3D axis and Lp = L3 - (L3.t) t the light component perpendicular to it, the lit line of the
+    cylinder lies along Lp/|Lp|; its screen offset is that vector's component along n, so the
+    result does not depend on which end is p or on the sign of n, and varies continuously with
+    the stick direction. A stick along the light has no lit side (shine = 0). None for a stick
+    along the view direction, which is hidden end-on."""
+    d = np.asarray(q, float) - np.asarray(p, float)
+    ln = np.linalg.norm(d)
+    if ln < 1e-9 or np.hypot(d[0], d[1]) < 1e-9 * ln:
         return None
-    n = np.array([-d[1], d[0]]) / ln
-    dot = n @ LIGHT
-    if abs(dot) < 1e-12:
-        dot = n[0] + n[1] * 1e-3      # a stick along the light direction: still order independent
-    return n if dot > 0 else -n
+    t = d / ln
+    n = np.array([-t[1], t[0]]) / np.hypot(t[0], t[1])
+    lp = LIGHT3 - (LIGHT3 @ t) * t
+    norm = np.linalg.norm(lp)
+    if norm < 1e-9:
+        return n, np.zeros(2)
+    s = (lp[:2] @ n) / norm
+    return n, s * n
 
 
 def principal_spokes(scene, pcoords, radii):
     """Spokes through the center of mass along a, b and c, for views that show no frame.
     Returns (ends, labels): ends (3, 2, 3) are the -end and +end of each spoke in screen
-    coordinates with depth, labels (3, 2) the label positions just beyond the + ends."""
+    coordinates with depth, labels (3, len(SPOKE_LABEL_OFFSETS), 2) the candidate label
+    positions beyond the + ends."""
     ends = np.empty((3, 2, 3))
     for k in range(3):
         ext = max(np.abs(pcoords[:, k]).max() + radii.max() + 0.4, 1.2)
@@ -239,18 +262,57 @@ def principal_spokes(scene, pcoords, radii):
         ends[k, 1] = scene.R[:, k] * ext
     away = ends[:, 1, :2] - ends[:, 0, :2]
     away /= np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-9)
-    return ends, ends[:, 1, :2] + SPOKE_LABEL_OFFSET * away
+    offs = np.array(SPOKE_LABEL_OFFSETS)
+    return ends, ends[:, 1, None, :2] + offs[None, :, None] * away[:, None, :]
 
 
 def spoke_extent(scene, pcoords, radii, pad):
-    """(lo, hi) of the screen balls and the spoke labels of a frameless view."""
+    """(lo, hi) of the screen balls and the spokes of a frameless view, with room for the
+    farthest candidate label position."""
     lo, hi = scene.extent(pad)
     ends, lab = principal_spokes(scene, pcoords, radii)
     for k in range(3):
-        for p in (ends[k, 0, :2], ends[k, 1, :2], lab[k]):
+        for p in (ends[k, 0, :2], ends[k, 1, :2]):
             lo = np.minimum(lo, p - 0.45)
             hi = np.maximum(hi, p + 0.45)
+        lo = np.minimum(lo, lab[k, -1] - 0.2)
+        hi = np.maximum(hi, lab[k, -1] + 0.2)
     return lo, hi
+
+
+def spoke_labels(scene, ends, candidates, k, fontsize, xlim, ylim):
+    """Choose a position for each spoke label among its candidates (screen angstrom): the one
+    whose box (an em-wide, 1.05 em tall estimate in points, k points per angstrom) overlaps
+    the fewest balls and sticks, leaves the axes least and clashes least with the other spoke
+    labels already chosen, the nearest candidate winning ties. Returns (positions (3, 2) in
+    angstrom, boxes [(center, w, h)] in points) for the placement of the atom labels."""
+    w = h = fontsize * 1.05
+    probe = np.array([[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0, 0]]) * [w, h]
+    xy, rad = scene.s[:, :2] * k, scene.r * k
+    sa, sb = scene.hb_start[:, :2] * k, scene.hb_end[:, :2] * k
+    sab = sb - sa
+    sl2 = np.maximum((sab ** 2).sum(1), 1e-9)
+    lo, hi = np.array([xlim[0], ylim[0]]) * k, np.array([xlim[1], ylim[1]]) * k
+    pos, boxes = np.empty((3, 2)), []
+    for a in range(3):
+        c = candidates[a] * k                                            # (m, 2)
+        pts = c[:, None, :] + probe[None]                                # (m, 5, 2)
+        cost = W_BALL * (np.linalg.norm(pts[:, :, None] - xy[None, None], axis=3) < rad + 0.5).sum((1, 2))
+        if len(sa):
+            rel = pts[:, :, None] - sa[None, None]
+            t = np.clip((rel * sab).sum(3) / sl2, 0, 1)
+            dist = np.linalg.norm(rel - t[..., None] * sab, axis=3)
+            cost = cost + W_STICK * (dist < STICK_RADIUS * k + 0.5).sum((1, 2))
+        for bc, bw, bh in boxes:
+            ox = np.maximum(0, np.minimum(c[:, 0] + w / 2, bc[0] + bw / 2) - np.maximum(c[:, 0] - w / 2, bc[0] - bw / 2))
+            oy = np.maximum(0, np.minimum(c[:, 1] + h / 2, bc[1] + bh / 2) - np.maximum(c[:, 1] - h / 2, bc[1] - bh / 2))
+            cost = cost + W_LABEL * ox * oy / (w * h)
+        outside = np.any(c - [w / 2, h / 2] < lo, axis=1) | np.any(c + [w / 2, h / 2] > hi, axis=1)
+        cost = cost + W_OUT * outside
+        best = int(np.argmin(np.round(cost, 9)))
+        pos[a] = candidates[a][best]
+        boxes.append((c[best], w, h))
+    return pos, boxes
 
 
 def _clip(scene, point, direction, xlim, ylim):
@@ -301,9 +363,18 @@ def line_runs(scene, point, direction, xlim, ylim, step=0.01):
     return [(pts[run, :2], bool(hid[run[0]])) for run in np.split(np.arange(len(t)), edges) if len(run) >= 2]
 
 
-def tick_step(span):
-    """Tick spacing in angstrom: 1, or 2 when the largest panel span exceeds 9."""
-    return 1.0 if span <= 9 else 2.0
+def tick_bins(inches, labelsize):
+    """Largest number of tick intervals of an axis `inches` long that keeps tick labels of
+    `labelsize` points about three label heights apart; at least 2."""
+    return max(2, int(inches * 72 / (3 * labelsize)))
+
+
+def widen(xlim, ylim, reach=OVERLAY_REACH):
+    """Panel limits widened by reach spans on every side. Overlay lines are computed over this
+    extent and clipped by the axes, so they survive a later change of the axis limits."""
+    (x0, x1), (y0, y1) = xlim, ylim
+    dx, dy = reach * (x1 - x0), reach * (y1 - y0)
+    return (x0 - dx, x1 + dx), (y0 - dy, y1 + dy)
 
 
 # --------------------------------------------------------------------- labels
@@ -337,7 +408,7 @@ def label_groups(scene, texts, tol=COINCIDENT_TOL):
 def text_width(text, fontsize):
     """Estimated width in points: 0.6 em per glyph (digits and letters of a sans face), 0.42 em
     per digit of a mathtext superscript."""
-    plain = text.replace('$', '').replace('{', '').replace('}', '').replace('/', '')
+    plain = re.sub(r'\\[A-Za-z]+', 'x', text).replace('$', '').replace('{', '').replace('}', '').replace('/', '')
     sup = 0
     while '^' in plain:
         head, rest = plain.split('^', 1)
@@ -357,7 +428,7 @@ _GAPS = (1.0, 4.0)                                 # points between ball edge an
 W_BALL, W_STICK, W_LABEL, W_LINE, W_OUT, W_AMBIG, W_SIDE, W_FAR = 3.0, 1.5, 90.0, 0.5, 40.0, 2.0, 1.0, 0.6
 
 
-def place_labels(scene, groups, k, fontsize, xlim, ylim, lines=(), keep=None):
+def place_labels(scene, groups, k, fontsize, xlim, ylim, lines=(), keep=None, fixed=()):
     """Greedy label placement in points (k points per angstrom).
 
     Each group tries 8 directions at 2 gaps beside its lead ball. The cost counts probe points
@@ -367,7 +438,9 @@ def place_labels(scene, groups, k, fontsize, xlim, ylim, lines=(), keep=None):
     preference for the side away from the lead's bonds and for the nearer gap. The returned
     cost is the collision part, which decides dropping. Crowded atoms go first because they
     have the fewest free directions. keep (set of leads) restricts which groups are placed.
-    lines are (p0, p1) point pairs in points; xlim, ylim are in angstrom."""
+    lines are (p0, p1) point pairs in points; xlim, ylim are in angstrom. fixed are (center,
+    w, h) boxes in points already taken (spoke labels), avoided like placed labels. The chosen
+    box is shifted to lie inside the axes, or centered when it is larger than them."""
     xy = scene.s[:, :2] * k
     rad = scene.r * k
     sa, sb = scene.hb_start[:, :2] * k, scene.hb_end[:, :2] * k
@@ -387,7 +460,7 @@ def place_labels(scene, groups, k, fontsize, xlim, ylim, lines=(), keep=None):
     crowd = np.array([(np.linalg.norm(xy - xy[g[0]], axis=1) < 3 * rad[g[0]] + 2 * fontsize).sum()
                       for g in groups])
     gaps = np.array(_GAPS)
-    placed = []
+    placed = list(fixed)
     out = []
     for gi in np.argsort(-crowd, kind='stable'):
         lead, members, text = groups[gi]
@@ -428,21 +501,25 @@ def place_labels(scene, groups, k, fontsize, xlim, ylim, lines=(), keep=None):
         if npref > 0.3:
             score = score + W_SIDE * (1 - dirs @ pref / npref)
         best = int(np.argmin(score))
-        placed.append((c[best], w, h))
-        out.append(LabelPlan(lead, members, text, tuple(c[best] - xy[lead]), float(clash[best])))
+        ctr = np.where(box_hi - box_lo >= 2 * half, np.clip(c[best], box_lo + half, box_hi - half),
+                       0.5 * (box_lo + box_hi))
+        placed.append((ctr, w, h))
+        out.append(LabelPlan(lead, members, text, tuple(ctr - xy[lead]), float(clash[best])))
     return out
 
 
-def select_labels(plans, natoms, drop_cost=LABEL_DROP_COST):
+def select_labels(plans, natoms, drop_cost=LABEL_DROP_COST, force_cost=FORCE_LABEL_COST):
     """Per panel, the set of group leads to label: those whose placement costs at most
     drop_cost, plus, for every atom with no label in any panel, the group of the panel where
-    that atom's placement is cheapest."""
+    that atom's placement is cheapest, unless even that costs more than force_cost (in a
+    crowded molecule an atom may stay unlabeled)."""
     keep = [{p.lead for p in panel if p.cost <= drop_cost} for panel in plans]
     for atom in range(natoms):
         where = [(p.cost, n, p.lead) for n, panel in enumerate(plans) for p in panel if atom in p.members]
         if where and not any(lead in keep[n] for _, n, lead in where):
-            _, n, lead = min(where)
-            keep[n].add(lead)
+            cost, n, lead = min(where)
+            if cost <= force_cost:
+                keep[n].add(lead)
     return keep
 
 
@@ -468,6 +545,35 @@ def overlay_segments(scene, result, overlays=DEFAULT_OVERLAYS):
 
 
 # -------------------------------------------------------------------- layouts
+def legend_layout(groups, font, avail):
+    """Column arrangement of a legend whose entries come in groups (one per rotor: axis, then
+    rho). groups is a list of lists of label strings, font the size in points, avail the
+    width in points. The widest arrangement that fits is chosen from: one column per group
+    (a rotor's entries stacked); one row per rotor (axes in one column, rhos in the other);
+    a single column. A legend with one group is one row, else one column. Returns
+    (ncol, rows, order, width) with order the permutation of the flat entry sequence that
+    fills matplotlib's column-major legend and width the estimated width in points."""
+    flat = [t for g in groups for t in g]
+    n, per = len(flat), len(groups[0])
+
+    def width(cols):
+        return sum(font * 3.0 + max(text_width(flat[i], font) for i in col) for col in cols) \
+            + 1.2 * font * (len(cols) - 1)
+    starts = [g * per for g in range(len(groups))]
+    options = []
+    if len(groups) > 1:
+        options.append([[s + j for j in range(per)] for s in starts])
+        if per == 2:
+            options.append([starts, [s + 1 for s in starts]])
+    elif per > 1:
+        options.append([[i] for i in range(n)])
+    options.append([list(range(n))])
+    for cols in options:
+        if width(cols) <= avail or cols is options[-1]:
+            order = [i for col in cols for i in col]
+            return len(cols), max(len(c) for c in cols), order, width(cols)
+
+
 def margins(font, legend_rows, frame=True):
     """Figure margins in inches from the base font size (points): a text line is 1.2 em.
     With a frame, left holds the tick labels and the y label, the bottom holds the tick labels,

@@ -286,7 +286,12 @@ def test_fit_limits_gives_equal_scale():
     assert (hi - lo)[0] / (hi - lo)[1] == pytest.approx(2.0)
 
 
-def test_stick_highlight_side_follows_the_light_not_the_atom_order(mol, rng):
+def shine_of(p3, q3):
+    got = R.stick_shine(p3, q3)
+    return None if got is None else got[1]
+
+
+def test_stick_shine_is_independent_of_end_order_and_atom_order(mol, rng):
     res, pc, radii, colors, bonds = mol
     n = len(pc)
     for _ in range(3):
@@ -294,14 +299,120 @@ def test_stick_highlight_side_follows_the_light_not_the_atom_order(mol, rng):
         sc = R.Scene(pc, radii, colors, bonds, view)
         m = len(sc.hb_atom) // 2
         for h in range(m):
-            first = R.highlight_normal(sc.hb_start[h], sc.hb_end[h])
-            second = R.highlight_normal(sc.hb_start[h + m], sc.hb_end[h + m])
+            first = shine_of(sc.hb_start[h], sc.hb_end[h])
+            second = shine_of(sc.hb_start[h + m], sc.hb_end[h + m])
             assert first == pytest.approx(second, abs=1e-9)
-            assert first @ R.LIGHT >= -1e-12
-        # reversing the atom order of the bond (swapping which half starts where) changes nothing
+            assert shine_of(sc.hb_end[h], sc.hb_start[h]) == pytest.approx(first, abs=1e-9)
+            assert np.linalg.norm(first) <= 1 + 1e-9
         perm = np.arange(n)[::-1]
         sc2 = R.Scene(pc[perm], radii[perm], [colors[i] for i in perm], bonds[np.ix_(perm, perm)], view)
-        m2 = len(sc2.hb_atom) // 2
-        got = sorted(tuple(np.round(R.highlight_normal(sc2.hb_start[h], sc2.hb_end[h]), 9)) for h in range(2 * m2))
-        want = sorted(tuple(np.round(R.highlight_normal(sc.hb_start[h], sc.hb_end[h]), 9)) for h in range(2 * m))
+        got = sorted(tuple(np.round(shine_of(a, b), 9)) for a, b in zip(sc2.hb_start, sc2.hb_end))
+        want = sorted(tuple(np.round(shine_of(a, b), 9)) for a, b in zip(sc.hb_start, sc.hb_end))
         assert np.allclose(got, want, atol=1e-8)
+
+
+def test_stick_shine_varies_continuously_with_the_stick_direction():
+    # in-plane sticks turned through a full circle: neighbors differ by a small step
+    angles = np.radians(np.arange(0, 360, 2.0))
+    shines = np.array([shine_of(np.zeros(3), [np.cos(a), np.sin(a), 0]) for a in angles])
+    steps = np.linalg.norm(np.diff(np.vstack([shines, shines[:1]]), axis=0), axis=1)
+    assert steps.max() < 0.1
+    # tilting toward the viewer also changes the offset smoothly
+    for tilt in np.radians([0, 30, 60, 85]):
+        sh = np.array([shine_of(np.zeros(3), [np.cos(tilt) * np.cos(a), np.cos(tilt) * np.sin(a), np.sin(tilt)])
+                       for a in angles])
+        assert np.linalg.norm(np.diff(np.vstack([sh, sh[:1]]), axis=0), axis=1).max() < 0.15
+
+
+def test_stick_shine_offset_is_toward_the_light_and_zero_along_it():
+    # a horizontal stick is lit from above (the light has positive y), a vertical one from the left
+    assert shine_of(np.zeros(3), [1, 0, 0])[1] > 0.3
+    assert shine_of(np.zeros(3), [0, 1, 0])[0] < -0.3
+    # a stick along the 3D light direction has no lit side; one along the view has no stripe at all
+    assert shine_of(np.zeros(3), R.LIGHT3) == pytest.approx([0, 0], abs=1e-12)
+    assert R.stick_shine(np.zeros(3), [0, 0, 1]) is None
+    # the offset follows the light's component across the stick, whatever the tilt
+    n, off = R.stick_shine(np.zeros(3), [1, 0, 0.7])
+    assert off @ n > 0 and abs(off @ np.array([1, 0])) < 1e-12
+
+
+def test_light_is_a_unit_vector_in_front_of_the_molecule():
+    assert np.linalg.norm(R.LIGHT3) == pytest.approx(1.0)
+    assert R.LIGHT3[2] > 0 and R.LIGHT == pytest.approx(R.LIGHT3[:2])
+
+
+def test_auto_view_ties_go_to_the_direction_far_from_the_axes():
+    # a planar square of atoms is overlap-free from every direction: the tie goes to the view
+    # whose viewing direction has the smallest largest component
+    pc = np.array([[2, 2, 0], [-2, 2, 0], [-2, -2, 0], [2, -2, 0]], float)
+    view = R.auto_view(pc, np.full(4, 0.2), np.zeros((4, 4), bool))
+    n = view[2]
+    assert np.abs(n).max() < 0.85
+
+
+def test_spoke_labels_move_along_the_spoke_to_avoid_a_ball():
+    pc = np.zeros((1, 3))
+    sc = R.Scene(pc, np.array([0.2]), ['k'], np.zeros((1, 1), bool), np.eye(3))
+    ends, cand = R.principal_spokes(sc, pc, np.array([0.2]))
+    k = 72 * 0.5
+    pos, boxes = R.spoke_labels(sc, ends, cand, k, 8.0, (-3, 3), (-3, 3))
+    assert pos.shape == (3, 2) and len(boxes) == 3
+    for a in range(3):
+        assert any(np.allclose(pos[a], c) for c in cand[a])
+    # a ball sitting on the nearest candidate of spoke a pushes its label to a later one
+    ball = cand[0][0]
+    pc2 = np.array([[0, 0, 0], [ball[0], ball[1], 0.0]])
+    sc2 = R.Scene(pc2, np.array([0.2, 0.2]), ['k', 'k'], np.zeros((2, 2), bool), np.eye(3))
+    pos2, _ = R.spoke_labels(sc2, ends, cand, k, 8.0, (-6, 6), (-6, 6))
+    assert not np.allclose(pos2[0], cand[0][0]) and any(np.allclose(pos2[0], c) for c in cand[0])
+
+
+def test_atom_labels_avoid_spoke_label_boxes_and_stay_in_the_axes():
+    res, pc, radii, colors, bonds = arrays(ACET)
+    sc = R.Scene(pc, radii, colors, bonds, R.oblique_view(-30, 25))
+    k = 72 * 0.3
+    lo, hi = R.spoke_extent(sc, pc, radii, R.PAD + R.LABEL_PAD)
+    ends, cand = R.principal_spokes(sc, pc, radii)
+    pos, boxes = R.spoke_labels(sc, ends, cand, k, 8.0, (lo[0], hi[0]), (lo[1], hi[1]))
+    texts = [R.atom_label(a, i) for i, a in enumerate(res.atoms)]
+    plans = R.place_labels(sc, R.label_groups(sc, texts), k, 6.0, (lo[0], hi[0]), (lo[1], hi[1]), (), None, boxes)
+    xy = sc.s[:, :2] * k
+    for p in plans:
+        ctr = xy[p.lead] + np.array(p.offset)
+        w, h = R.text_width(p.text, 6.0), 6.0 * 1.05
+        assert np.all(ctr - [w / 2, h / 2] >= np.array([lo[0], lo[1]]) * k - 1e-6)
+        assert np.all(ctr + [w / 2, h / 2] <= np.array([hi[0], hi[1]]) * k + 1e-6)
+        for bc, bw, bh in boxes:
+            ox = min(ctr[0] + w / 2, bc[0] + bw / 2) - max(ctr[0] - w / 2, bc[0] - bw / 2)
+            oy = min(ctr[1] + h / 2, bc[1] + bh / 2) - max(ctr[1] - h / 2, bc[1] - bh / 2)
+            assert not (ox > 1 and oy > 1)
+
+
+def test_forced_labels_are_dropped_above_the_cost_ceiling():
+    plans = [[R.LabelPlan(0, (0,), 'a', (0, 0), 0.5), R.LabelPlan(1, (1,), 'b', (0, 0), R.FORCE_LABEL_COST + 1)]]
+    assert R.select_labels(plans, 2) == [{0}]
+    plans = [[R.LabelPlan(0, (0,), 'a', (0, 0), 0.5), R.LabelPlan(1, (1,), 'b', (0, 0), R.LABEL_DROP_COST + 1)]]
+    assert R.select_labels(plans, 2) == [{0, 1}]
+
+
+def test_tick_bins_and_widen():
+    assert R.tick_bins(3.0, 7.0) > R.tick_bins(1.0, 7.0) >= 2
+    (x0, x1), (y0, y1) = R.widen((-1, 3), (0, 2), 1.0)
+    assert (x0, x1, y0, y1) == (-5, 7, -2, 4)
+
+
+def test_legend_layout_wraps_to_the_available_width():
+    one = [['Rotor axis', 'rho']]
+    assert R.legend_layout(one, 7.0, 400)[:2] == (2, 1)
+    wide = [['Rotor axis, angle (axis, a) = 12.3', 'rho, angle (rho, a) = 45.6']]
+    ncol, rows, order, w = R.legend_layout(wide, 7.0, 150)
+    assert (ncol, rows) == (1, 2) and order == [0, 1]
+    two = [['Rotor 1 axis', 'rho1'], ['Rotor 2 axis', 'rho2']]
+    assert R.legend_layout(two, 7.0, 400)[:3] == (2, 2, [0, 1, 2, 3])
+    ncol, rows, order, _ = R.legend_layout(two, 7.0, 130)
+    assert (ncol, rows, order) == (2, 2, [0, 2, 1, 3])        # one row per rotor
+    assert R.legend_layout(two, 7.0, 20)[:2] == (1, 4)
+
+
+def test_row_layout_flatness_threshold_is_in_the_documented_range():
+    assert 0 < R.ROW_MIN_ASPECT < 0.5

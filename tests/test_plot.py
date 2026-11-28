@@ -239,7 +239,7 @@ def test_cli_separate_oblique_and_formats(tmp_path):
 
 
 def test_cli_fixed_oblique_view_and_grid(tmp_path):
-    run(tmp_path, '--oblique=-30,25', '--plot-layout', 'grid', '--plot-overlays', 'none', '--plot-labels', 'inside')
+    run(tmp_path, '--oblique-view=-30,25', '--plot-layout', 'grid', '--plot-overlays', 'none', '--plot-labels', 'inside')
     assert names(tmp_path) == ['acet-oblique.png', 'acet-planes.png']
 
 
@@ -261,7 +261,11 @@ def test_cli_one_based_labels_and_dpi_and_transparent(tmp_path):
 @pytest.mark.parametrize('bad,msg', [(['--plot-preset', 'huge'], 'preset'),
                                      (['--plot-overlays', 'axis,bogus'], 'overlay'),
                                      (['--plot-format', 'gif'], 'format'),
-                                     (['--oblique', 'x'], 'oblique'),
+                                     (['--oblique-view', 'x'], 'oblique'),
+                                     (['--oblique-view=1,2,3'], 'oblique'),
+                                     (['-p', 'y.pdf', '--plot-format', 'png'], 'pdf'),
+                                     (['-3d', '--plot-layout', 'grid'], 'grid'),
+                                     (['--plot-shading', 'matte'], 'shading'),
                                      (['--dpi', '0'], 'dpi'),
                                      (['--plot-layout', 'stack'], 'layout')])
 def test_cli_rejects_bad_plot_options(tmp_path, bad, msg):
@@ -273,3 +277,222 @@ def test_cli_rejects_bad_plot_options(tmp_path, bad, msg):
 def test_cli_plot_options_conflict_with_no_plots(tmp_path):
     r = run(tmp_path, '-s', '--plot-preset', 'single', check=False)
     assert r.returncode == 2 and '-s' in r.stderr and '--plot-preset' in r.stderr
+
+
+def test_cli_oblique_is_a_flag_and_the_view_takes_a_negative_azimuth_with_a_space(tmp_path):
+    run(tmp_path, '--oblique', '--plot-format', 'pdf')
+    assert names(tmp_path) == ['acet-oblique.pdf', 'acet-planes.pdf']
+    for f in tmp_path.glob('*.pdf'):
+        f.unlink()
+    run(tmp_path, '--oblique-view', '-30,25', '-p', 'fig')
+    assert names(tmp_path) == ['fig-oblique.png', 'fig-planes.png']
+
+
+def test_cli_oblique_does_not_swallow_the_filename(tmp_path):
+    shutil.copy(DATA / 'acetaldehyde.xyz', tmp_path / 'acet.xyz')
+    cmd = [sys.executable, str(ROOT / 'moments.py'), '-q', '-d', '--oblique', 'acet.xyz']
+    subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True, text=True)
+    assert names(tmp_path) == ['acet-oblique.png', 'acet-planes.png']
+
+
+def test_cli_agreeing_plot_name_and_format_is_allowed(tmp_path):
+    run(tmp_path, '-p', 'y.pdf', '--plot-format', 'png,pdf')
+    assert names(tmp_path) == ['y-planes.pdf', 'y-planes.png']
+
+
+def test_cli_plot_shading_option(tmp_path):
+    run(tmp_path, '--plot-shading', 'highlight')
+    assert names(tmp_path) == ['acet-planes.png']
+
+
+def test_cli_batch_warns_that_plot_options_have_no_effect_without_a_folder(tmp_path):
+    r = run(tmp_path, '-a', 'H', '--plot-preset', 'single', '-3d')
+    assert 'warning' in r.stderr and '--plot-preset' in r.stderr and '-3d' in r.stderr
+    assert names(tmp_path) == []
+    r = run(tmp_path, '-a', 'H')
+    assert 'plot options' not in r.stderr
+
+
+# ------------------------------------------------------------ shading, aspect, layout
+def collection(ax):
+    return ax.collections[0]
+
+
+def test_flat_is_the_default_and_sticks_carry_the_element_color(acet):
+    from matplotlib import colors as mcolors
+    col = collection(plot_result(acet, layout='separate')[1][0])
+    filled = {tuple(np.round(f, 6)) for f in col.get_facecolor() if f[3] > 0}
+    want = {tuple(np.round(mcolors.to_rgba(a.color), 6)) for a in acet.atoms}
+    assert filled == want                                   # no stripe, no darkening
+    # balls and sticks use one outline rule: 0.45 x fill, one width
+    edge = col.get_edgecolor()
+    widths = {round(float(w), 6) for w, e in zip(col.get_linewidth(), edge) if e[3] > 0}
+    assert len(widths) == 1
+    ec = {tuple(np.round(e[:3], 6)) for e in edge if e[3] > 0}
+    assert ec == {tuple(np.round(np.asarray(mcolors.to_rgb(a.color)) * R.EDGE_DARKEN, 6)) for a in acet.atoms}
+
+
+def test_flat_sticks_are_stroked_only_along_their_two_long_sides(acet):
+    col = collection(plot_result(acet, layout='separate')[1][0])
+    paths = col.get_paths()
+    sides = [p.vertices for p in paths if len(p.vertices) == 2]
+    quads = [p.vertices for p, f in zip(paths, col.get_facecolor()) if len(p.vertices) > 2 and f[3] > 0
+             and len(p.vertices) in (4, 5)]
+    assert sides and len(sides) % 2 == 0
+    # one filled quad and two strokes per half-bond, plus one disc per atom
+    assert len(paths) == len(acet.atoms) + 3 * len(sides) // 2
+    # every stroke runs parallel to a quad's long edge, and none crosses a stick
+    for v in sides:
+        d = v[1] - v[0]
+        assert any(abs(d[0] * (q[1] - q[0])[1] - d[1] * (q[1] - q[0])[0]) < 1e-9 * np.linalg.norm(d) * np.linalg.norm(q[1] - q[0])
+                   for q in quads)
+
+
+def test_edge_width_scales_with_the_preset(acet):
+    w = {}
+    for preset in ('single', 'double', 'screen'):
+        col = collection(plot_result(acet, layout='separate', preset=preset)[1][0])
+        w[preset] = float(col.get_linewidth()[0])
+    assert w['single'] < w['double'] < w['screen'] and w['single'] <= 0.35
+
+
+@pytest.mark.parametrize('shading', ['layers', 'highlight'])
+def test_shaded_options_draw_more_patches_than_flat(acet, shading):
+    flat = len(collection(plot_result(acet, layout='separate')[1][0]).get_paths())
+    shaded = len(collection(plot_result(acet, layout='separate', shading=shading)[1][0]).get_paths())
+    assert shaded > flat
+    with pytest.raises(ValueError, match='shading'):
+        plot_result(acet, shading='matte')
+
+
+def test_spokes_are_drawn_above_the_molecule_and_faint_behind_it(dmse):
+    from rotmoments import render as Rr
+    fig = plot_result(dmse, oblique=True)[0][-1]
+    ax = fig.axes[0]
+    spokes = [ln for ln in ax.get_lines() if (ln.get_gid() or '').startswith('principal')]
+    assert spokes and all(ln.get_zorder() > collection(ax).get_zorder() for ln in spokes)
+    assert {ln.get_alpha() for ln in spokes} <= {1.0, 0.28}
+    assert 0.28 in {ln.get_alpha() for ln in spokes}
+    # a run drawn at full strength is never behind a ball
+    pc, radii, colors, bonds = Rr.scene_arrays(dmse)
+    sc = Rr.Scene(pc, radii, colors, bonds, Rr.auto_view(pc, radii, bonds))
+    for ln in spokes:
+        if ln.get_alpha() == 1.0:
+            pts = np.c_[ln.get_xdata(), ln.get_ydata()]
+            d2 = ((pts[:, None] - sc.s[None, :, :2]) ** 2).sum(2)
+            over = (d2 < sc.r ** 2 * 0.9).any(1)
+            if over.any():
+                depth = np.c_[pts[over], np.full(over.sum(), 1e3)]
+                assert not sc.hidden(depth).any()
+
+
+def test_every_panel_has_equal_aspect_and_zooming_keeps_round_balls(acet):
+    figs, axes = plot_result(acet, layout='grid', oblique=True)
+    for ax in figs[0].axes + figs[1].axes:
+        assert ax.get_aspect() == 1.0
+    ax = axes[0]
+    fig = ax.figure
+    ax.set_xlim(-6, 6)
+    fig.canvas.draw()
+    pos = ax.get_position()
+    sx = pos.width * fig.get_figwidth() / 12
+    yl = ax.get_ylim()
+    sy = pos.height * fig.get_figheight() / (yl[1] - yl[0])
+    assert sx == pytest.approx(sy, rel=1e-6)
+
+
+def test_overlay_lines_extend_beyond_the_initial_limits_and_are_clipped_by_the_axes(acet):
+    ax = plot_result(acet, layout='separate')[1][0]
+    xl = ax.get_xlim()
+    line = [ln for ln in ax.get_lines() if ln.get_gid() == 'principal.a'][0]
+    assert min(line.get_xdata()) < xl[0] - 1 and max(line.get_xdata()) > xl[1] + 1
+    assert line.get_clip_on()
+
+
+def test_single_preset_legend_wraps_inside_the_figure(dmse):
+    for overlays in (('principal', 'axis', 'rho', 'angles'), ('axis', 'rho')):
+        fig = plot_result(dmse, preset='single', overlays=overlays)[0][0]
+        fig.canvas.draw()
+        box, fb = fig.legends[0].get_window_extent(), fig.bbox
+        assert box.x0 >= fb.x0 - 1 and box.x1 <= fb.x1 + 1 and box.y0 >= fb.y0 - 1 and box.y1 <= fb.y1 + 1
+    fig = plot_result(dmse, preset='single', overlays=('axis', 'rho', 'angles'))[0][0]
+    assert fig.legends[0]._ncols <= 2
+    one = compute(str(DATA / 'acetaldehyde.xyz'), rotor_atoms=[1, 4, 5, 6])
+    fig = plot_result(one, preset='single', overlays=('axis', 'rho', 'angles'))[0][0]
+    fig.canvas.draw()
+    box = fig.legends[0].get_window_extent()
+    assert box.x1 <= fig.bbox.x1 + 1 and box.x0 >= fig.bbox.x0 - 1
+    assert fig.legends[0]._ncols == 1
+
+
+def test_single_preset_labels_stay_inside_their_axes(acet):
+    fig = plot_result(acet, preset='single', labels='all')[0][0]
+    fig.canvas.draw()
+    for ax in fig.axes:
+        ab = ax.get_window_extent()
+        for a in ax.findobj(Annotation):
+            if a.get_text():
+                b = a.get_window_extent()
+                assert b.x0 >= ab.x0 - 1 and b.x1 <= ab.x1 + 1 and b.y0 >= ab.y0 - 1 and b.y1 <= ab.y1 + 1
+
+
+def chain(tmp_path, n=66):
+    """Zigzag alkane C_n H_(2n+2) along x."""
+    cc, ang = 1.53, np.radians(109.5 / 2)
+    carbons = [[i * cc * np.sin(ang), (i % 2) * cc * np.cos(ang), 0.0] for i in range(n)]
+    hydrogens = []
+    for i, c in enumerate(carbons):
+        sgn = 1 if i % 2 else -1
+        hydrogens += [[c[0], c[1] + sgn * 0.63, c[2] + 0.89], [c[0], c[1] + sgn * 0.63, c[2] - 0.89]]
+    hydrogens.append([carbons[0][0] - 1.0, carbons[0][1] - 0.3, 0.0])
+    hydrogens.append([carbons[-1][0] + 1.0, carbons[-1][1] + (0.3 if (n - 1) % 2 else -0.3), 0.0])
+    lines = [f'{n + len(hydrogens)}', 'alkane']
+    lines += [f'C {x:.5f} {y:.5f} {z:.5f}' for x, y, z in carbons]
+    lines += [f'H {x:.5f} {y:.5f} {z:.5f}' for x, y, z in hydrogens]
+    path = tmp_path / 'chain.xyz'
+    path.write_text('\n'.join(lines) + '\n')
+    return compute(str(path))
+
+
+def test_elongated_molecule_uses_the_grid_unless_a_layout_is_named(tmp_path):
+    res = chain(tmp_path)
+    figs, axes = plot_result(res)
+    assert len(figs) == 1 and len(figs[0].axes) == 4
+    figs, axes = plot_result(res, layout='row')
+    assert len(figs[0].axes) == 3
+
+
+def test_elongated_molecule_has_few_ticks_and_a_bounded_label_count(tmp_path):
+    res = chain(tmp_path)
+    fig = plot_result(res)[0][0]
+    fig.canvas.draw()
+    for ax in fig.axes[:3]:
+        assert len(ax.get_xticks()) <= 20 and len(ax.get_yticks()) <= 20
+        for t in list(ax.get_xticks()) + list(ax.get_yticks()):
+            assert t == round(t)
+    labeled = {int(i) for ax in fig.axes for a in ax.findobj(Annotation)
+               for i in re.findall(r'[A-Za-z]+(\d+)', a.get_text())}
+    assert len(labeled) < len(res.atoms)                       # a crowded atom may stay unlabeled
+
+
+def test_separate_figures_share_one_scale_and_the_combined_label_selection(dmse):
+    figs, axes = plot_result(dmse, layout='separate')
+    assert [f.get_label() for f in figs] == ['ab', 'ac', 'bc']
+    scales = []
+    for fig, ax in zip(figs, axes):
+        fig.canvas.draw()
+        pos = ax.get_position()
+        xl = ax.get_xlim()
+        scales.append(pos.width * fig.get_figwidth() / (xl[1] - xl[0]))
+    assert scales == pytest.approx([scales[0]] * 3, rel=1e-9)
+    combined = plot_result(dmse, layout='row')[0][0]
+    want = [sorted(a.get_text() for a in ax.findobj(Annotation) if a.get_text()) for ax in combined.axes[:3]]
+    got = [sorted(a.get_text() for a in ax.findobj(Annotation) if a.get_text()) for ax in axes]
+    assert got == want
+
+
+def test_grid_with_3d_is_refused_and_the_oblique_cell_has_a_title(acet):
+    with pytest.raises(ValueError, match='grid'):
+        plot_result(acet, plot3d=True, layout='grid')
+    fig = plot_result(acet, layout='grid')[0][0]
+    assert 'oblique' in [ax.get_title() for ax in fig.axes]
