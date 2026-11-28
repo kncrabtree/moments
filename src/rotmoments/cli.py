@@ -1,14 +1,16 @@
 """Command-line interface (rotmoments / moments)."""
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 from .io import readjmol
 from .isotopologues import batch_isotopes
 from .report import print_batch_table
 from .results import moments_calc
+from .tidy import batch_table, isotopologue_label, output_paths, to_json, write_csv
+from .elements import Atom
 
 
 def close_figures(figs):
@@ -16,6 +18,26 @@ def close_figures(figs):
         from matplotlib import pyplot as plt
         for f in figs:
             plt.close(f)
+
+
+def unique_isotopologues(atoms,isotopes):
+    """The entries of a batch isotope list that differ from the parent (the
+    input file's own isotopes) and from every earlier entry. Each skipped entry
+    is named on stderr."""
+    seen = {isotopologue_label(atoms): 'the parent'}
+    keep = []
+    for iso in isotopes:
+        subbed = list(atoms)
+        for idx,mn in iso.items():
+            subbed[idx] = Atom(atoms[idx].symbol,mn)
+        label = isotopologue_label(subbed)
+        spec = ','.join(f'{k}-{v}' for k,v in iso.items())
+        if label in seen:
+            print(f'warning: skipping {spec}: identical to {seen[label]}',file=sys.stderr)
+        else:
+            seen[label] = f'entry {spec}'
+            keep.append(iso)
+    return keep
 
 
 def main(argv=None):
@@ -28,13 +50,14 @@ def main(argv=None):
     opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files')
     opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Generate 3D plots instead of 2D. WARNING: 3D plotting is very slow!')
     opt_group.add_argument('-s','--no-plots',dest='noplots',action='store_true',help='Do not generate atomic coordinate plots')
-    opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not generate output csv file')
+    opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not write data files (csv, json)')
+    opt_group.add_argument('-f','--format',dest='formats',default='csv,json',help='Comma-separated data file formats to write: csv, json, or csv,json (default)')
     opt_group.add_argument('-n','--name',dest='molname',help='Molecule name (optional, if omitted it is read from line 2 of the input file or the input filename)')
     opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,help='Indices of atoms in rotor. Atoms are indexed from 0. (optional, example -r 0,2,3,4). First atom must be the rotor atom closest to the rest of the molecular frame.')
     opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',default='auto',choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): principal for rotors with 4 or more atoms, com-frame otherwise. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported.')
-    opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of output file. If not specified, will use {input_filebase}-moments.csv')
+    opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of the csv output file; the json file is written beside it (.csv replaced by .json, .json appended, or the name itself if it ends in .json). If not specified, will use {input_filebase}-moments.csv')
     opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordindate plots. If not specified, will use {input_filebase}-ab.png, etc')
-    opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of output file for a batch calculation. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
+    opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of the csv output file for a batch calculation; the json file is written beside it. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
     opt_group.add_argument('-bf','--batch-folder',dest='boutfolder',help='If provided, output files for each individual calculation in a batch will be generated and stored in the indidated folder. The folder will be created if it does not exist')
 
     isogroup = parser.add_mutually_exclusive_group()
@@ -47,6 +70,16 @@ def main(argv=None):
 
 
     args = parser.parse_args(argv)
+
+    formats = tuple(x.strip() for x in args.formats.split(','))
+    if not formats or set(formats) - {'csv','json'}:
+        parser.error(f'--format must be csv, json or csv,json (got {args.formats!r})')
+    for given in (args.outfile,args.boutfile):
+        if given is not None:
+            try:
+                output_paths(given,formats)
+            except ValueError as e:
+                parser.error(str(e))
 
     #construct rotor_atoms and isotopes if needed
     rotor_atoms = args.rotor_atoms
@@ -71,6 +104,7 @@ def main(argv=None):
                      isotopes=isotopes,
                      outfile=args.outfile,
                      nooutfile=args.nocsv,
+                     formats=formats,
                      quiet=args.quiet,
                      plot3d=args.plot3d,
                      noplots=args.noplots,
@@ -88,17 +122,13 @@ def main(argv=None):
                                   combosubs=args.combosubs,
                                   thresholdsubs=args.thresholdsubs)
 
-        if args.molname:
-            basename = args.molname
-        else:
-            basename = name
+        isotopes = unique_isotopologues(atoms,isotopes)
 
-        # Ensure basename has no file extension when used for batch folder output
-        if args.boutfolder and '.' in basename and basename.rsplit('.', 1)[-1].lower() not in ['xyz', '']:
-            basename = basename.rsplit('.', 1)[0]
+        #file names follow the input path, not the molecule name
+        basename = Path(args.filename).stem
 
         if args.boutfile is None:
-            boutfile = basename+'-all.csv'
+            boutfile = str(Path(args.filename).with_suffix(''))+'-all.csv'
         else:
             boutfile = args.boutfile
 
@@ -122,13 +152,11 @@ def main(argv=None):
             else:
                 pfbase = str(p / basename)
 
-        # Strip extension and add numbering using Path for consistent behavior
-        of = None
-        pf = None
-        if ofbase:
-            of = str(p / f'{Path(ofbase).stem}1.csv')
-        if pfbase:
-            pf = str(p / f'{Path(pfbase).stem}1')
+        # numbered per-calculation names: {base}1.csv, {base}1-ab.png, ...
+        ofname = Path(ofbase).stem if args.outfile else basename
+        pfname = Path(pfbase).stem if args.plotfile else basename
+        of = str(p / f'{ofname}1.csv') if ofbase else None
+        pf = str(p / f'{pfname}1') if pfbase else None
 
         df,figs,_ = moments_calc(args.filename,
                      rotor_atoms=rotor_atoms,
@@ -139,14 +167,15 @@ def main(argv=None):
                      noplots=noplots,
                      plot3d=args.plot3d,
                      nooutfile = nocsv,
+                     formats=formats,
                      plotfile=pf,
                      bohr=args.bohr,
                      molname=args.molname)
         out_dfs = [df]
         close_figures(figs)
         for n,i in enumerate(isotopes):
-            of = str(p / f'{Path(ofbase).stem}{n+2}.csv') if ofbase else None
-            pf = str(p / f'{Path(pfbase).stem}{n+2}') if pfbase else None
+            of = str(p / f'{ofname}{n+2}.csv') if ofbase else None
+            pf = str(p / f'{pfname}{n+2}') if pfbase else None
             df,figs,_ = moments_calc(args.filename,
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=args.rotor_axis_def,
@@ -156,30 +185,24 @@ def main(argv=None):
                      noplots=noplots,
                      plot3d=args.plot3d,
                      nooutfile = nocsv,
+                     formats=formats,
                      plotfile=pf,
                      bohr=args.bohr,
                      molname=args.molname)
             out_dfs.append(df)
             close_figures(figs)
 
-        isotope_labels = ["Parent"]
-        for i in isotopes:
-            thisl = []
-            for key,val in i.items():
-                thisl.append(f'{atoms[key].symbol}{key}-{val}')
-            isotope_labels.append(str.join(",",thisl))
-
-        total_df = pd.DataFrame()
-        total_df.insert(0,'param',out_dfs[0].param[1:])
-        for il,df in zip(isotope_labels,out_dfs):
-            total_df.insert(len(total_df.columns),il,df.value[1:])
-        total_df.insert(len(total_df.columns),'unit',out_dfs[0].unit[1:])
+        table = batch_table(out_dfs)
 
         if not args.nocsv:
-            total_df.to_csv(boutfile,index=False)
+            csv_path,json_file = output_paths(boutfile,formats)
+            if csv_path:
+                write_csv(out_dfs,csv_path)
+            if json_file:
+                to_json(out_dfs,json_file)
 
         if not args.quiet:
-            print_batch_table(total_df,isotope_labels)
+            print_batch_table(table)
 
 
 if __name__ == '__main__':

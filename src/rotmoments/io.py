@@ -11,7 +11,7 @@ def readjmol(f,isotopes = None):
         lines = jmol.readlines()
         name = lines[1].strip()
         if name == '':
-            name = str(Path(f).with_suffix(''))
+            name = Path(f).stem
         a = lines[2:]
         a = [x for x in a if 'x' != x.split()[0] and 'X' != x.split()[0]]
         syms = np.asarray([x.split()[0] for x in a])

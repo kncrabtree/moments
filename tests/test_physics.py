@@ -81,15 +81,15 @@ def test_symmetric_top_rotor_textbook(tmp_path, axis):
     i_alpha = ring_moment(M['H'], 1.09, 109.5)
     i_frame = ring_moment(M['F'], 1.34, 111.0)
     i_a = i_alpha + i_frame
-    assert np.isclose(MHZ / d[('A', 'MHz')], i_a, rtol=1e-10)
-    assert np.isclose(d[('I_alpha', 'amu A^2')], i_alpha, rtol=1e-10)
-    assert np.isclose(abs(d[('lambda_a', '')]), 1.0, atol=1e-12)
-    assert np.isclose(d[('rho', '')], i_alpha / i_a, rtol=1e-9)
-    assert np.isclose(d[('r', '')], 1 - i_alpha / i_a, rtol=1e-9)
-    assert np.isclose(d[('F0', 'MHz')], MHZ / i_alpha, rtol=1e-10)
-    assert np.isclose(d[('F', 'MHz')], MHZ * (i_alpha + i_frame) / (i_alpha * i_frame), rtol=1e-9)
-    assert np.isclose(d[('F (XIAM model)', 'MHz')], d[('F', 'MHz')], rtol=1e-10)
-    assert abs(d[('D_ab', 'MHz')]) < 1e-6 and abs(d[('D_ac', 'MHz')]) < 1e-6
+    assert np.isclose(MHZ / d['A'], i_a, rtol=1e-10)
+    assert np.isclose(d['I_alpha'], i_alpha, rtol=1e-10)
+    assert np.isclose(abs(d['lambda_a']), 1.0, atol=1e-12)
+    assert np.isclose(d['rho'], i_alpha / i_a, rtol=1e-9)
+    assert np.isclose(d['r'], 1 - i_alpha / i_a, rtol=1e-9)
+    assert np.isclose(d['F0'], MHZ / i_alpha, rtol=1e-10)
+    assert np.isclose(d['F'], MHZ * (i_alpha + i_frame) / (i_alpha * i_frame), rtol=1e-9)
+    assert np.isclose(d['F_xiam_model'], d['F'], rtol=1e-10)
+    assert abs(d['D_ab']) < 1e-6 and abs(d['D_ac']) < 1e-6
 
 
 def ch3x_top(tmp_path, tilt_deg=35.0):
@@ -110,29 +110,29 @@ def test_symmetric_rotor_exact_equals_xiam_model(tmp_path):
     equals the XIAM model rho_g = lambda_g I_alpha / I_g."""
     path = ch3x_top(tmp_path)
     d = values(calc(path, rotor_atoms=[0, 1, 2, 3], rotor_axis_def='principal'))
-    assert d[('rho model angle', 'deg')] < 1e-6
-    assert np.isclose(d[('F', 'MHz')], d[('F (XIAM model)', 'MHz')], rtol=1e-10)
-    lam = np.array([d[('lambda_a', '')], d[('lambda_b', '')], d[('lambda_c', '')]])
-    rho = np.array([d[('rho_a', '')], d[('rho_b', '')], d[('rho_c', '')]])
-    pmoi = MHZ / np.array([d[('A', 'MHz')], d[('B', 'MHz')], d[('C', 'MHz')]])
-    i_alpha = d[('I_alpha', 'amu A^2')]
+    assert d['rho_model_angle'] < 1e-6
+    assert np.isclose(d['F'], d['F_xiam_model'], rtol=1e-10)
+    lam = np.array([d['lambda_a'], d['lambda_b'], d['lambda_c']])
+    rho = np.array([d['rho_a'], d['rho_b'], d['rho_c']])
+    pmoi = MHZ / np.array([d['A'], d['B'], d['C']])
+    i_alpha = d['I_alpha']
     assert np.allclose(rho, lam * i_alpha / pmoi, rtol=1e-9, atol=1e-12)
     r = 1 - i_alpha * np.sum(lam**2 / pmoi)
-    assert np.isclose(d[('r', '')], r, rtol=1e-10)
-    assert np.isclose(d[('F', 'MHz')], MHZ / (r * i_alpha), rtol=1e-10)
+    assert np.isclose(d['r'], r, rtol=1e-10)
+    assert np.isclose(d['F'], MHZ / (r * i_alpha), rtol=1e-10)
     # principal, centroid and normal all coincide with the C3 axis here
-    assert d[('angle(centroid)', 'deg')] < 1e-6
-    assert d[('angle(normal)', 'deg')] < 1e-6
+    assert d['axis_angle.centroid'] < 1e-6
+    assert d['axis_angle.normal'] < 1e-6
 
 
 def test_ram_constants_preserve_tensor(tmp_path):
     """The RAM constants are a rotation of diag(A,B,C): trace and det survive,
     and rho lies along the RAM a axis."""
     d = values(calc(DATA / 'ac-ala-ome.xyz', rotor_atoms=[13, 14, 15, 16]))
-    A, B, C = d[('A', 'MHz')], d[('B', 'MHz')], d[('C', 'MHz')]
-    T = np.array([[d[('A_ram', 'MHz')], d[('D_ab', 'MHz')], d[('D_ac', 'MHz')]],
-                  [d[('D_ab', 'MHz')], d[('B_ram', 'MHz')], d[('D_bc', 'MHz')]],
-                  [d[('D_ac', 'MHz')], d[('D_bc', 'MHz')], d[('C_ram', 'MHz')]]])
+    A, B, C = d['A'], d['B'], d['C']
+    T = np.array([[d['A_ram'], d['D_ab'], d['D_ac']],
+                  [d['D_ab'], d['B_ram'], d['D_bc']],
+                  [d['D_ac'], d['D_bc'], d['C_ram']]])
     assert np.isclose(np.trace(T), A + B + C, rtol=1e-10)
     assert np.allclose(np.sort(np.linalg.eigvalsh(T)), np.sort([A, B, C]), rtol=1e-9)
 
@@ -155,7 +155,7 @@ def test_axis_isotope_independent():
     d0 = values(calc(f, rotor_atoms=[1, 4, 5, 6]))
     d1 = values(calc(f, rotor_atoms=[1, 4, 5, 6], isotopes={4: 2, 1: 13}))
     for k in d0:
-        if k[0].startswith('angle('):
+        if k.startswith('axis_angle.'):
             assert np.isclose(d0[k], d1[k], rtol=1e-10), k
 
 
@@ -170,28 +170,25 @@ REPS = {'Ir': [1, 2, 0], 'IIr': [2, 0, 1], 'IIIr': [0, 1, 2],
                                          ('phenol_rs_larsen1979.xyz', [6, 12])])
 def test_xiam_angles_rebuild_vectors(fname, rotor):
     d = values(calc(DATA / fname, rotor_atoms=rotor))
-    lam = np.array([d[('lambda_a', '')], d[('lambda_b', '')], d[('lambda_c', '')]])
-    pmoi = MHZ / np.array([d[('A', 'MHz')], d[('B', 'MHz')], d[('C', 'MHz')]])
-    rho_sym = lam * d[('I_alpha', 'amu A^2')] / pmoi
+    lam = np.array([d['lambda_a'], d['lambda_b'], d['lambda_c']])
+    pmoi = MHZ / np.array([d['A'], d['B'], d['C']])
+    rho_sym = lam * d['I_alpha'] / pmoi
     rho_sym /= np.linalg.norm(rho_sym)
     for rep, ax in REPS.items():
-        de, ep = d[(f'd{rep}', 'rad')], d[(f'e{rep}', 'rad')]
-        be, ga = d[(f'b{rep}', 'rad')], d[(f'g{rep}', 'rad')]
+        de, ep, be, ga = np.radians([d[f'xiam.{rep}.{a}'] for a in ('delta', 'epsilon', 'beta', 'gamma')])
         assert np.allclose([np.sin(de) * np.cos(ep), np.sin(de) * np.sin(ep), np.cos(de)],
                            lam[ax], atol=1e-9), rep
         assert np.allclose([np.sin(be) * np.cos(ga), np.sin(be) * np.sin(ga), np.cos(be)],
                            rho_sym[ax], atol=1e-9), rep
-        assert np.isclose(np.degrees(de), d[(f'd{rep}', 'deg')])
-
 
 def test_xiam_rotational_constants():
     d = values(calc(DATA / 'acetaldehyde.xyz', rotor_atoms=[1, 4, 5, 6]))
-    rc = np.array([d[('A', 'MHz')], d[('B', 'MHz')], d[('C', 'MHz')]]) / 1000
+    rc = np.array([d['A'], d['B'], d['C']])
     for rep, ax in REPS.items():
         x, y, z = rc[ax]
-        assert np.isclose(d[(f'BJ{rep}', 'GHz')], (x + y) / 2)
-        assert np.isclose(d[(f'BK{rep}', 'GHz')], z - (x + y) / 2)
-        assert np.isclose(d[(f'B-{rep}', 'GHz')], (x - y) / 2)
+        assert np.isclose(d[f'xiam.{rep}.BJ'], (x + y) / 2)
+        assert np.isclose(d[f'xiam.{rep}.BK'], z - (x + y) / 2)
+        assert np.isclose(d[f'xiam.{rep}.B_minus'], (x - y) / 2)
 
 
 # --- error checks -------------------------------------------------------------
@@ -244,4 +241,4 @@ def test_three_atom_principal_is_c2_axis(tmp_path, twist):
     path = nitrobenzene(tmp_path, twist)
     d = values(calc(path, rotor_atoms=[11, 12, 13], rotor_axis_def='principal'))
     for k in ('com-frame', 'bond', 'centroid'):
-        assert d[(f'angle({k})', 'deg')] < 1e-6, k
+        assert d[f'axis_angle.{k}'] < 1e-6, k

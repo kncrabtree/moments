@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 from conftest import DATA, calc, get, pas_coords, random_rotation, read_xyz, values, write_xyz
+from rotmoments.tidy import param_info
 
 AXES = ['auto', 'com-frame', 'principal', 'bond', 'centroid', 'normal']
 
@@ -17,14 +18,8 @@ CASES = [
 
 # Round-off limits that are not relative to the value itself:
 # - small off-diagonal RAM constants carry round-off of order 1e-12 of A.
-ABS_TOL = {'MHz': 1e-6, 'GHz': 1e-9, 'cm-1': 1e-6 / 29979.2458}
-
-
 def abs_tol(k, atol):
-    p, u = k
-    if p.startswith('D_') and u in ABS_TOL:
-        return ABS_TOL[u]
-    return atol
+    return 1e-6 if k.startswith('D_') else atol
 
 
 def assert_same(d0, d1, rtol=1e-8, atol=1e-8):
@@ -36,7 +31,7 @@ def assert_same(d0, d1, rtol=1e-8, atol=1e-8):
             assert abs(a) > 1e12 and abs(b) > 1e12, k
             continue
         # angles of +-180 deg are the same angle
-        if k[1] in ('deg', 'rad') and np.isclose(abs(a), np.pi if k[1] == 'rad' else 180.0):
+        if param_info(k)[0] == 'deg' and np.isclose(abs(a), 180.0):
             a, b = abs(a), abs(b)
         tol = abs_tol(k, atol)
         assert np.isclose(a, b, rtol=rtol, atol=tol), f'{k}: {a} vs {b}'
@@ -60,8 +55,8 @@ def test_rotation_translation(tmp_path, rng, fname, rotor, axes):
 # axes (which are fixed by the first atoms in the file) and so must survive
 # reordering the atoms.
 ORDER_INVARIANT = ['A', 'B', 'C', 'Paa', 'Pbb', 'Pcc', 'Delta', 'F0', 'I_alpha',
-                   'r', 'rho', 'F', 'F (XIAM model)', 'rho model angle',
-                   'A_ram', 'B_ram', 'C_ram', 'f_a']
+                   'r', 'rho', 'F', 'F_xiam_model', 'rho_model_angle',
+                   'A_ram', 'B_ram', 'C_ram', 'abundance']
 ABS_INVARIANT = ['lambda_a', 'lambda_b', 'lambda_c', 'rho_a', 'rho_b', 'rho_c',
                  'D_ab', 'D_bc', 'D_ac']
 
@@ -80,12 +75,12 @@ def test_atom_reordering(tmp_path, rng, fname, rotor, axes):
             d0 = values(calc(DATA / fname, rotor_atoms=rotor, rotor_axis_def=ax))
             d1 = values(calc(f, rotor_atoms=new_rotor, rotor_axis_def=ax))
             assert d0.keys() == d1.keys()
-            for (p, u), v in d0.items():
-                tol = abs_tol((p, u), 1e-8)
-                if p in ORDER_INVARIANT or p.startswith('angle(') or p[:2] in ('BJ', 'BK', 'B-'):
-                    assert np.isclose(v, d1[(p, u)], rtol=1e-8, atol=tol), (p, u, v, d1[(p, u)])
+            for p, v in d0.items():
+                tol = abs_tol(p, 1e-8)
+                if p in ORDER_INVARIANT or p.startswith('axis_angle.') or p.rsplit('.', 1)[-1] in ('BJ', 'BK', 'B_minus'):
+                    assert np.isclose(v, d1[p], rtol=1e-8, atol=tol), (p, v, d1[p])
                 elif p in ABS_INVARIANT:
-                    assert np.isclose(abs(v), abs(d1[(p, u)]), rtol=1e-8, atol=tol), (p, u)
+                    assert np.isclose(abs(v), abs(d1[p]), rtol=1e-8, atol=tol), p
 
 
 def test_isotope_in_file_matches_cli_dict(tmp_path):

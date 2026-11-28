@@ -1,11 +1,10 @@
 """compute: rotational and internal-rotation constants for one geometry, held
-in a Result; to_dataframe and moments_calc turn it into tables, text and plots."""
+in a Result; moments_calc turns it into tables, files, text and plots."""
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 import numpy.linalg as la
-import pandas as pd
 
 from .elements import Atom
 from .inertia import abc, amuMHz, com, distance, vec_align
@@ -14,9 +13,7 @@ from .io import readjmol
 from .plot import plot_result, save_figures
 from .report import print_result
 from .rotor import rotor_axis_definitions, rotor_kinetics, vec_angle, xiam_angles
-
-#MHz per cm-1
-CM1 = 29979.2458
+from .tidy import output_paths, to_json, to_table, write_csv
 
 #XIAM axis representations: the (x,y,z) axes as indices into (a,b,c)
 REPRESENTATIONS = { 'Ir' : [1,2,0], 'IIr' : [2,0,1], 'IIIr' : [0,1,2], 'Il' : [2,1,0], 'IIl' : [0,2,1], 'IIIl' : [1,0,2] }
@@ -53,6 +50,7 @@ class RotorResult:
     rotor_atoms: tuple of the rotor atom indices (first is bonded to the frame)
     frame_atom: index of the frame atom nearest the first rotor atom
     axis_definition: the axis definition used ('auto' is resolved)
+    axis_definition_requested: the definition asked for ('auto' if not given)
     axis: unit direction lambda, from the frame toward the rotor
     axis_point: a point on the axis line
     axis_angles: angle (deg) between the chosen axis and each other definition
@@ -83,6 +81,7 @@ class RotorResult:
     ram_rotation: np.ndarray
     ram_constants: np.ndarray
     xiam: dict = field(default_factory=dict)
+    axis_definition_requested: str = 'auto'
 
     @property
     def rho_magnitude(self):
@@ -133,6 +132,8 @@ class Result:
     principal_axes: columns are the principal axes in the input frame
     abundance: fractional natural abundance of this isotopologue
     rotor: RotorResult, or None if no rotor was given
+    input_file: the path of the input file as given to compute
+    input_units: 'angstrom' or 'bohr', the units of the input coordinates
     """
     name: str
     atoms: list
@@ -144,6 +145,8 @@ class Result:
     principal_axes: np.ndarray
     abundance: float
     rotor: RotorResult = None
+    input_file: str = ''
+    input_units: str = 'angstrom'
 
     @property
     def second_moments(self):
@@ -255,6 +258,7 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
         #masses enter only through the kinetic parameters below.
         m_parent = np.asarray([Atom(x.symbol).mass for x in a])
         axes_def = rotor_axis_definitions(pcoords,m_parent,rotor_atoms,nearest)
+        requested_axis_def = rotor_axis_def
         if rotor_axis_def == 'auto':
             rotor_axis_def = 'principal' if len(rotor_atoms) >= 4 else 'com-frame'
         if rotor_axis_def not in axes_def:
@@ -306,96 +310,21 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
                             axis=rotor_axis,axis_point=axis_point,axis_angles=axis_angles,
                             i_alpha=i_alpha,F0=F0,F=F,r=r,rho=rho,F_xiam_model=F_sym,
                             rho_model_angle=rho_model_angle,ram_rotation=ram_rot_matrix,
-                            ram_constants=ram_rc,xiam=xiam)
+                            ram_constants=ram_rc,xiam=xiam,
+                            axis_definition_requested=requested_axis_def)
 
     return Result(name=name,atoms=list(a),masses=m,coords=c,pas_coords=pcoords,
                   rotational_constants=rc,principal_moments=pmoi,principal_axes=pax,
-                  abundance=abundance,rotor=rotor)
+                  abundance=abundance,rotor=rotor,
+                  input_file=str(xyzfile),input_units='bohr' if bohr else 'angstrom')
 
 
-def to_dataframe(result):
-    """Long-format table of a Result with columns param, value, unit, comment."""
-    rc = result.rotational_constants
-    pmoi = result.principal_moments
-    rows = []
-    rows.append(['',result.name,'',''])
-    rows.append(['A',rc[0],'MHz','PAM Rotational Constant'])
-    rows.append(['B',rc[1],'MHz','PAM Rotational Constant'])
-    rows.append(['C',rc[2],'MHz','PAM Rotational Constant'])
-    rows.append(['A',rc[0]/CM1,'cm-1','PAM Rotational Constant'])
-    rows.append(['B',rc[1]/CM1,'cm-1','PAM Rotational Constant'])
-    rows.append(['C',rc[2]/CM1,'cm-1','PAM Rotational Constant'])
-    rows.append(['Paa',(pmoi[1]+pmoi[2]-pmoi[0])/2,'amu A^2','PAM Second Moment'])
-    rows.append(['Pbb',(pmoi[2]+pmoi[0]-pmoi[1])/2,'amu A^2','PAM Second Moment'])
-    rows.append(['Pcc',(pmoi[0]+pmoi[1]-pmoi[2])/2,'amu A^2','PAM Second Moment'])
-    rows.append(['Delta',pmoi[2]-pmoi[1]-pmoi[0],'amu A^2','PAM Inertial Defect'])
-
-    rot = result.rotor
-    if rot is not None:
-        rho = rot.rho
-        rows.append(['Rotor',str(np.asarray(rot.rotor_atoms)),'index','Atoms in rotor'])
-        rows.append(['F0',rot.F0,'MHz','CAM Rotor Rotational Constant'])
-        rows.append(['F0',rot.F0/1000.0,'GHz','CAM Rotor Rotational Constant (XIAM)'])
-        rows.append(['F0',rot.F0/CM1,'cm-1','CAM Rotor Rotational Constant'])
-        rows.append(['I_alpha',rot.i_alpha,'amu A^2','Rotor Moment of Inertia about the rotor axis'])
-        rows.append(['Rotor axis',rot.axis_definition,'','Rotor axis definition'])
-        for k,v in rot.axis_angles.items():
-            rows.append([f'angle({k})',v,'deg',f'Angle between {rot.axis_definition} and {k} rotor axes'])
-        rows.append(['lambda_a',rot.axis[0],'','Direction Cosine of Rotor'])
-        rows.append(['lambda_b',rot.axis[1],'','Direction Cosine of Rotor'])
-        rows.append(['lambda_c',rot.axis[2],'','Direction Cosine of Rotor'])
-        rows.append(['rho_a',rho[0],'','Component of rho Axis'])
-        rows.append(['rho_b',rho[1],'','Component of rho Axis'])
-        rows.append(['rho_c',rho[2],'','Component of rho Axis'])
-        rows.append(['r',rot.r,'','r Parameter for F Calculation' ])
-        rows.append(['rho',rot.rho_magnitude,'','Magnitude of rho Vector'])
-        rows.append(['F',rot.F,'MHz','RAM Torsion-Rotational Constant'])
-        rows.append(['F (XIAM model)',rot.F_xiam_model,'MHz','F0/r with rho parallel to lambda_g*I_alpha/I_g (as XIAM)'])
-        rows.append(['rho model angle',rot.rho_model_angle,'deg','Angle between exact rho and the XIAM-model rho'])
-        rows.append(['A_ram',rot.A_ram,'MHz','RAM Rotational Constant'])
-        rows.append(['B_ram',rot.B_ram,'MHz','RAM Rotational Constant'])
-        rows.append(['C_ram',rot.C_ram,'MHz','RAM Rotational Constant'])
-        rows.append(['D_ab',rot.D_ab,'MHz','RAM Off-Diagonal Rotational Constant'])
-        rows.append(['D_bc',rot.D_bc,'MHz','RAM Off-Diagonal Rotational Constant'])
-        rows.append(['D_ac',rot.D_ac,'MHz','RAM Off-Diagonal Rotational Constant'])
-        rows.append(['F',rot.F/CM1,'cm-1','RAM Torsion-Rotational Constant'])
-        rows.append(['A_ram',rot.A_ram/CM1,'cm-1','RAM Rotational Constant'])
-        rows.append(['B_ram',rot.B_ram/CM1,'cm-1','RAM Rotational Constant'])
-        rows.append(['C_ram',rot.C_ram/CM1,'cm-1','RAM Rotational Constant'])
-        rows.append(['D_ab',rot.D_ab/CM1,'cm-1','RAM Off-Diagonal Rotational Constant'])
-        rows.append(['D_bc',rot.D_bc/CM1,'cm-1','RAM Off-Diagonal Rotational Constant'])
-        rows.append(['D_ac',rot.D_ac/CM1,'cm-1','RAM Off-Diagonal Rotational Constant'])
-
-        for rep,x in rot.xiam.items():
-            rows.append([f'BJ{rep}',x.BJ/1000.,'GHz',f'XIAM (Bx+By)/2 ({rep} representation)'])
-            rows.append([f'BK{rep}',x.BK/1000.,'GHz',f'XIAM Bz-(Bx+By)/2 ({rep} representation)'])
-            rows.append([f'B-{rep}',x.B_minus/1000.,'GHz',f'XIAM (Bx-By)/2 ({rep} representation)'])
-            rows.append([f'd{rep}',x.delta,'rad',f'CAM delta angle ({rep} representation)'])
-            rows.append([f'e{rep}',x.epsilon,'rad',f'CAM epsilon angle ({rep} representation)'])
-            rows.append([f'b{rep}',x.beta,'rad',f'CAM beta angle ({rep} representation)'])
-            rows.append([f'g{rep}',x.gamma,'rad',f'CAM gamma angle ({rep} representation)'])
-            rows.append([f'BJ{rep}',x.BJ/CM1,'cm-1',f'XIAM (Bx+By)/2 ({rep} representation)'])
-            rows.append([f'BK{rep}',x.BK/CM1,'cm-1',f'XIAM Bz-(Bx+By)/2 ({rep} representation)'])
-            rows.append([f'B-{rep}',x.B_minus/CM1,'cm-1',f'XIAM (Bx-By)/2 ({rep} representation)'])
-            rows.append([f'd{rep}',x.delta*180/np.pi,'deg',f'CAM delta angle ({rep} representation)'])
-            rows.append([f'e{rep}',x.epsilon*180/np.pi,'deg',f'CAM epsilon angle ({rep} representation)'])
-            rows.append([f'b{rep}',x.beta*180/np.pi,'deg',f'CAM beta angle ({rep} representation)'])
-            rows.append([f'g{rep}',x.gamma*180/np.pi,'deg',f'CAM gamma angle ({rep} representation)'])
-
-    pcoords = result.pas_coords
-    for i,x in enumerate(result.atoms):
-        rows.append([f'{x.symbol}{i}',x.mass,'amu',f'{pcoords[i,0]:.8f},{pcoords[i,1]:.8f},{pcoords[i,2]:.8f}'])
-
-    rows.append(['f_a',result.abundance,'','Fractional abundance of this isotopologue'])
-    return pd.DataFrame(rows,columns=['param','value','unit','comment'],dtype=object)
-
-
-def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto'):
+def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json')):
     """
     Computes spectroscopic parameters from atomic coordinates
     with up to one internal rotor.
     
-    Prints a report, writes a csv file containing the parameters, and
+    Prints a report, writes the parameters to csv and/or json files, and
     generates figures showing molecular geometry and rotor axes. The
     computation itself is compute(); this wraps it with the output steps.
 
@@ -415,9 +344,14 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     plot3d : bool
         If true, generate 3D plots
     nooutfile : bool
-        If true, no output csv file is generated
+        If true, no output data files are generated
     outfile : string
-        If provided, the output csv file will be named [outfile].csv.
+        If provided, the output csv file has this name; the json file is
+        beside it (.csv replaced by .json, .json appended, or the name itself
+        if it ends in .json).
+        Default: {xyzfile without extension}-moments.csv
+    formats : iterable of str
+        Data files to write: any of 'csv', 'json' (default both)
     plotfile : string
         If provided, the output plot files will be named [plotfile]-ab.png etc
     bohr : bool
@@ -448,23 +382,26 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     Returns
     -------
     pandas.DataFrame
-        DataFrame containing spectroscopic parameters and atomic masses/coordinates
+        Table from to_table: index key, columns value, unit, description;
+        the metadata is in df.attrs['metadata']
     list
         List containing the three Figure objects. If noplots is True, list is empty
     list
         List containing the three Axes objects. If noplots is True, list is empty
     """
     
+    unknown = set(formats)-{'csv','json'}
+    if unknown:
+        raise ValueError(f'unknown output formats {sorted(unknown)}; use csv and/or json')
+    outfile_default = str(Path(xyzfile).with_suffix(''))+"-moments.csv" if outfile is None else outfile
+    csv_path,json_file = output_paths(outfile_default,formats)
     result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def)
     if not quiet:
         print_result(result)
     figs,axes = [],[]
     if not noplots:
         figs,axes = plot_result(result,plot3d)
-    df = to_dataframe(result)
-
-    if outfile is None:
-        outfile = str(Path(xyzfile).with_suffix(''))+"-moments.csv"
+    df = to_table(result)
 
     if not noplots:
         if plotfile is None:
@@ -472,5 +409,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         save_figures(figs,plotfile)
 
     if not nooutfile:
-        df.to_csv(outfile,index=False)
+        if csv_path:
+            write_csv(result,csv_path)
+        if json_file:
+            to_json(result,json_file)
     return df,figs,axes

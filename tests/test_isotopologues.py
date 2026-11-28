@@ -17,9 +17,9 @@ def run_batch(tmp_path, fname, *args):
     cmd = [sys.executable, str(ROOT / 'moments.py'), fname, '-q', '-bo', 'all.csv', *args]
     subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True, text=True)
     with open(tmp_path / 'all.csv') as f:
-        header = next(csv.reader(f))
-    assert header[0] == 'param' and header[1] == 'Parent' and header[-1] == 'unit'
-    labels = header[2:-1]
+        header = next(csv.reader(l for l in f if not l.startswith('#')))
+    assert header[:3] == ['key', 'unit', 'Parent']
+    labels = header[3:]
     sets = [frozenset((int(s.split('-')[0].lstrip('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz')),
                        int(s.split('-')[1])) for s in lab.split(',')) for lab in labels]
     assert len(sets) == len(set(sets)), 'duplicate isotopologues'
@@ -98,14 +98,13 @@ def test_batch_matches_single(tmp_path):
            '-bo', 'all.csv', '-r', '1,4,5,6', '-m', '4-2']
     subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
     with open(tmp_path / 'all.csv') as f:
-        rows = list(csv.DictReader(f))
+        rows = list(csv.DictReader(l for l in f if not l.startswith('#')))
     from conftest import calc
     df = calc(DATA / 'acetaldehyde.xyz', rotor_atoms=[1, 4, 5, 6], isotopes={4: 2})
-    single = {(r.param, r.unit): r.value for r in df.itertuples()}
+    assert len(rows) == len(df)
     for r in rows:
-        key = (r['param'], r['unit'])
-        if key in single and r['unit'] not in ('index', ''):
-            assert np.isclose(float(r['H4-2']), float(single[key]), rtol=1e-12), key
+        assert r['unit'] == df['unit'][r['key']]
+        assert np.isclose(float(r['H4-2']), df['value'][r['key']], rtol=1e-12), r['key']
 
 
 def test_auto_subs_exact_symbols(tmp_path):
@@ -119,8 +118,8 @@ def test_batch_folder_plot_names(tmp_path):
     cmd = [sys.executable, str(ROOT / 'moments.py'), 'ocs.xyz', '-q', '-m', '2-34', '-bf', 'out']
     subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
     names = sorted(p.name for p in (tmp_path / 'out').iterdir())
-    assert names == ['ocs1-ab.png', 'ocs1-ac.png', 'ocs1-bc.png', 'ocs1.csv',
-                     'ocs2-ab.png', 'ocs2-ac.png', 'ocs2-bc.png', 'ocs2.csv']
+    assert names == ['ocs1-ab.png', 'ocs1-ac.png', 'ocs1-bc.png', 'ocs1.csv', 'ocs1.json',
+                     'ocs2-ab.png', 'ocs2-ac.png', 'ocs2-bc.png', 'ocs2.csv', 'ocs2.json']
 
 
 def test_default_output_name_from_dotted_folder(tmp_path):

@@ -8,10 +8,14 @@ except ImportError:  # running from a source tree without a build
 from .elements import Atom, elements
 from .inertia import abc, amu, amuMHz, bohr, calc_I, com, distance, hbar, vec_align
 from .io import readjmol
-from .results import Result, RotorResult, XiamRepresentation, compute, moments_calc, to_dataframe
+from .results import Result, RotorResult, XiamRepresentation, compute, moments_calc
 from .rotor import rotor_axis_definitions, rotor_kinetics, xiam_angles
+from .tidy import (PARAMS, Record, atoms_table, batch_table, from_json, read_csv, to_json,
+                   to_record, to_table, write_csv)
 
 __all__ = ['Atom', 'elements', 'abc', 'amu', 'amuMHz', 'bohr', 'calc_I', 'com',
            'distance', 'hbar', 'vec_align', 'readjmol', 'moments_calc',
-           'compute', 'Result', 'RotorResult', 'XiamRepresentation', 'to_dataframe',
+           'compute', 'Result', 'RotorResult', 'XiamRepresentation',
+           'PARAMS', 'Record', 'atoms_table', 'batch_table', 'from_json', 'read_csv', 'to_json',
+           'to_record', 'to_table', 'write_csv',
            'rotor_axis_definitions', 'rotor_kinetics', 'xiam_angles', '__version__']

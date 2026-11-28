@@ -32,7 +32,13 @@ moments.py -h                                                       # full optio
 - `io.py`: `readjmol`. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
 - `inertia.py`: CODATA 2022 constants (`amuMHz`, `bohr`), `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`, `rx/ry/rz`.
 - `rotor.py`: `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red).
-- `results.py`: `compute()` holds all the physics and returns a `Result` (with a `RotorResult`, holding one `XiamRepresentation` per axis representation, when a rotor is given). It prints nothing, plots nothing, writes nothing and does not import matplotlib. Values are stored in internal units (MHz, amu Å², Å, rad); unit conversions happen in the output functions. `to_dataframe(result)` builds the long-format table (`param, value, unit, comment`) that the CSV and the batch tables use. `moments_calc()` is the compatibility wrapper: compute, print, plot, write the CSV, returning `(df, figs, axes)`.
+- `results.py`: `compute()` holds all the physics and returns a `Result` (with a `RotorResult`, holding one `XiamRepresentation` per axis representation, when a rotor is given). It prints nothing, plots nothing, writes nothing and does not import matplotlib. `Result` stores values in internal units (MHz, amu Å², Å, rad). `moments_calc()` is the compatibility wrapper: compute, print, plot and write data files, returning `(table, figs, axes)` with `table = to_table(result)`.
+- `tidy.py`: the output data model.
+  - `PARAMS` is the registry: key → canonical unit and description. Atom keys are matched by pattern.
+  - `Record` holds a metadata dict plus an ordered `{key: float}` in canonical units; `to_record(result)` builds it.
+  - `to_table` gives a DataFrame: index `key`, columns `value`, `unit` and `description`, with the metadata in `attrs`. `atoms_table` gives the per-atom table.
+  - Readers and writers: `to_json`/`from_json` and `write_csv`/`read_csv`, all exact round trips.
+  - `batch_table` outer-joins records on key.
   - **Principal axes.** Axes are forced right-handed and columns are ordered (a,b,c). The signs of +a and +b come from the first atom whose a (b) coordinate exceeds 1e-6 Å.
   - **Bonds.** Bonds for plotting come from a vdW-radius cutoff. The rotor connectivity check uses its own looser criterion.
   - **Rotor block.** It runs, in order:
@@ -44,16 +50,22 @@ moments.py -h                                                       # full optio
 
 - `plot.py`: `plot_result` (molecule plus rotor overlays), built on `plot_molecule` (ab/ac/bc projections, or 3D with `-3d`) and `plot_rotor` (the ρ and rotor axes); `save_figures` writes `{base}-ab.png` etc. matplotlib is imported lazily.
 - `isotopologues.py`: the isotopologue lists for the batch modes `-a/-m/-e/-c/-t`.
-- `report.py`: `print_result` (the single-calculation report) and the printed batch table.
-- `cli.py`: argparse `main()`. In batch modes, `moments_calc` runs once per isotopologue with `quiet=True`, and the per-run DataFrames are merged into `{name}-all.csv`. Per-calc files are written only when `-bf` is given, numbered `{base}1.csv`, `{base}2.csv`, ….
+- `report.py`: `print_result` (the single-calculation report, which also shows cm⁻¹ and GHz) and `print_batch_table`.
+- `cli.py`: argparse `main()`.
+  - Writes CSV and/or JSON according to `-f`; `-d` writes no data files.
+  - Batch modes build the isotopologue list, derive the labels and skip (with a warning) any entry identical to the parent or to an earlier entry, all before computing. They then run `moments_calc` once per isotopologue and join the records with `batch_table` into `<input stem>-all.csv/.json`.
+  - Per-calculation files are written only with `-bf`, numbered `{base}1.csv`, `{base}2.csv`, ….
+  - Default output names come from the input path without its extension; `-n` sets only the molecule name.
 
 Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI is `.github/workflows/tests.yml` (Python 3.10–3.13); `release.yml` publishes to PyPI by trusted publishing when a GitHub release is published.
 
 ## Conventions
 
 - Atom indices are 0-based everywhere: CLI, isotope specs and rotor lists. The first rotor atom must be the one bonded to the frame.
-- Units are MHz internally. cm⁻¹ values divide by 29979.2458. XIAM values are reported in GHz.
-- When adding output parameters, add the value to `Result`/`RotorResult` in `compute`, then to `to_dataframe` (so the CSV and batch tables pick it up) and to `report.print_result`.
+- One canonical unit per output key: MHz (rotational constants, F, F0, the XIAM B values), deg (all angles), amu Å² (`amu A^2`), amu, Å (`A`) or dimensionless. cm⁻¹ (MHz/29979.2458) and GHz appear only in the printed report.
+- Keys: `A`, `Paa`, `Delta`, `abundance`, `F0`, `I_alpha`, `lambda_a`, `rho_a`, `F`, `F_xiam_model`, `rho_model_angle`, `A_ram`, `D_ab`; families `axis_angle.<def>`, `xiam.<rep>.{BJ,BK,B_minus,delta,epsilon,beta,gamma}`, `atom.<Sym><i>.{mass,a,b,c}`. Descriptions must not contain `#` or newlines.
+- CSV files start with `# field: <json>` metadata lines, then `key,value,unit,description`. Read them with `rotmoments.read_csv`, or `pd.read_csv(path, comment='#', float_precision='round_trip')` for exact values. JSON is `{"schema", "metadata", "parameters": {key: {"value", "unit"}}}`, with non-finite values as the strings `"inf"`, `"-inf"` and `"nan"`.
+- To add an output quantity: store it on `Result`/`RotorResult` in `compute`, register its key in `PARAMS`, emit it in `to_record`, and add it to `report.print_result`. CSV, JSON and batch tables pick it up from the record.
 
 ## Rotor axis definitions
 

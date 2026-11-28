@@ -40,26 +40,21 @@ def calc(path, **kw):
 
 
 def values(df):
-    """Numeric rows of df keyed by (param, unit). Atom rows are skipped."""
-    out = {}
-    for row in df.itertuples():
-        if row.unit == 'amu' or row.param == '':
-            continue
-        if isinstance(row.value, (float, int, np.floating, np.integer)):
-            key = (row.param, row.unit)
-            assert key not in out, f'duplicate key {key}'
-            out[key] = float(row.value)
-    return out
+    """{key: float} of a table from to_table. Atom keys are skipped."""
+    return {k: float(v) for k, v in df['value'].items() if not k.startswith('atom.')}
 
 
 def pas_coords(df):
-    """Principal-axis coordinates from the atom rows (n x 3)."""
-    rows = df[df.unit == 'amu']
-    return np.asarray([[float(x) for x in c.split(',')] for c in rows.comment])
+    """Principal-axis coordinates from the atom.<label>.a/b/c keys (n x 3)."""
+    idx = [k for k in df.index if k.startswith('atom.') and k.endswith('.mass')]
+    return np.asarray([[df['value'][k[:-4] + c] for c in 'abc'] for k in idx])
 
 
-def get(df, param, unit):
-    return values(df)[(param, unit)]
+def get(df, key, unit=None):
+    """Value of key; asserts its unit if one is given."""
+    if unit is not None:
+        assert df['unit'][key] == unit, (key, df['unit'][key], unit)
+    return float(df['value'][key])
 
 
 def random_rotation(rng):
