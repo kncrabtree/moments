@@ -53,6 +53,13 @@ moments.py -h                                                       # full optio
 - `principal`: the rotor's unique principal axis through its center of mass. Needs 3 or more rotor atoms.
 - `com-frame`: through the rotor center of mass and the frame atom nearest the first rotor atom.
 - `bond`: from the nearest frame atom to the first rotor atom.
+- `centroid`: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS); `normal`: normal to the plane of the other rotor atoms, through their centroid.
+
+**Physics of the rotor block:**
+- **Axis line from parent masses:** the axis line is always built with the most-abundant-isotope masses. Under the Born–Oppenheimer approximation the torsional motion doesn't depend on isotopes, so all isotopologues share one line.
+- **Exact kinetics:** `rotor_kinetics()` then computes I_α, ρ = I⁻¹L and F = ħ²/2(I_α − L·I⁻¹·L) exactly for rigid rotation about that line, using the isotopologue's masses.
+- **XIAM block:** keeps XIAM's symmetric-top model (ρ ∥ λ_g I_α/I_g). The deviation is reported as `rho model angle` and `F (XIAM model)`.
+- **Connectivity checks:** the rotor atoms must form one bonded group, and the first rotor atom must be bonded to the frame. Both are checked with distance < 0.6 × (sum of vdW radii).
 
 The chosen definition, and its angles to the other definitions, are always written to the printed output and the CSV.
 

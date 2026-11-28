@@ -148,6 +148,8 @@ I_alpha = 3.149934
 Rotor axis definition: principal
   angle to com-frame axis     2.6053 deg
   angle to bond axis          2.8074 deg
+  angle to centroid axis      1.4461 deg
+  angle to normal axis        0.3065 deg
 
 Rotor Axis
 lambda_a    0.7141760
@@ -160,6 +162,7 @@ rho_b       0.0028779
 rho_c       0.0005585
 |rho|       0.0137350
 r           0.9883654
+angle to XIAM-model rho     0.0000 deg   (F XIAM model  162329.7801 MHz)
 
 PAM-RAM rotation matrix
  0.976956591 -0.209529515 -0.040659572 

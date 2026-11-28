@@ -14,32 +14,36 @@ Rotor,[1 4 5 6],index,Atoms in rotor
 F0,158361.37512342355,MHz,CAM Rotor Rotational Constant
 F0,158.36137512342356,GHz,CAM Rotor Rotational Constant (XIAM)
 F0,5.282366880737992,cm-1,CAM Rotor Rotational Constant
-I_alpha,3.1913022227893055,amu A^2,Rotor Moment of Inertia
+I_alpha,3.1913022227893055,amu A^2,Rotor Moment of Inertia about the rotor axis
 Rotor axis,principal,,Rotor axis definition
 angle(com-frame),0.1766011318640925,deg,Angle between principal and com-frame rotor axes
 angle(bond),0.04117136497034924,deg,Angle between principal and bond rotor axes
+angle(centroid),2.9190965943870206,deg,Angle between principal and centroid rotor axes
+angle(normal),0.5892237245079338,deg,Angle between principal and normal rotor axes
 lambda_a,-0.9210006521996565,,Direction Cosine of Rotor
 lambda_b,-0.38956103327688857,,Direction Cosine of Rotor
 lambda_c,2.2434759997742067e-07,,Direction Cosine of Rotor
-rho_a,-0.3242650409876677,,Component of rho Axis
-rho_b,-0.024902521530194528,,Component of rho Axis
-rho_c,1.2814913805441034e-08,,Component of rho Axis
-r,0.6916506337463042,,r Parameter for F Calculation
-rho,0.32521985238496093,,Magnitude of rho Vector
+rho_a,-0.3242650409876676,,Component of rho Axis
+rho_b,-0.02490252153019455,,Component of rho Axis
+rho_c,1.2814913810786328e-08,,Component of rho Axis
+r,0.6916506337463043,,r Parameter for F Calculation
+rho,0.3252198523849609,,Magnitude of rho Vector
 F,228961.5123543863,MHz,RAM Torsion-Rotational Constant
+F (XIAM model),228961.51235438633,MHz,F0/r with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
+rho model angle,0.0,deg,Angle between exact rho and the XIAM-model rho
 A_ram,55488.17221105022,MHz,RAM Rotational Constant
 B_ram,10390.734189374522,MHz,RAM Rotational Constant
 C_ram,9045.728024378464,MHz,RAM Rotational Constant
-D_ab,-3483.8865822864195,MHz,RAM Off-Diagonal Rotational Constant
-D_bc,-0.00013931060230150315,MHz,RAM Off-Diagonal Rotational Constant
-D_ac,0.0018352745643187315,MHz,RAM Off-Diagonal Rotational Constant
+D_ab,-3483.886582286423,MHz,RAM Off-Diagonal Rotational Constant
+D_bc,-0.00013931060235961186,MHz,RAM Off-Diagonal Rotational Constant
+D_ac,0.0018352745650842528,MHz,RAM Off-Diagonal Rotational Constant
 F,7.637333970369138,cm-1,RAM Torsion-Rotational Constant
 A_ram,1.850886195777821,cm-1,RAM Rotational Constant
 B_ram,0.3465975848323216,cm-1,RAM Rotational Constant
 C_ram,0.301733008386037,cm-1,RAM Rotational Constant
-D_ab,-0.11620994755933518,cm-1,RAM Off-Diagonal Rotational Constant
-D_bc,-4.64690150082105e-09,cm-1,RAM Off-Diagonal Rotational Constant
-D_ac,6.121816994871604e-08,cm-1,RAM Off-Diagonal Rotational Constant
+D_ab,-0.11620994755933531,cm-1,RAM Off-Diagonal Rotational Constant
+D_bc,-4.646901502759347e-09,cm-1,RAM Off-Diagonal Rotational Constant
+D_ac,6.121816997425108e-08,cm-1,RAM Off-Diagonal Rotational Constant
 BJIr,9.584455414683594,GHz,XIAM (Bx+By)/2 (Ir representation)
 BKIr,46.17126818075243,GHz,XIAM Bz-(Bx+By)/2 (Ir representation)
 B-Ir,0.5387273903052037,GHz,XIAM (Bx-By)/2 (Ir representation)

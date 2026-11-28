@@ -143,6 +143,10 @@ def rotor_axis_definitions(coords,masses,rotor_atoms,frame_atom):
     'bond'      : frame_atom -> first rotor atom, through the first rotor atom
     'principal' : unique principal axis of the rotor atoms through their center
                   of mass (only for rotors with 3 or more atoms)
+    'centroid'  : first rotor atom -> centroid of the other rotor atoms, through
+                  the first rotor atom (BELGI MOMENTS convention; 3+ atoms)
+    'normal'    : normal to the plane of the other rotor atoms (e.g. the H3
+                  plane of a methyl), through their centroid (4+ atoms)
     """
     rc = coords[rotor_atoms]
     rm = masses[rotor_atoms]
@@ -161,7 +165,47 @@ def rotor_axis_definitions(coords,masses,rotor_atoms,frame_atom):
         if d @ out['com-frame'][0] < 0:
             d = -d
         out['principal'] = (d,rcom)
+        cen = np.mean(rc[1:],axis=0)
+        v = cen-rc[0]
+        out['centroid'] = (v/la.norm(v),rc[0].copy())
+    if len(rotor_atoms) >= 4:
+        cen = np.mean(rc[1:],axis=0)
+        _,_,vt = la.svd(rc[1:]-cen)
+        d = vt[2]
+        if d @ out['com-frame'][0] < 0:
+            d = -d
+        out['normal'] = (d,cen)
     return out
+
+
+def rotor_kinetics(coords,masses,rotor_atoms,direction,point):
+    """
+    Exact rigid-rotation kinetic parameters for a rotor turning about a line.
+
+    The rotor atoms rotate about the line (unit `direction` through `point`);
+    frame atoms are fixed. The displacement per unit torsion angle is
+    u_i = direction x (r_i - point) for rotor atoms and 0 otherwise; the
+    center-of-mass drift sum(m u)/M is removed. coords must be principal-axis
+    coordinates about the center of mass. Returns (I_alpha, L, rho, I_red):
+
+      I_alpha = sum_i m_i |u_i|^2
+      L       = sum_i m_i r_i x u_i        (torsion-generated angular momentum)
+      rho     = I^-1 L
+      I_red   = I_alpha - L.I^-1.L         (F = hbar^2/(2 I_red))
+
+    For a symmetric top rotating about its symmetry axis through its center
+    of mass, L = I_alpha*direction and these reduce to rho_g = lambda_g
+    I_alpha/I_g and I_red = r*I_alpha.
+    """
+    u = np.zeros_like(coords)
+    u[rotor_atoms] = np.cross(direction[None,:],coords[rotor_atoms]-point[None,:])
+    u -= (masses @ u)/np.sum(masses)
+    I = calc_I(coords.copy(),masses)
+    i_alpha = np.sum(masses*np.einsum('ij,ij->i',u,u))
+    L = np.sum(masses[:,None]*np.cross(coords,u),axis=0)
+    rho = la.solve(I,L)
+    i_red = i_alpha - L @ rho
+    return i_alpha,L,rho,i_red
 
 
 def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto'):
@@ -209,6 +253,14 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
             mass (symmetric-top axis; requires 3 or more rotor atoms)
         'bond': along the bond from the nearest frame atom to the first rotor
             atom
+        'centroid': from the first rotor atom to the centroid of the other
+            rotor atoms (3+ atoms)
+        'normal': normal to the plane of the other rotor atoms, through their
+            centroid (4+ atoms)
+        The axis line is built with the masses of the most abundant isotopes
+        (the torsional motion does not depend on isotopes), and F, rho and
+        I_alpha are computed exactly for rigid rotation about that line with
+        the isotopologue's masses.
 
     Returns
     -------
@@ -482,9 +534,34 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
                              f'Reorder the rotor atoms so that {closest} is first.')
         nearest = other_idx[np.argmin(np.sum((pcoords[rotor_atoms[0]]-pcoords[other_idx])**2,axis=1))]
 
+        #rotor connectivity: rotor atoms must form one bonded group, and the
+        #first rotor atom must be bonded to the frame
+        #(covalent-bond test: distance < 0.6*(sum of vdW radii); looser than the
+        #plotting bond_matrix, which misses e.g. Se-C)
+        conn = distance_matrix < 0.6*(vdw[None,:]+vdw[:,None])
+        rb = conn[np.ix_(rotor_atoms,rotor_atoms)]
+        seen = {0}
+        stack = [0]
+        while stack:
+            k = stack.pop()
+            for j in np.flatnonzero(rb[k]):
+                if j not in seen:
+                    seen.add(j)
+                    stack.append(j)
+        if len(seen) != len(rotor_atoms):
+            loose = [f'{a[rotor_atoms[j]].symbol}{rotor_atoms[j]}' for j in range(len(rotor_atoms)) if j not in seen]
+            raise ValueError(f'Rotor atoms {loose} are not bonded to the rest of the rotor.')
+        if not conn[rotor_atoms[0],nearest]:
+            raise ValueError(f'The first rotor atom ({a[rotor_atoms[0]].symbol}{rotor_atoms[0]}) is not bonded to the frame.')
+
         #candidate rotor axes, each a (unit direction, point on axis) pair.
-        #convention: the axis direction points from the frame toward the rotor
-        axes_def = rotor_axis_definitions(pcoords,m,rotor_atoms,nearest)
+        #convention: the axis direction points from the frame toward the rotor.
+        #The axis line is a geometric property of the torsional motion, which
+        #(Born-Oppenheimer) does not depend on isotopes, so it is always built
+        #with the masses of the most abundant isotopes; the isotopologue's own
+        #masses enter only through the kinetic parameters below.
+        m_parent = np.asarray([Atom(x.symbol).mass for x in a])
+        axes_def = rotor_axis_definitions(pcoords,m_parent,rotor_atoms,nearest)
         if rotor_axis_def == 'auto':
             rotor_axis_def = 'principal' if len(rotor_atoms) >= 4 else 'com-frame'
         if rotor_axis_def not in axes_def:
@@ -496,31 +573,22 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         rotor_axis = np.where(np.abs(rotor_axis) < 1e-10, 0.0, rotor_axis)
         rotor_axis /= la.norm(rotor_axis)
 
-        #I_alpha: moment of inertia of the rotor atoms about the chosen axis
-        proj = np.multiply(np.dot(chc-axis_point,rotor_axis)[:,None],rotor_axis[None,:])
-        dist = la.norm(chc-axis_point-proj,axis=1)
-        i_alpha = np.sum(chm*dist**2)
-        F0 = amuMHz/i_alpha
-
         #angles between the chosen axis and the other definitions (deg)
         axis_angles = {k : np.degrees(np.arccos(np.clip(abs(v[0]@rotor_axis),0.,1.)))
                        for k,v in axes_def.items() if k != rotor_axis_def}
 
-        #OLD: use C axis of the rotor
-        # crc, cmoi, cpax = abc(chc,chm)
-        # i_alpha = cmoi[2] #methyl MOI
-        # 
-        # dd = (pcoords[rotor_atoms[0]]-ch_com)*cpax[:,2]
-        # dd = np.where(np.abs(dd)<1e-10,np.zeros_like(dd),dd)
-        # #convention: cpax[0,2] points from the rotor COM to the first rotor atom
-        # if np.any(dd < 0):
-        #     cpax *= -1
+        #exact rigid-rotation kinetics about the chosen line (see rotor_kinetics)
+        i_alpha,L_tors,rho,i_red = rotor_kinetics(pcoords,m,rotor_atoms,rotor_axis,axis_point)
+        rho = np.where(np.abs(rho) < 1e-12, 0.0, rho)
+        F0 = amuMHz/i_alpha
+        r = i_red/i_alpha
+        F = amuMHz/i_red
 
-        rotor_axis/= la.norm(rotor_axis)
-        rho = rotor_axis*i_alpha/pmoi
-        r = 1-i_alpha*(np.sum(rotor_axis**2/pmoi))
-        F = amuMHz/r/i_alpha
-        
+        #symmetric-top (XIAM) model: rho parallel to lambda_g*I_alpha/I_g.
+        #Report how far the exact rho is from it.
+        rho_sym = rotor_axis*i_alpha/pmoi
+        rho_model_angle = np.degrees(np.arccos(np.clip(rho@rho_sym/(la.norm(rho)*la.norm(rho_sym)),-1.,1.)))
+        F_sym = amuMHz/(i_alpha*(1-i_alpha*np.sum(rotor_axis**2/pmoi)))
 
         rho_norm = rho/np.sqrt(np.sum(rho**2))
         #the RAM a axis is the line along rho; fix its sign (rho_a >= 0) so the
@@ -546,7 +614,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         # df.loc[len(df)] = ['A (rotor)',crc[0]/29979.2458,'cm-1','Rotational Constant of Rotor Atoms']
         # df.loc[len(df)] = ['B (rotor)',crc[1]/29979.2458,'cm-1','Rotational Constant of Rotor Atoms']
         df.loc[len(df)] = ['F0',F0/29979.2458,'cm-1','CAM Rotor Rotational Constant']
-        df.loc[len(df)] = ['I_alpha',i_alpha,'amu A^2','Rotor Moment of Inertia']
+        df.loc[len(df)] = ['I_alpha',i_alpha,'amu A^2','Rotor Moment of Inertia about the rotor axis']
         df.loc[len(df)] = ['Rotor axis',rotor_axis_def,'','Rotor axis definition']
         for k,v in axis_angles.items():
             df.loc[len(df)] = [f'angle({k})',v,'deg',f'Angle between {rotor_axis_def} and {k} rotor axes']
@@ -559,6 +627,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         df.loc[len(df)] = ['r',r,'','r Parameter for F Calculation' ]
         df.loc[len(df)] = ['rho',np.sqrt(np.sum(rho**2)),'','Magnitude of rho Vector']
         df.loc[len(df)] = ['F',F,'MHz','RAM Torsion-Rotational Constant']
+        df.loc[len(df)] = ['F (XIAM model)',F_sym,'MHz','F0/r with rho parallel to lambda_g*I_alpha/I_g (as XIAM)']
+        df.loc[len(df)] = ['rho model angle',rho_model_angle,'deg','Angle between exact rho and the XIAM-model rho']
         df.loc[len(df)] = ['A_ram',np.abs(ram_rc[0,0]),'MHz','RAM Rotational Constant']
         df.loc[len(df)] = ['B_ram',np.abs(ram_rc[1,1]),'MHz','RAM Rotational Constant']
         df.loc[len(df)] = ['C_ram',np.abs(ram_rc[2,2]),'MHz','RAM Rotational Constant']
@@ -580,7 +650,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
             BJ = (XYZ_rep[0]+XYZ_rep[1])/2.
             BK = XYZ_rep[2]-BJ
             Bm = (XYZ_rep[0]-XYZ_rep[1])/2.
-            rho_rep = rho[ax] #rho[0] = rho_a, 1=b, 2=c
+            rho_rep = rho_sym[ax] #XIAM model rho; [0] = rho_a, 1=b, 2=c
             lambda_rep = rotor_axis[ax] 
             delta,epsilon,beta,gamma = xiam_angles(lambda_rep,rho_rep)
 
@@ -620,6 +690,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
             print(f'rho_c      {rho[2]: 10.7f}')
             print(f'|rho|      {la.norm(rho,2): 10.7f}')
             print(f'r          {r: 10.7f}')
+            print(f'angle to XIAM-model rho {rho_model_angle: 10.4f} deg   (F XIAM model {F_sym: >12.4f} MHz)')
             
             print('\nPAM-RAM rotation matrix')
             rm = ram_rot.as_matrix()
@@ -665,7 +736,7 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
                     BJ = (XYZ_rep[0]+XYZ_rep[1])/2.
                     BK = XYZ_rep[2]-BJ
                     Bm = (XYZ_rep[0]-XYZ_rep[1])/2.
-                    rho_rep = rho[ax] #rho[0] = rho_a, 1=b, 2=c
+                    rho_rep = rho_sym[ax] #XIAM model rho; [0] = rho_a, 1=b, 2=c
                     lambda_rep = rotor_axis[ax]
                     delta,epsilon,beta,gamma = xiam_angles(lambda_rep,rho_rep)
                     vals = [BJ,BK,Bm,delta,epsilon,beta,gamma]
@@ -4684,7 +4755,7 @@ if __name__ == '__main__':
     opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not generate output csv file')
     opt_group.add_argument('-n','--name',dest='molname',help='Molecule name (optional, if omitted it is read from line 2 of the input file or the input filename)')
     opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,help='Indices of atoms in rotor. Atoms are indexed from 0. (optional, example -r 0,2,3,4). First atom must be the rotor atom closest to the rest of the molecular frame.')
-    opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',default='auto',choices=['auto','com-frame','principal','bond'],help='Definition of the internal rotation axis. auto (default): principal for rotors with 4 or more atoms, com-frame otherwise. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. The angles between the chosen axis and the other definitions are also reported.')
+    opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',default='auto',choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): principal for rotors with 4 or more atoms, com-frame otherwise. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported.')
     opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of output file. If not specified, will use {input_filebase}-moments.csv')
     opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordindate plots. If not specified, will use {input_filebase}-ab.png, etc')
     opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of output file for a batch calculation. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
