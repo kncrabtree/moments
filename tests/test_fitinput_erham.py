@@ -261,6 +261,21 @@ def test_iscd_plus_minus_4_only_when_forced():
         rm.erham_block(perox('peroxC1'), iscd=4)
 
 
+def test_iscd_4_needs_the_inversion_image_out_of_the_plane():
+    #ERHAM builds top 2 as -rho_1 for ISCD 4; the C2(c) image differs from it in rho_c
+    gauche = perox('peroxC2')
+    assert rm.fitinput._erham_tilt(rho_of(gauche)) > 1.0
+    with pytest.raises(ValueError, match='iscd 4 needs two symmetry-equivalent tops.*C2\\(c\\)'):
+        rm.erham_block(gauche, iscd=4)
+    res = perox('peroxCi')
+    assert rm.fitinput._erham_tilt(rho_of(res)) > 1.0
+    assert np.allclose(rho_of(res, 2), -rho_of(res, 1), rtol=0, atol=1e-12)
+    assert rm.erham_symmetry(res) == (1, -1, None)
+    p = parse(rm.erham_block(res, iscd=4))
+    assert (p['iscd'], p['nc'], len(p['tops'])) == (4, -1, 1)
+    assert top_rho(p['tops'][0]) == pytest.approx(rho_of(res), rel=1e-10)
+
+
 @pytest.mark.parametrize('bad', [0, -3, -5, 5, 'x', 1.0, True, None])
 def test_unknown_iscd(bad):
     with pytest.raises(ValueError, match='unknown iscd'):
@@ -663,3 +678,50 @@ def test_erham_levels_two_tops(tmp_path):
                     for J in range(jmax + 1))
         #swapped species labels would be off by 17 MHz
         assert worst < 0.1, (blk, worst)
+
+
+BLOCKS_EQUIV = [(0, 0), (0, 1), (1, 1), (1, 2)]
+QS_EQUIV = [(1, 0), (1, 1), (1, -1)]
+
+
+def equivalent_eps(ex0):
+    """eps_10, eps_11, eps_1-1 of equivalent tops from the J = 0 levels: ERHAM lets eps_10 also act as
+    eps_01, and counts (1, 1) and (1, -1) once."""
+    rows = []
+    for s1, s2 in BLOCKS_EQUIV[1:]:
+        row = []
+        for q1, q2 in QS_EQUIV:
+            x = 2 * (np.cos(2 * np.pi * (s1 * q1 + s2 * q2) / 3) - 1)
+            if abs(q2) != q1:
+                x += 2 * (np.cos(2 * np.pi * (s1 * q2 + s2 * q1) / 3) - 1)
+            row.append(x)
+        rows.append(row)
+    return np.linalg.solve(np.array(rows), np.array([ex0[b] - ex0[(0, 0)] for b in BLOCKS_EQUIV[1:]]))
+
+
+def equivalent_errors(tmp_path, text, abc, Fm, rhos, tag, jmax=3):
+    """Max |ERHAM - exact| of the (0,1), (1,1), (1,2) splittings (MHz) for a block with line 3a only,
+    the exact Hamiltonian taking both rho vectors, V3 = 300 cm-1 and eps from its J = 0 levels."""
+    V3s = [300.0 * CM1] * 2
+    ex = {(b, J): np.sort(exact_two_tops(J, *b, abc, Fm, rhos, V3s)) for b in BLOCKS_EQUIV for J in range(jmax + 1)}
+    eps = equivalent_eps({b: ex[(b, 0)][0] for b in BLOCKS_EQUIV})
+    p = parse(text)
+    assert len(p['tops']) == 1
+    lv = erham_levels(run_erham(tmp_path, levels_deck(text, p, list(zip(QS_EQUIV, eps)), BLOCKS_EQUIV, jmax), tag))
+    return [max(np.max(np.abs((np.array(lv[b][J]) - np.array(lv[(0, 0)][J])) - (ex[(b, J)] - ex[((0, 0), J)])))
+                for J in range(jmax + 1)) for b in BLOCKS_EQUIV[1:]]
+
+
+@needs_erham
+def test_erham_iscd_4_builds_the_inversion_image(tmp_path):
+    """ISCD 4 (NC -1) with a nonplanar rho: ERHAM's top 2 is -rho_1, not the C2(c) image (synthetic
+    constants with large rho_b and rho_c, where the two images differ by about 30 MHz)."""
+    abc = np.array([10000.0, 4000.0, 3000.0])
+    Fm = np.array([[160000.0, -8000.0], [-8000.0, 160000.0]])
+    rho = np.array([0.05, 0.04, 0.05])
+    r, b, a = rm.fitinput._erham_angles(rho, False)
+    text = '\n'.join(['! input 2 (line 2 of the deck): ISCD = 4, NC = -1; synthetic',
+                      rm.fitinput._erham_line(3, r, b, a, 1, 'top 1'), '10000.0  4000.0  3000.0']) + '\n'
+    inversion = equivalent_errors(tmp_path, text, abc, Fm, [rho, -rho], 'i')
+    c2c = equivalent_errors(tmp_path, text, abc, Fm, [rho, np.array([-1.0, -1.0, 1.0]) * rho], 'c2c')
+    assert max(inversion) < 1.5 and min(c2c[1:]) > 10.0, (inversion, c2c)

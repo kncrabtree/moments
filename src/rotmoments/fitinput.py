@@ -558,13 +558,15 @@ _ERHAM_OPS = {'C2(a)': (1, -1, -1), 'C2(b)': (-1, 1, -1), 'C2(c)': (-1, -1, 1), 
 #(relation, rho in the ab plane) -> (ISCD, NC): top 2 as ERHAM builds it from top 1 equals the exact
 #top 2 of rotmoments (frame -> rotor). The +-2 and 3 rows are validated against the exact two-top
 #Hamiltonian; the +-4 rows are used only when forced, because ERHAM's printed derived parameters
-#for them use a different image of top 1 than its Hamiltonian.
+#for them use a different image of top 1 than its Hamiltonian. ERHAM's Hamiltonian for +-4 uses the
+#inversion image -rho_1, which is the C2(c) image only when rho lies in the ab plane: a nonplanar
+#C2(c) pair has no equivalent case.
 _ERHAM_EQUIV = {('C2(b)', False): (2, -1), ('C2(a)', False): (2, 1), ('sigma(bc)', False): (3, -1),
                 ('sigma(ac)', False): (3, 1),
                 ('C2(b)', True): (-2, -1), ('sigma(bc)', True): (-2, -1),
                 ('C2(a)', True): (-2, 1), ('sigma(ac)', True): (-2, 1),
                 ('i', True): (-4, -1), ('C2(c)', True): (-4, -1),
-                ('i', False): (4, -1), ('C2(c)', False): (4, -1)}
+                ('i', False): (4, -1)}
 #ERHAM's deck for one top still needs a second top line; this is its documented placeholder
 _ATOM_MASS_KEY = re.compile(r'^atom\.([A-Z][a-z]?)(\d+)\.mass$')
 _ERHAM_DUMMY_TOP = '1  0.00000001  0  0.00005  0  0.0005  0'

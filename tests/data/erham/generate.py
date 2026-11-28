@@ -3,7 +3,8 @@ with large rho vectors and chosen symmetry. Run from any directory: python gener
   peroxC1: C1 (non-equivalent tops); peroxCs: Cs, cis, non-equivalent
   peroxC2: C2 along c (gauche); peroxC2b: C2 along b; peroxC2a: C2 along a (Xe on the axis)
   peroxC2v: cis C2v with C2 along b; peroxC2va: cis C2v with C2 along a (Xe on the axis)
-  peroxC2h: trans C2h
+  peroxC2h: trans C2h; peroxCi: trans plus an inversion pair of He off the normal (Ci, rho out of
+  the ab plane)
   peroxCsE1, peroxCsE2: equivalent tops related by a mirror plane (bc, ac)
 Atoms: 0 O1, 1 O2, 2 C1, 3-5 H on C1, 6 C2, 7-9 H on C2. Tops: 2,3,4,5 and 6,7,8,9 (spectators last).
 """
@@ -78,3 +79,8 @@ if __name__ == '__main__':
     write(out('peroxC2b'), 'synthetic CH3OOCH3 C2 near cis', build(dih=50.0))
     write(out('peroxC2v'), 'synthetic CH3OOCH3 cis C2v', build(dih=0.0))
     write(out('peroxC2h'), 'synthetic CH3OOCH3 trans C2h', build(dih=180.0))
+    u = np.array([0.3, 0.6, 0.75]) / np.linalg.norm([0.3, 0.6, 0.75])
+    trans = build(dih=180.0)
+    mid = (trans[0][1] + trans[1][1]) / 2
+    write(out('peroxCi'), 'synthetic CH3OOCH3 Ci with rho out of the ab plane (He)',
+          trans + [('He', mid + 1.6 * u), ('He', mid - 1.6 * u)])
