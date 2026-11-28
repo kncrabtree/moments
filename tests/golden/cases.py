@@ -28,6 +28,19 @@ LITERATURE = [
     # two equivalent tops, Se connectivity, Pandey & Dreizler 1977 r_s
     ('dmse', 'dmse_rs.xyz', ['-r', '1,2,3,4'], 'dmse-top1'),
     ('dmse', 'dmse_rs.xyz', ['-r', '5,6,7,8'], 'dmse-top2'),
+    # both dmse tops in one run: coupled F matrix, exact equal to the XIAM model on principal axes
+    ('dmse', 'dmse_rs.xyz', ['-r', '1,2,3,4', '-r', '5,6,7,8'], 'dmse-two-rotors'),
+    # methyl acetate, Tudorie et al. J. Mol. Spectrosc. 269, 211 (2011), doi:10.1016/j.jms.2011.07.005;
+    # MP2/6-311++G(d,p) SI Table S1. Tops: acetyl CH3 (3-6), ester O-CH3 (7-10); bond axes reproduce
+    # the paper's geometry-derived f12
+    ('methyl-acetate', 'ma_mp2_6311ppgdp.xyz', ['-r', '3,4,5,6', '-r', '7,8,9,10'], 'methyl-acetate-two-rotors'),
+    ('methyl-acetate', 'ma_mp2_6311ppgdp.xyz', ['-r', '3,4,5,6', '-r', '7,8,9,10', '-ra', 'bond'],
+     'methyl-acetate-two-rotors-bond'),
+    # 3,5-dimethylanisole, Khemissi et al. Molecules 30, 1195 (2025), doi:10.3390/molecules30061195;
+    # B3LYP-D3BJ/6-311++G(d,p) SI Table S1. Ring methyls (C7, C8) and the OMe methyl (C10)
+    ('35dma', '35dma_b3lypd3bj_6311ppgdp.xyz', ['-r', '6,10,11,12', '-r', '7,13,14,15'], '35dma-ring-methyls'),
+    ('35dma', '35dma_b3lypd3bj_6311ppgdp.xyz',
+     ['-r', '6,10,11,12', '-r', '7,13,14,15', '-r', '9,16,17,18'], '35dma-three-rotors'),
     # nonplanar lambda_c, Baweja 2023 MP2 structure
     ('4mnp', '4mnp1_mp2.xyz', ['-r', '8,13,14,15'], '4mnp-mp2'),
     # BELGI TAPE5 example (Ac-Ala-OMe), non-default axis definitions
