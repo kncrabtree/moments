@@ -390,12 +390,6 @@ def _read_orca_frames(path, units='angstrom', one_based=False):
     if marked:
         later = [k for k, a in enumerate(starts) if a > marked[-1]]
         converged = later[0] if later else None
-    removed = next((f[2] for f in frames if f[2]), ())
-    if removed:
-        listing = ', '.join(f'{t} (atom {i})' for i, t in removed)
-        warnings.warn(GeometryWarning(
-            f'{path}: ghost and dummy atoms removed: {listing}; atom indices after them '
-            "differ from ORCA's numbering"), stacklevel=3)
     out = []
     for k, (syms, coords, dropped) in enumerate(frames):
         coords.flags.writeable = False
@@ -438,7 +432,9 @@ def read_geometry(path, input_format=None, frame=None, units='angstrom', one_bas
     `frame` is a 0-based index; negative values count from the end. The default
     is the last frame, with a GeometryWarning when an xyz file holds several. For
     a program output the default frame is compared with the frame at the last
-    convergence marker, with a GeometryWarning if they differ. `one_based`
+    convergence marker, with a GeometryWarning if they differ. A GeometryWarning
+    also lists the ghost and dummy atoms removed from the returned ORCA frame
+    (`read_frames` leaves them to `Geometry.dropped`). `one_based`
     only sets the base of the frame numbers in messages; `frame` stays 0-based.
     """
     base = int(bool(one_based))
@@ -457,6 +453,11 @@ def read_geometry(path, input_format=None, frame=None, units='angstrom', one_bas
             raise GeometryError(f'frame {shown} requested but the file has {n} '
                                 f'frame{"s" if n != 1 else ""} ({base}-{n - 1 + base})', path)
     geom = frames[k]
+    if geom.format == 'orca' and geom.dropped:
+        listing = ', '.join(f'{t} (atom {i})' for i, t in geom.dropped)
+        warnings.warn(GeometryWarning(
+            f'{path}: ghost and dummy atoms removed from frame {k + base}: {listing}; atom '
+            "indices after them differ from ORCA's numbering"), stacklevel=2)
     ref = geom.converged_frame
     if frame is None and ref is not None and ref != k and not _same_frame(geom, frames[ref]):
         warnings.warn(GeometryWarning(

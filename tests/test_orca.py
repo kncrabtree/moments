@@ -274,3 +274,19 @@ def test_one_based_frame_numbers_in_messages(tmp_path):
     cut.write_text('\n'.join(lines[:heads[-1] + 4]) + '\n')
     _, msgs = caught(read_frames, cut, one_based=True)
     assert any('frames are 1-2' in m for m in msgs)
+
+
+def test_ghost_warning_describes_the_returned_frame(tmp_path):
+    ghost = GHOST.read_text().splitlines()
+    out = OUT.read_text().splitlines()
+    final = next(i for i, ln in enumerate(out) if 'FINAL ENERGY EVALUATION' in ln)
+    stop = next(i for i, ln in enumerate(ghost) if 'FINAL ENERGY EVALUATION' in ln)
+    p = tmp_path / 'mixed.out'
+    p.write_text('\n'.join(ghost[:stop] + out[final:]) + '\n')
+    g, msgs = caught(read_geometry, p)
+    assert g.frame == 2 and g.natoms == 7 and g.dropped == ()
+    assert not any('ghost' in m for m in msgs)
+    g, msgs = caught(read_geometry, p, frame=1, one_based=True)
+    assert g.dropped == ((1, 'H'), (4, 'XX'))
+    ghost_msgs = [m for m in msgs if 'ghost' in m]
+    assert len(ghost_msgs) == 1 and 'from frame 2:' in ghost_msgs[0]
