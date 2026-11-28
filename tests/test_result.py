@@ -103,3 +103,22 @@ def test_no_rotor_gives_none():
     r = compute(str(ACET))
     assert r.rotor is None
     assert 'F' not in set(to_dataframe(r).param)
+
+
+def test_coords_are_the_input_geometry():
+    result = compute(str(ACET), rotor_atoms=ROTOR)
+    lines = ACET.read_text().splitlines()[2:]
+    file_coords = np.asarray([l.split()[1:4] for l in lines if l.strip()], float)
+    assert np.array_equal(result.coords, file_coords)
+    # the center of mass of acetaldehyde is not at the file's origin
+    assert np.linalg.norm(rotmoments.com(result.coords, result.masses)) > 1e-3
+
+
+def test_calc_I_does_not_modify_its_input():
+    c = np.array([[0., 0., 0.], [1., 0.2, 0.], [-0.5, 1., 0.3]]) + 5.
+    m = np.array([12., 1., 16.])
+    before = c.copy()
+    I = rotmoments.calc_I(c, m)
+    assert np.array_equal(c, before)
+    shifted = c - rotmoments.com(c, m)
+    assert np.allclose(I, rotmoments.calc_I(shifted, m), rtol=1e-12, atol=1e-12)

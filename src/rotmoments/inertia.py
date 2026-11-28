@@ -10,8 +10,8 @@ amuMHz = hbar/4/np.pi/amu/1e-20*1e-6    # B (MHz) = amuMHz / I (amu A^2)
 
 
 def calc_I(coords,masses):
-    #ensure we're in COM frame
-    coords -= com(coords,masses)
+    #work on a center-of-mass-shifted copy; the caller's array is untouched
+    coords = coords - com(coords,masses)
     I = np.zeros((3,3))
     I[0,0] = np.sum((coords[:,1]**2.0+coords[:,2]**2.0)*masses[np.newaxis,:])
     I[1,1] = np.sum((coords[:,0]**2.0+coords[:,2]**2.0)*masses[np.newaxis,:])

@@ -123,8 +123,8 @@ class Result:
     name: molecule name
     atoms: list of Atom
     masses: atomic masses (amu)
-    coords: coordinates (angstrom) in the input orientation, centered on the
-        center of mass
+    coords: coordinates (angstrom) as read from the input file (after any
+        Bohr conversion), in the input orientation and origin
     pas_coords: coordinates (n x 3, angstrom) in the principal axis system,
         columns in (a,b,c) order, after the sign convention
     rotational_constants: (A,B,C) in MHz
