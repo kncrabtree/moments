@@ -6,6 +6,7 @@ except ImportError:  # running from a source tree without a build
     __version__ = '0+unknown'
 
 from .elements import Atom, elements
+from .fitinput import xiam_block, xiam_blocks, xiam_representation
 from .inertia import abc, amu, amuMHz, bohr, calc_I, com, distance, hbar, vec_align
 from .io import readjmol
 from .results import Result, RotorResult, XiamRepresentation, compute, moments_calc
@@ -18,4 +19,5 @@ __all__ = ['Atom', 'elements', 'abc', 'amu', 'amuMHz', 'bohr', 'calc_I', 'com',
            'compute', 'Result', 'RotorResult', 'XiamRepresentation',
            'PARAMS', 'Record', 'atoms_table', 'batch_table', 'from_json', 'read_csv', 'to_json',
            'to_record', 'to_table', 'write_csv',
+           'xiam_block', 'xiam_blocks', 'xiam_representation',
            'rotor_axis_definitions', 'rotor_kinetics', 'xiam_angles', '__version__']
