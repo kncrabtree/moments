@@ -6,7 +6,7 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 1. Remaining fitting-program parameter blocks: SPFIT/SPCAT, PGOPHER, RAM36 (see Output).
 2. Input parsing.
-3. Rendering and figures.
+3. Rendering extras (py3Dmol, POV-Ray/VMD export).
 4. Documentation.
 5. Merge `packaging` into `main` and release.
 
@@ -23,23 +23,9 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 ## Rendering and figures
 
-`plot.py` draws flat vdW/6 circles with z-order depth tricks (2D) and `plot_surface` spheres and cylinders (3D, slow; matplotlib has no depth buffer).
-
-- **One renderer for 2D and 3D, still matplotlib only:**
-  - Rotate into any view, then project orthographically. The a/b/c projections and oblique "3D" views are all special cases.
-  - Draw back to front (painter's algorithm), with atoms as shaded discs (gradient or highlight) and bonds as split-color segments that stop at the atom surfaces.
-  - Fast, with true vector output (PDF/SVG).
-- **Optional overlays:**
-  - principal axes;
-  - rotor axis (point and direction);
-  - ρ vector;
-  - rotor center of mass;
-  - the angle between the rotor axis and a;
-  - atom labels (index, element, isotope or none).
-- **Publication presets:** single- and double-column widths, matched font sizes, a combined three-panel ab/ac/bc figure, transparent background, choice of output format.
-- **Library API:** `plot_molecule(result, view=..., ax=...)` that draws into a user-supplied `Axes`.
 - **Optional extra `rotmoments[viz]`:** py3Dmol for interactive notebook views.
 - **Optional exports:** POV-Ray scene files, or a file VMD can read, for ray-traced figures.
+- **Crowded molecules:** label placement still overlaps in very dense panels (a 200-atom chain); consider leader lines or a label-density cap.
 
 ## Input parsing
 
