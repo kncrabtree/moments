@@ -4,13 +4,12 @@ import sys
 import warnings
 from pathlib import Path
 
-import numpy as np
-
 from .fitinput import KINETICS, xiam_block, xiam_blocks, xiam_representation
 from .geometry import INPUT_FORMATS, GeometryError, GeometryWarning, read_geometry
 from .isotopologues import batch_isotopes
 from .report import print_batch_table
 from .results import compute, moments_calc
+from .selection import SelectionError, atom_label, resolve_atoms, resolve_isotope_sets, resolve_isotopes, uses_labels
 from .tidy import REPRESENTATIONS, batch_table, isotopologue_label, output_paths, to_json, write_csv
 from .elements import Atom
 
@@ -58,15 +57,16 @@ def main(argv=None):
 
     opt_group = parser.add_argument_group('Input/output options')
     opt_group.add_argument('-b','--bohr',dest='bohr',action='store_true',help='Atomic coordinates in the input file are in Bohr (xyz input only; other formats state their units)')
-    opt_group.add_argument('--frame',dest='frame',type=int,help='Frame to use from an input file with several, counted from 0; negative values count from the end (-1 = last). Default: the last frame')
+    opt_group.add_argument('--frame',dest='frame',type=int,help='Frame to use from an input file with several, counted from 0 (from 1 with --one-based); negative values count from the end (-1 = last). Default: the last frame')
     opt_group.add_argument('--input-format',dest='input_format',default='auto',choices=INPUT_FORMATS,help='Input file format. Default auto: from the file extension, else from the contents')
+    opt_group.add_argument('--one-based',dest='one_based',action='store_true',help='Atom numbers in -r, -i, -m, -e and -c (bare or in labels such as C5) and --frame count from 1 instead of 0. Output keys stay 0-based. --xiam-tops is unaffected: it holds rotor numbers')
     opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files')
     opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Generate 3D plots instead of 2D. WARNING: 3D plotting is very slow!')
     opt_group.add_argument('-s','--no-plots',dest='noplots',action='store_true',help='Do not generate atomic coordinate plots')
     opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not write data files (csv, json)')
     opt_group.add_argument('-f','--format',dest='formats',default='csv,json',help='Comma-separated data file formats to write: csv, json, or csv,json (default)')
     opt_group.add_argument('-n','--name',dest='molname',help='Molecule name (optional, if omitted it is read from line 2 of the input file or the input filename)')
-    opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,action='append',help='Indices of atoms in rotor. Atoms are indexed from 0. (optional, example -r 0,2,3,4). First atom must be the rotor atom closest to the rest of the molecular frame. Repeat the option for several rotors, e.g. -r 1,2,3,4 -r 5,6,7,8 (rotor n is the nth -r); the rotors must not share atoms, and the torsional coupling between them is reported.')
+    opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,action='append',help='Atoms of the rotor, as numbers, element labels, or inclusive ranges of either; atoms are indexed from 0 (--one-based: from 1). Example: -r 0,2,3,4 or -r C0,H2-H4 (a label such as H2 asserts that atom 2 is hydrogen; a label range asserts every atom in it). First atom must be the rotor atom closest to the rest of the molecular frame. Repeat the option for several rotors, e.g. -r 1,2,3,4 -r 5,6,7,8 (rotor n is the nth -r); the rotors must not share atoms, and the torsional coupling between them is reported.')
     opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',action='append',default=None,choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): principal for rotors with 4 or more atoms, com-frame otherwise. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported. Give the option once to use one definition for every rotor, or once per rotor, in the order of the -r options (e.g. -ra principal -ra bond); any other count is an error. Default: auto.')
     opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of the csv output file; the json file is written beside it (.csv replaced by .json, .json appended, or the name itself if it ends in .json). If not specified, will use {input_filebase}-moments.csv')
     opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordindate plots. If not specified, will use {input_filebase}-ab.png, etc')
@@ -78,12 +78,12 @@ def main(argv=None):
     xiam_group.add_argument('--xiam-out',dest='xiam_out',metavar='PATH',help='Write the XIAM parameter block to PATH instead of the default path; "-" prints it to stdout. Implies --xiam')
     xiam_group.add_argument('--xiam-rep',dest='xiam_rep',default='auto',choices=['auto',*REPRESENTATIONS],help='Axis representation of the XIAM block. auto (default): the right-handed representation whose z axis is nearest the rho vector (Ir for a rigid molecule); in a batch it is chosen from the parent and used for every isotopologue')
     xiam_group.add_argument('--xiam-kinetics',dest='xiam_kinetics',default='model',choices=KINETICS,help="model (default): write F0_1, delta_1 and epsil_1 and let XIAM derive F, rho, beta and gamma with its symmetric-top model. exact: write the exact F_1, rho_1, beta_1 and gamma_1 instead")
-    xiam_group.add_argument('--xiam-tops',dest='xiam_tops',metavar='I,J',type=xiam_tops,help='For three or more rotors, the pair of rotors (1-based rotor numbers, in the order given to -r) written as top 1 and top 2 of the XIAM block; the other rotors are frozen')
+    xiam_group.add_argument('--xiam-tops',dest='xiam_tops',metavar='I,J',type=xiam_tops,help='For three or more rotors, the pair of rotors (rotor numbers, always counted from 1 whatever --one-based says, in the order given to -r) written as top 1 and top 2 of the XIAM block; the other rotors are frozen')
 
     isogroup = parser.add_mutually_exclusive_group()
-    isogroup.add_argument('-i','--isotopes',dest='isotopes',help='Use nonstandard isotopes. Specify as list of index-massnumber (example: -i 0-18,1-2,2-2,3-13 for ^18O,D,D,^13C, if those are the first 4 atoms in the file). Alternatively, add the mass number to the end of the respective line in the input file. Isotopes specified on the command line will supersede those specified in the input file. An atom may only appear once (if the same atom is indicated multiple times, only the last entry will be used).')
+    isogroup.add_argument('-i','--isotopes',dest='isotopes',help='Use nonstandard isotopes. Specify as list of atoms-massnumber (example: -i 0-18,1-2,2-2,3-13 for ^18O,D,D,^13C, if those are the first 4 atoms in the file). Atoms may be labels or ranges, split from the mass number at the last dash: -i O0-18,H1-H2-2 or -i 1-2-2. Alternatively, add the mass number to the end of the respective line in the input file. Isotopes specified on the command line will supersede those specified in the input file. An atom may only appear once (if the same atom is indicated multiple times, only the last entry will be used).')
     isogroup.add_argument('-t','--threshold-subs',type=float,dest='thresholdsubs',help='Perform calculation for parent and every isotopologue whose natural abundance is above the indicated threshold. The threshold may be entered in either floating point or scientific notation. Note that the fractional abundance calculation is for the whole molecule, not the individual nucleus. For instance, for a hydrocarbon, a threshold of 0.01 will include all single-13C substitutions, while for a Cl-containing molecule it would not include any 13-C substitutions owing to the abundances of the two primary Cl isotopes. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile).')
-    isogroup.add_argument('-a','--auto-single-subs',dest='autosubs',help='Perform calculation for parent and all singly-subsituted isotopologues involving the listed elements (case sensitive). The substitution will be the second-most naturally abundant isotopologue. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, to generate all D and ^13C singly-substituted isotopologues, use -a H,C.')
+    isogroup.add_argument('-a','--auto-single-subs',dest='autosubs',help='Perform calculation for parent and all singly-subsituted isotopologues involving the listed elements (case insensitive). The substitution will be the second-most naturally abundant isotopologue. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, to generate all D and ^13C singly-substituted isotopologues, use -a H,C.')
     isogroup.add_argument('-m','--manual-single-subs',dest='manualsubs',help='Perform calculation for parent and the specified single isotope substitutions. The format is the same as for --isotopes, with the exception that the same atom may apper multiple times. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atom 10 is S; to compute the parent (32S) as well as 33S and 34S, use -m 10-33,10-34.')
     isogroup.add_argument('-e','--explicit-subs',dest='explicitsubs',help='Perform calculation for parent and the specified substitutions. The format is similar to --isotopes, with each set of substitutions separated by semicolons. The list must be contained in quotes. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atoms 1 and 3 are C and atom 2 is O. Passing -e "1-13;3-13;1-13,3-13;2-18;1-13,2-18" would perform the following sets of calculations: 12-16-12, 13-16-12, 13-16-13, 12-16-13, 12-18-12, and 13-18-12.')
     isogroup.add_argument('-c','--combo-subs',dest='combosubs',help='Perform calculation for parent and every combination of the indicated substitutions. The format is the same as for --isotopes, with the exception that the same atom may apper multiple times. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile). For example, assume atom 0 is C, atom 1 is D, and atom 2 is S. Passing -c 0-13,1-2,2-33,2-34 will perform the calculations 12-1-32 (parent), 13-1-32, 12-2-32, 12-1-33, 12-1-34, 13-2-32, 13-1-33, 13-1-34, 12-2-33, 12-2-34, 13-2-33, and 13-2-34.')
@@ -107,11 +107,17 @@ def main(argv=None):
         if nr < 2 or args.xiam_tops[0] == args.xiam_tops[1] or not all(1 <= t <= nr for t in args.xiam_tops):
             parser.error(f'--xiam-tops must name two different rotors from 1 to {nr} (N = number of -r options)')
 
+    frame = args.frame
+    if args.one_based and frame is not None and frame >= 0:
+        if frame == 0:
+            parser.error('--frame 0 with --one-based: frames count from 1 (negative values count from the end)')
+        frame -= 1
+
     #read the file once; every calculation of the run uses this frame
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always',GeometryWarning)
         try:
-            geometry = read_geometry(args.filename,args.input_format,args.frame,
+            geometry = read_geometry(args.filename,args.input_format,frame,
                                      units='bohr' if args.bohr else 'angstrom')
         except ValueError as e:
             parser.error(str(e))
@@ -136,12 +142,15 @@ def main(argv=None):
         else:
             Path(path).write_text(text)
 
-    #construct rotor_atoms and isotopes if needed
-    rotor_atoms = args.rotor_atoms
-    if rotor_atoms is not None:
-        rotor_atoms = [np.asarray(r.split(','),dtype=np.int64) for r in rotor_atoms]
-        if len(rotor_atoms) == 1:
-            rotor_atoms = rotor_atoms[0]
+    #resolve every atom selection against the geometry before any calculation
+    symbols = geometry.symbols
+    rotor_lists = None
+    if args.rotor_atoms is not None:
+        try:
+            rotor_lists = [resolve_atoms(r,symbols,args.one_based) for r in args.rotor_atoms]
+        except SelectionError as e:
+            parser.error(f'-r: {e}')
+    rotor_atoms = rotor_lists[0] if rotor_lists is not None and len(rotor_lists) == 1 else rotor_lists
     nrotors = 0 if args.rotor_atoms is None else len(args.rotor_atoms)
     axis_defs = args.rotor_axis_def
     if axis_defs is None:
@@ -154,17 +163,49 @@ def main(argv=None):
 
     batch_mode = args.autosubs is not None or args.manualsubs is not None or args.explicitsubs is not None or args.combosubs is not None or args.thresholdsubs is not None
 
-    if not batch_mode:
-        isotopes = None
-        if args.isotopes is not None:
-            isotopes = {}
-            ll = args.isotopes.split(',')
-            for l in ll:
-                #isotope should be specifed as index-massnum
-                i = l.split('-')
-                isotopes[int(i[0])]=int(i[1])
+    isotopes = None
+    if args.isotopes is not None:
+        try:
+            isotopes = dict(resolve_isotopes(args.isotopes,symbols,args.one_based))
+        except SelectionError as e:
+            parser.error(f'-i: {e}')
+    atoms = geometry.atoms()
+    batch_list = []
+    if batch_mode:
+        try:
+            batch_list = batch_isotopes(atoms,
+                                        autosubs=args.autosubs,
+                                        manualsubs=args.manualsubs,
+                                        explicitsubs=args.explicitsubs,
+                                        combosubs=args.combosubs,
+                                        thresholdsubs=args.thresholdsubs,
+                                        one_based=args.one_based)
+        except ValueError as e:
+            parser.error(str(e))
 
-        df,figs,_ = moments_calc(geometry,
+    def calculate(**kw):
+        """moments_calc on the run's geometry; with --one-based, a
+        rotor-validation error says that its atom labels are 0-based."""
+        try:
+            return moments_calc(geometry,**kw)
+        except ValueError as e:
+            if not args.one_based:
+                raise
+            parser.error(f'{e} (atom labels are 0-based)')
+
+    #name the resolved 0-based atoms when labels or one-based numbers were typed
+    typed = [*(args.rotor_atoms or []),*(s for s in (args.isotopes,args.manualsubs,args.explicitsubs,args.combosubs) if s)]
+    if not args.quiet and (args.one_based or any(uses_labels(t) for t in typed)):
+        parts = [f'rotor {n+1} = {",".join(atom_label(symbols,i) for i in r)}' for n,r in enumerate(rotor_lists or [])]
+        if isotopes:
+            parts.append('isotopes '+','.join(f'{atom_label(symbols,i)}-{mn}' for i,mn in isotopes.items()))
+        if args.manualsubs or args.combosubs or args.explicitsubs:
+            parts.append('substitutions '+'; '.join(','.join(f'{atom_label(symbols,i)}-{mn}' for i,mn in d.items()) for d in batch_list))
+        if parts:
+            print(f'Atoms (0-based, as in the output keys): {"; ".join(parts)}')
+
+    if not batch_mode:
+        df,figs,_ = calculate(
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=axis_defs,
                      isotopes=isotopes,
@@ -186,15 +227,7 @@ def main(argv=None):
 
     else:
         #generate a list of isotopes, perform calculation for each; collecting output.
-        atoms = geometry.atoms()
-        isotopes = batch_isotopes(atoms,
-                                  autosubs=args.autosubs,
-                                  manualsubs=args.manualsubs,
-                                  explicitsubs=args.explicitsubs,
-                                  combosubs=args.combosubs,
-                                  thresholdsubs=args.thresholdsubs)
-
-        isotopes = unique_isotopologues(atoms,isotopes)
+        isotopes = unique_isotopologues(atoms,batch_list)
 
         #file names follow the input path, not the molecule name
         basename = Path(args.filename).stem
@@ -230,7 +263,7 @@ def main(argv=None):
         of = str(p / f'{ofname}1.csv') if ofbase else None
         pf = str(p / f'{pfname}1') if pfbase else None
 
-        df,figs,_ = moments_calc(geometry,
+        df,figs,_ = calculate(
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=axis_defs,
                      isotopes=None,
@@ -247,7 +280,7 @@ def main(argv=None):
         for n,i in enumerate(isotopes):
             of = str(p / f'{ofname}{n+2}.csv') if ofbase else None
             pf = str(p / f'{pfname}{n+2}') if pfbase else None
-            df,figs,_ = moments_calc(geometry,
+            df,figs,_ = calculate(
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=axis_defs,
                      isotopes=i,

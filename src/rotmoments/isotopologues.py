@@ -1,55 +1,50 @@
 """Isotopologue lists for the batch modes (-a, -m, -e, -c, -t).
 
 Each function returns a list of {atom index: mass number} dicts, one per
-isotopologue, not including the parent.
+isotopologue, not including the parent. Atom indices are 0-based; the modes
+that take atom lists receive them already resolved (see selection.py).
 """
 import itertools
 
 import numpy as np
 
 from .elements import Atom
-
-
-def parse_subs(spec):
-    """'0-13,2-34' -> [(0, 13), (2, 34)]"""
-    return [tuple(int(x) for x in l.split('-')) for l in spec.split(',')]
-
-
-def parse_isotopes(spec):
-    """'0-13,2-34' -> {0: 13, 2: 34} (last entry wins for a repeated atom)"""
-    return dict(parse_subs(spec))
+from .selection import normalize_symbol, resolve_isotope_sets, resolve_isotopes
 
 
 def auto_single_subs(atoms,spec):
-    """Second most abundant isotope of every atom whose element is listed in spec."""
+    """Second most abundant isotope of every atom whose element is listed in
+    spec (comma-separated symbols, any case)."""
+    listed = [normalize_symbol(s) for s in spec.split(',')]
     isotopes = []
     for i,a in enumerate(atoms):
-        if a.symbol in [s.strip() for s in spec.split(',')]:
+        if a.symbol in listed:
             k = a.element_dict['isotopes'].keys()
             abundances = [ x['abundance'] for x in a.element_dict['isotopes'].values() if x['abundance'] is not None ]
             mns = [ key for key in k if a.element_dict['isotopes'][key]['abundance'] is not None ]
             if len(abundances) < 2:
-                raise Exception(f'{a.symbol} has fewer than 2 naturally occurring isotopes. Try --manual-subs instead.')
+                raise ValueError(f'{a.symbol} has fewer than 2 naturally occurring isotopes. Try --manual-subs instead.')
             iso_mn = mns[np.argsort(np.asarray(abundances))[-2]]
             isotopes.append({ i : iso_mn})
     return isotopes
 
 
-def manual_single_subs(spec):
-    return [{i : mn} for i,mn in parse_subs(spec)]
+def manual_single_subs(subs):
+    """subs: [(index, mass number)] -> one isotopologue per entry."""
+    return [{i : mn} for i,mn in subs]
 
 
-def explicit_subs(spec):
-    return [parse_isotopes(s) for s in spec.split(';')]
+def explicit_subs(sets):
+    """sets: [{index: mass number}], used as given."""
+    return [dict(d) for d in sets]
 
 
-def combo_subs(spec):
+def combo_subs(subs):
     """Every combination with at most one substitution per atom, ordered by
-    number of substitutions."""
+    number of substitutions. subs: [(index, mass number)]."""
     isotopes = []
     per_atom = {}
-    for l in spec.split(','):
-        idx,mn = (int(x) for x in l.split('-'))
+    for idx,mn in subs:
         if mn not in per_atom.setdefault(idx,[]):
             per_atom[idx].append(mn)
     for nsub in range(1,len(per_atom)+1):
@@ -83,15 +78,19 @@ def threshold_subs(atoms,spec):
     return isotopes
 
 
-def batch_isotopes(atoms,autosubs=None,manualsubs=None,explicitsubs=None,combosubs=None,thresholdsubs=None):
+def batch_isotopes(atoms,autosubs=None,manualsubs=None,explicitsubs=None,combosubs=None,thresholdsubs=None,one_based=False):
+    """The isotopologue list of the one mode given, from the command-line
+    spec strings. Atom selections (labels, ranges) are resolved against the
+    symbols of atoms; raises SelectionError for a bad one."""
+    symbols = [a.symbol for a in atoms]
     if autosubs is not None:
         return auto_single_subs(atoms,autosubs)
     if manualsubs is not None:
-        return manual_single_subs(manualsubs)
+        return manual_single_subs(resolve_isotopes(manualsubs,symbols,one_based))
     if explicitsubs is not None:
-        return explicit_subs(explicitsubs)
+        return explicit_subs(resolve_isotope_sets(explicitsubs,symbols,one_based))
     if combosubs is not None:
-        return combo_subs(combosubs)
+        return combo_subs(resolve_isotopes(combosubs,symbols,one_based))
     if thresholdsubs is not None:
         return threshold_subs(atoms,thresholdsubs)
     return []
