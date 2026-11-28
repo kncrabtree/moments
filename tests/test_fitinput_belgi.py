@@ -187,8 +187,8 @@ def test_c1_frames_give_the_same_principal_constants():
     #the frames differ by a rotation about a: a-a is shared, and so is D_ab^2 + D_ac^2
     assert tr[0, 0] == pytest.approx(tm[0, 0], rel=1e-13)
     assert tr[0, 1] ** 2 + tr[0, 2] ** 2 == pytest.approx(tm[0, 1] ** 2 + tm[0, 2] ** 2, rel=1e-10)
-    #the product of the three D's is orientation-invariant up to the sign of rotation about a: only
-    #its sign is observable, and the reduced frame has none (D_bc = 0)
+    #the tensor is fixed only up to a rotation about a, which leaves every level unchanged but moves
+    #the D's (and their product) continuously, so the two frames write different numbers
     assert rm.belgi_block(res, 'c1', c1_frame='reduced') != rm.belgi_block(res, 'c1')
 
 
