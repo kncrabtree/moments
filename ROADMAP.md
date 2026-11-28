@@ -44,7 +44,6 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 ## Input parsing
 
 - **Formats:** `.mol`/`.sdf`.
-- **cclib fallback:** an optional extra `rotmoments[cclib]` and `--input-format cclib` for programs without a native reader (last geometry by default, `--frame` honored, a warning that frame semantics are cclib's). Native readers stay authoritative for xyz, ORCA, Gaussian and CFOUR.
 - **Automatic rotor detection:** find CH₃, OH and SH groups.
 - **TOML input file** (stdlib `tomllib`): geometry, rotors, isotopologues and output options, for reproducible batch runs.
 - **Batch over geometries:** multiple geometries or conformers per run.
