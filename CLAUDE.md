@@ -1,5 +1,6 @@
 # CLAUDE.md
 
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
 
@@ -57,6 +58,7 @@ Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI i
 ## Rotor axis definitions
 
 `-ra/--rotor-axis` (`rotor_axis_def=` in `moments_calc`) selects the internal-rotation axis; `rotor_axis_definitions()` builds all candidates:
+- `auto` (default): `principal` for rotors with 4 or more atoms and `com-frame` for smaller rotors.
 - `principal`: the rotor's unique principal axis through its center of mass. Needs 3 or more rotor atoms.
 - `com-frame`: through the rotor center of mass and the frame atom nearest the first rotor atom.
 - `bond`: from the nearest frame atom to the first rotor atom.
@@ -89,6 +91,7 @@ Non-default choices add the angles to the other definitions to the printed outpu
 
 - **Timeless.** A comment states what the code is, an invariant, or why a tempting simplification is wrong. It never says how the code got here. No "now", "previously", "was changed to", dates of decisions, or phase/task numbers. "For now" or "in the future" may appear only inside a `TODO:` that says what must change and why.
 - **No work-tracking markers** in code, docstrings, runtime or test strings, docs or commit messages. State the invariant instead.
+- **Provenance** cites the primary source: a paper DOI, or a program's home page (XIAM, BELGI, ERHAM → Kisiel's PROSPE, http://info.ifpan.edu.pl/~kisiel/prospe.htm).
 - **Planning docs carry status and the future; git carries the past.** In `ROADMAP.md`, delete an item when it lands; don't annotate it as done. "What happened?" is answered by `git log`.
 - American English everywhere.
 - Commit subjects ≤ 72 characters. One focused change per commit; a doc change that belongs to a code change goes in the same commit.
