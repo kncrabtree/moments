@@ -41,6 +41,15 @@ def unique_isotopologues(atoms,isotopes):
     return keep
 
 
+def xiam_tops(text):
+    """argparse type of --xiam-tops: 'i,j' as the pair (i, j)."""
+    try:
+        i,j = (int(x) for x in text.split(','))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'expected two rotor numbers i,j, not {text!r}')
+    return (i,j)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='Moments Calculator',description='Computes rotational constants and optionally internal rotation constants from xyz coordinates.',epilog='For additional documentation, see https://github.com/kncrabtree/moments.\nAuthor: Kyle N. Crabtree, kncrabtree@ucdavis.edu')
 
@@ -66,6 +75,7 @@ def main(argv=None):
     xiam_group.add_argument('--xiam-out',dest='xiam_out',metavar='PATH',help='Write the XIAM parameter block to PATH instead of the default path; "-" prints it to stdout. Implies --xiam')
     xiam_group.add_argument('--xiam-rep',dest='xiam_rep',default='auto',choices=['auto',*REPRESENTATIONS],help='Axis representation of the XIAM block. auto (default): the right-handed representation whose z axis is nearest the rho vector (Ir for a rigid molecule); in a batch it is chosen from the parent and used for every isotopologue')
     xiam_group.add_argument('--xiam-kinetics',dest='xiam_kinetics',default='model',choices=KINETICS,help="model (default): write F0_1, delta_1 and epsil_1 and let XIAM derive F, rho, beta and gamma with its symmetric-top model. exact: write the exact F_1, rho_1, beta_1 and gamma_1 instead")
+    xiam_group.add_argument('--xiam-tops',dest='xiam_tops',metavar='I,J',type=xiam_tops,help='For three or more rotors, the pair of rotors (1-based rotor numbers, in the order given to -r) written as top 1 and top 2 of the XIAM block; the other rotors are frozen')
 
     isogroup = parser.add_mutually_exclusive_group()
     isogroup.add_argument('-i','--isotopes',dest='isotopes',help='Use nonstandard isotopes. Specify as list of index-massnumber (example: -i 0-18,1-2,2-2,3-13 for ^18O,D,D,^13C, if those are the first 4 atoms in the file). Alternatively, add the mass number to the end of the respective line in the input file. Isotopes specified on the command line will supersede those specified in the input file. An atom may only appear once (if the same atom is indicated multiple times, only the last entry will be used).')
@@ -148,7 +158,7 @@ def main(argv=None):
 
         if want_xiam:
             path = args.xiam_out or str(Path(args.filename).with_suffix(''))+'-xiam.txt'
-            emit_xiam(xiam_block(df,args.xiam_rep,args.xiam_kinetics),path)
+            emit_xiam(xiam_block(df,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
             if path != '-' and not args.quiet:
                 print(f'XIAM block written to {path}')
 
@@ -246,13 +256,13 @@ def main(argv=None):
 
         if want_xiam:
             path = args.xiam_out or str(Path(boutfile).with_suffix(''))+'-xiam.txt'
-            emit_xiam(xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics),path)
+            emit_xiam(xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
             if path != '-' and not args.quiet:
                 print(f'XIAM blocks written to {path}')
             if ofbase:
-                rep = xiam_representation(out_dfs[0],args.xiam_kinetics) if args.xiam_rep == 'auto' else args.xiam_rep
+                rep = xiam_representation(out_dfs[0],args.xiam_kinetics,args.xiam_tops) if args.xiam_rep == 'auto' else args.xiam_rep
                 for n,d in enumerate(out_dfs):
-                    emit_xiam(xiam_block(d,rep,args.xiam_kinetics),str(p / f'{ofname}{n+1}-xiam.txt'))
+                    emit_xiam(xiam_block(d,rep,args.xiam_kinetics,args.xiam_tops),str(p / f'{ofname}{n+1}-xiam.txt'))
 
 
 if __name__ == '__main__':

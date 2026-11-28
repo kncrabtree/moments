@@ -1,4 +1,4 @@
-"""The --xiam, --xiam-rep and --xiam-kinetics command-line options."""
+"""The --xiam, --xiam-rep, --xiam-kinetics and --xiam-tops command-line options."""
 import pytest
 
 import rotmoments as rm
@@ -94,3 +94,14 @@ def test_cli_batch_folder_and_names(acet_copy, tmp_path):
     assert allx.count('\\ representation IIr (') == 3
     per = [(folder / f'acetaldehyde{n}-xiam.txt').read_text() for n in (1, 2, 3)]
     assert '\n'.join(per) == allx
+
+
+def test_cli_xiam_tops_argument(acet_copy):
+    from rotmoments.cli import xiam_tops
+    assert xiam_tops('2,3') == (2, 3)
+    for bad in ('2', '1,2,3', 'a,b', ''):
+        with pytest.raises(SystemExit):
+            cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-q', '--xiam-out', '-', '--xiam-tops', bad)
+    #a pair cannot be selected from a single rotor
+    with pytest.raises(ValueError, match='tops'):
+        cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-q', '--xiam-out', '-', '--xiam-tops', '1,2')
