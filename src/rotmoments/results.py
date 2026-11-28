@@ -319,6 +319,17 @@ def _check_rotor_set(rotor_lists,natoms):
                 raise ValueError(f'Rotors {i+1} and {j+1} share atoms {sorted(si & sj)}; rotors must be disjoint.')
 
 
+#a pair is covalently bonded when its distance is below this fraction of the sum of the vdW radii
+COVALENT_FACTOR = 0.6
+
+
+def covalent_bonds(distance_matrix,vdw):
+    """Boolean bond matrix from the distance matrix (A) and the vdW radii (A): distance <
+    COVALENT_FACTOR*(sum of radii). Looser than the plotting bond test, which misses e.g. Se-C.
+    The diagonal is True."""
+    return distance_matrix < COVALENT_FACTOR*(vdw[None,:]+vdw[:,None])
+
+
 def auto_axis_definition(coords,symbols,rotor_atoms,axes_def):
     """What the 'auto' axis definition resolves to: 'com-frame' for fewer than 4 rotor atoms;
     otherwise 'principal' when the rotor is symmetric about its principal axis (symmetry
@@ -555,9 +566,7 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
         frame_idx = [x for x in range(len(pcoords)) if x not in in_rotor]
         if not frame_idx:
             raise ValueError('Every atom is in a rotor; the frame needs at least one atom.')
-        #covalent-bond test: distance < 0.6*(sum of vdW radii); looser than the
-        #plotting bond test, which misses e.g. Se-C
-        conn = distance_matrix < 0.6*(vdw[None,:]+vdw[:,None])
+        conn = covalent_bonds(distance_matrix,vdw)
         m_parent = np.asarray([Atom(x.symbol).mass for x in a])
         built = [_rotor_result(n,rotor_lists,axis_defs[n],frame_idx,a,pcoords,m,m_parent,conn,pmoi,rc)
                  for n in range(len(rotor_lists))]

@@ -5,6 +5,7 @@ try:
 except ImportError:  # running from a source tree without a build
     __version__ = '0+unknown'
 
+from .detect import RotorCandidate, RotorSearch, find_rotors, rotor_spec
 from .elements import Atom, IsotopeWarning, elements
 from .fitinput import (BELGI_MIRROR_TOL, ERHAM_EQUIV_TOL, ERHAM_ISCD, ERHAM_PLANE_TOL, belgi_block, belgi_blocks,
                        belgi_variant, erham_block, erham_blocks, erham_symmetry, xiam_block, xiam_blocks,
@@ -26,4 +27,5 @@ __all__ = ['Atom', 'elements', 'abc', 'amu', 'amuMHz', 'bohr', 'calc_I', 'com',
            'xiam_block', 'xiam_blocks', 'xiam_representation',
            'belgi_block', 'belgi_blocks', 'belgi_variant', 'BELGI_MIRROR_TOL',
            'erham_block', 'erham_blocks', 'erham_symmetry', 'ERHAM_PLANE_TOL', 'ERHAM_EQUIV_TOL', 'ERHAM_ISCD',
+           'RotorCandidate', 'RotorSearch', 'find_rotors', 'rotor_spec',
            'rotor_axis_definitions', 'rotor_kinetics', 'torsion_coupling', 'xiam_angles', '__version__']
