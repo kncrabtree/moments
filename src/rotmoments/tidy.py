@@ -41,10 +41,13 @@ SHARED_FIELDS = ('molecule', 'input_file', 'input_units', 'rotors')
 ATOM_KEY = re.compile(r'^atom\.([A-Z][a-z]?)(\d+)\.(mass|a|b|c)$')
 ROTOR_KEY = re.compile(r'^rotor([1-9]\d*)\.(.+)$')
 COUPLING_KEY = re.compile(r'^coupling\.(F|F_xiam_model|I_red|I_alpha)\.([1-9]\d*)\.([1-9]\d*)$')
-COUPLING_FIELDS = {'F': ('MHz', 'Coupled torsion-rotation constant F{i}{j} (other tops free)'),
-                   'F_xiam_model': ('MHz', 'XIAM-model coupled constant F{i}{j} (symmetric-top rho)'),
-                   'I_red': ('amu A^2', 'Reduced torsional moment S{i}{j} (S{i}{i} is I_red of rotor {i}, others frozen)'),
-                   'I_alpha': ('amu A^2', 'Torsional inertia coupling K{i}{j} of rotors {i} and {j}')}
+COUPLING_FIELDS = {'F': ('MHz', 'Internal-rotation constant matrix element F({i},{j}), all tops free '
+                              '(XIAM F12 convention; BELGI f12 = 2 F(1,2))'),
+                   'F_xiam_model': ('MHz', 'XIAM symmetric-top model of the internal-rotation constant matrix '
+                                           'element F({i},{j}), all tops free'),
+                   'I_red': ('amu A^2', "Reduced torsional inertia S({i},{j}); S(i,i) is rotor i's I_red with the "
+                                        'other tops frozen'),
+                   'I_alpha': ('amu A^2', 'Torsional inertia coupling K({i},{j}) of two rotors')}
 ATOM_FIELDS = {'mass': ('amu', 'Atomic mass'),
                'a': ('A', 'Principal-axis coordinate a'),
                'b': ('A', 'Principal-axis coordinate b'),
@@ -72,7 +75,7 @@ def _build_params():
         q[f'rho_{k}'] = ('', 'Component of the rho vector')
     q['rho'] = ('', 'Magnitude of the rho vector')
     q['r'] = ('', 'r parameter for the F calculation')
-    q['F'] = ('MHz', 'RAM torsion-rotational constant')
+    q['F'] = ('MHz', 'Internal-rotation constant F, exact kinetics, other tops frozen')
     q['F_xiam_model'] = ('MHz', 'F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)')
     q['rho_model_angle'] = ('deg', 'Angle between the exact rho and the XIAM-model rho')
     for k in ('A_ram', 'B_ram', 'C_ram'):

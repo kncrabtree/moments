@@ -29,7 +29,7 @@ rotor1.rho_b,-0.02385998528023235,,Component of the rho vector
 rotor1.rho_c,2.8667414998373185e-08,,Component of the rho vector
 rotor1.rho,0.33106844894066406,,Magnitude of the rho vector
 rotor1.r,0.6861808357883978,,r parameter for the F calculation
-rotor1.F,230785.6301656294,MHz,RAM torsion-rotational constant
+rotor1.F,230785.6301656294,MHz,"Internal-rotation constant F, exact kinetics, other tops frozen"
 rotor1.F_xiam_model,230768.82017025675,MHz,F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
 rotor1.rho_model_angle,0.01656194149897033,deg,Angle between the exact rho and the XIAM-model rho
 rotor1.A_ram,56437.627923581815,MHz,RAM rotational constant

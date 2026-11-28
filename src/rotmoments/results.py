@@ -58,7 +58,7 @@ class RotorResult:
     axis_angles: angle (deg) between the chosen axis and each other definition
     i_alpha: moment of inertia of the rotor about the axis
     F0: h/(8 pi^2 I_alpha) (MHz)
-    F: RAM torsion-rotation constant (MHz)
+    F: RAM torsion-rotation constant (MHz), exact kinetics with the other tops frozen
     r: I_red/I_alpha
     rho: the rho vector
     F_xiam_model: F with rho parallel to lambda_g I_alpha/I_g (XIAM)
