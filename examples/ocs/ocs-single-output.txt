@@ -1,37 +1,43 @@
-Command: moments.py ocs.xyz > ocs-single-output.txt
+rotmoments 0+unknown
+Author:  Kyle N. Crabtree
+Cite:    https://zenodo.org/badge/latestdoi/674807150
+Python 3.13.2, numpy 2.4.3
+Command: moments ocs.xyz
+Input:   ocs.xyz (xyz); frame 0 of 1 (numbered from 0); angstrom coordinates; molecule ocs; isotopologue Parent; natural abundance 0.937453
 
-Initial coordinates
-Atom   Mass        X (A)         Y (A)         Z (A)
-C     12.000000    0.00000000    0.00000000    0.00000000
-O     15.994915    0.00000000    0.00000000    1.17000000
-S     31.972071    0.00000000    0.00000000   -1.57000000
+Atom labels count from 0, as in the output keys; D and T are 2H and 3H.
 
-Principal Axis Coordinates
-Atom   Mass        a (A)         b (A)         c (A)
-C     12.000000    0.52499056    0.00000000    0.00000000
-O     15.994915    1.69499056    0.00000000    0.00000000
-S     31.972071   -1.04500944    0.00000000    0.00000000
+Input coordinates
+Atom      Mass          X (A)         Y (A)         Z (A)
+C0       12.000000    0.00000000    0.00000000    0.00000000
+O1       15.994915    0.00000000    0.00000000    1.17000000
+S2       31.972071    0.00000000    0.00000000   -1.57000000
 
-Interatomic Distance Matrix (A)
+Principal axis coordinates
+Atom      Mass          a (A)         b (A)         c (A)
+C0       12.000000    0.52499056    0.00000000    0.00000000
+O1       15.994915    1.69499056    0.00000000    0.00000000
+S2       31.972071   -1.04500944    0.00000000    0.00000000
 
-        C0     O1     S2   
-C0     0.000  1.170  1.570
-O1     1.170  0.000  2.740
-S2     1.570  2.740  0.000
+Bonds (distance below the larger van der Waals radius; distances in A)
+  C0-O1      1.1700   C0-S2      1.5700
 
-Principal Axis Rotational Constants
-A               inf MHz
-B         6003.8665 MHz
-C         6003.8665 MHz
-------------------------
-A               inf cm-1
-B       0.200267430 cm-1
-C       0.200267430 cm-1
+Interatomic distance matrix (A)
+          C0     O1     S2   
+C0       0.000  1.170  1.570
+O1       1.170  0.000  2.740
+S2       1.570  2.740  0.000
 
-Second moments and Inertial Defect
-Paa       84.175590592 amu A^2
-Pbb        0.000000000 amu A^2
-Pcc        0.000000000 amu A^2
-Delta      0.000000000 amu A^2
+Principal axis rotational constants, moments of inertia and second moments
+            MHz           cm-1     I (amu A^2)     P (amu A^2)
+A             inf            inf     0.000000000    84.175590592
+B       6003.8665    0.200267430    84.175590592     0.000000000
+C       6003.8665    0.200267430    84.175590592     0.000000000
+P: the second moments P_aa, P_bb, P_cc = (I_b + I_c - I_a)/2, (I_c + I_a - I_b)/2, (I_a + I_b - I_c)/2
+Delta      0.000000000 amu A^2   (I_c - I_b - I_a)
+kappa     -1.000000000   (Ray's asymmetry parameter (2B - A - C)/(A - C))
 
-Natural Abundance:      0.937453
+Files written:
+  ocs-planes.png
+  ocs-moments.csv
+  ocs-moments.json

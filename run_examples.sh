@@ -21,18 +21,14 @@ do
     a="${argsarray[$i]}"
     echo "Running examples/$d ($((i+1))/$num)"
     cd examples/$d
-    echo "Command: moments.py $f.xyz $a > $f-output.txt" > $f-output.txt
-    echo "" >> $f-output.txt
-    moments $f.xyz $a >> $f-output.txt
+    moments $f.xyz $a > $f-output.txt
     cd $based
 done
 
 # single-isotopologue OCS run (linear molecule) alongside the -t batch run
 echo "Running examples/ocs single"
 cd examples/ocs
-echo "Command: moments.py ocs.xyz > ocs-single-output.txt" > ocs-single-output.txt
-echo "" >> ocs-single-output.txt
-moments ocs.xyz >> ocs-single-output.txt
+moments ocs.xyz > ocs-single-output.txt
 cd $based
 
 for (( i=0; i<${num2}; i++ ));
@@ -44,9 +40,7 @@ do
         t="${acarra3[$j]}"
         echo "Running examples/$d $t ($((num1 + i*num3 + j + 1))/$num)"
         cd examples/$d
-        echo "Command: moments.py ac-ala-ome.xyz $a -o ac-ala-ome-$t-moments.csv -p ac-ala-ome-$t > ac-ala-ome-$t-output.txt" > ac-ala-ome-$t-output.txt
-        echo "" >> ac-ala-ome-$t-output.txt
-        moments ac-ala-ome.xyz $a -o ac-ala-ome-$t-moments.csv -p ac-ala-ome-$t >> ac-ala-ome-$t-output.txt
+        moments ac-ala-ome.xyz $a -o ac-ala-ome-$t-moments.csv -p ac-ala-ome-$t > ac-ala-ome-$t-output.txt
         cd $based
     done
 done

@@ -1,4 +1,9 @@
-Command: moments.py ocs.xyz -t 1e-8 > ocs-output.txt
+rotmoments 0+unknown
+Author:  Kyle N. Crabtree
+Cite:    https://zenodo.org/badge/latestdoi/674807150
+Python 3.13.2, numpy 2.4.3
+Command: moments ocs.xyz -t 1e-8
+Input:   ocs.xyz (xyz); frame 0 of 1 (numbered from 0); angstrom coordinates; molecule ocs; 22 isotopologues
 
 1:  Parent
 2:  C0-13
@@ -27,6 +32,10 @@ key                         Iso 1         Iso 2         Iso 3         Iso 4     
 A                             inf           inf           inf           inf           inf MHz
 B                       6003.8665     5984.5292     5617.4561     5631.1180     5791.8397 MHz
 C                       6003.8665     5984.5292     5617.4561     5631.1180     5791.8397 MHz
+I_a                             0             0             0             0             0 amu A^2
+I_b                       84.1756       84.4476       89.9658       89.7475       87.2571 amu A^2
+I_c                       84.1756       84.4476       89.9658       89.7475       87.2571 amu A^2
+kappa                          -1            -1            -1            -1            -1 
 Paa                       84.1756       84.4476       89.9658       89.7475       87.2571 amu A^2
 Pbb                             0             0             0             0             0 amu A^2
 Pcc                             0             0             0             0             0 amu A^2
@@ -49,6 +58,10 @@ key                         Iso 6         Iso 7         Iso 8         Iso 9     
 A                             inf           inf           inf           inf           inf MHz
 B                       5808.0742     5836.2547     5473.1543     5488.0973     5645.6573 MHz
 C                       5808.0742     5836.2547     5473.1543     5488.0973     5645.6573 MHz
+I_a                             0             0             0             0             0 amu A^2
+I_b                       87.0132        86.593       92.3378       92.0864       89.5164 amu A^2
+I_c                       87.0132        86.593       92.3378       92.0864       89.5164 amu A^2
+kappa                          -1            -1            -1            -1            -1 
 Paa                       87.0132        86.593       92.3378       92.0864       89.5164 amu A^2
 Pbb                             0             0             0             0             0 amu A^2
 Pcc                             0             0             0             0             0 amu A^2
@@ -71,6 +84,10 @@ key                        Iso 11        Iso 12        Iso 13        Iso 14     
 A                             inf           inf           inf           inf           inf MHz
 B                       5663.2801     5857.0976     5908.1580     5543.1338     5557.4483 MHz
 C                       5663.2801     5857.0976     5908.1580     5543.1338     5557.4483 MHz
+I_a                             0             0             0             0             0 amu A^2
+I_b                       89.2379       86.2849       85.5392       91.1721       90.9372 amu A^2
+I_c                       89.2379       86.2849       85.5392       91.1721       90.9372 amu A^2
+kappa                          -1            -1            -1            -1            -1 
 Paa                       89.2379       86.2849       85.5392       91.1721       90.9372 amu A^2
 Pbb                             0             0             0             0             0 amu A^2
 Pcc                             0             0             0             0             0 amu A^2
@@ -93,6 +110,10 @@ key                        Iso 16        Iso 17        Iso 18        Iso 19     
 A                             inf           inf           inf           inf           inf MHz
 B                       5716.5475     5733.4899     5928.2637     5703.4080     5359.9883 MHz
 C                       5716.5475     5733.4899     5928.2637     5703.4080     5359.9883 MHz
+I_a                             0             0             0             0             0 amu A^2
+I_b                       88.4063       88.1451       85.2491         88.61       94.2873 amu A^2
+I_c                       88.4063       88.1451       85.2491         88.61       94.2873 amu A^2
+kappa                          -1            -1            -1            -1            -1 
 Paa                       88.4063       88.1451       85.2491         88.61       94.2873 amu A^2
 Pbb                             0             0             0             0             0 amu A^2
 Pcc                             0             0             0             0             0 amu A^2
@@ -115,6 +136,10 @@ key                        Iso 21        Iso 22 unit
 A                             inf           inf MHz
 B                       5533.5902     5725.6474 MHz
 C                       5533.5902     5725.6474 MHz
+I_a                             0             0 amu A^2
+I_b                       91.3293       88.2658 amu A^2
+I_c                       91.3293       88.2658 amu A^2
+kappa                          -1            -1 
 Paa                       91.3293       88.2658 amu A^2
 Pbb                             0             0 amu A^2
 Pcc                             0             0 amu A^2
@@ -132,3 +157,7 @@ atom.S2.mass            35.967081     35.967081 amu
 atom.S2.a               -1.006948     -0.979739 A
 atom.S2.b                0.000000      0.000000 A
 atom.S2.c                0.000000      0.000000 A
+
+Files written:
+  ocs-all.csv
+  ocs-all.json

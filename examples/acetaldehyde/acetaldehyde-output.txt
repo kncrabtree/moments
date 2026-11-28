@@ -1,105 +1,107 @@
-Command: moments.py acetaldehyde.xyz -r 1,4,5,6 > acetaldehyde-output.txt
+rotmoments 0+unknown
+Author:  Kyle N. Crabtree
+Cite:    https://zenodo.org/badge/latestdoi/674807150
+Python 3.13.2, numpy 2.4.3
+Command: moments acetaldehyde.xyz -r 1,4,5,6
+Input:   acetaldehyde.xyz (xyz); frame 0 of 1 (numbered from 0); angstrom coordinates; molecule acetaldehyde; isotopologue Parent; natural abundance 0.975887
 
-Initial coordinates
-Atom   Mass        X (A)         Y (A)         Z (A)
-C     12.000000    0.23187200    0.40202100   -0.00000100
-C     12.000000   -1.16929900   -0.14928500   -0.00000100
-O     15.994915    1.23481800   -0.27776300    0.00000100
-H      1.007825    0.30482900    1.50721500   -0.00000400
-H      1.007825   -1.14847500   -1.23756000   -0.00017600
-H      1.007825   -1.70511400    0.21787800    0.87951400
-H      1.007825   -1.70522500    0.21815900   -0.87933100
+Atom labels count from 0, as in the output keys; D and T are 2H and 3H.
 
-Principal Axis Coordinates
-Atom   Mass        a (A)         b (A)         c (A)
-C     12.000000    0.12530134    0.42127125   -0.00000075
-C     12.000000   -1.26115353   -0.16606288   -0.00000048
-O     15.994915    1.14548087   -0.23236526    0.00000057
-H      1.007825    0.16967101    1.52798162   -0.00000329
-H      1.007825   -1.21221079   -1.25343619   -0.00017596
-H      1.007825   -1.80627829    0.18712934    0.87951489
-H      1.007825   -1.80639719    0.18740814   -0.87933011
+Input coordinates
+Atom      Mass          X (A)         Y (A)         Z (A)
+C0       12.000000    0.23187200    0.40202100   -0.00000100
+C1       12.000000   -1.16929900   -0.14928500   -0.00000100
+O2       15.994915    1.23481800   -0.27776300    0.00000100
+H3        1.007825    0.30482900    1.50721500   -0.00000400
+H4        1.007825   -1.14847500   -1.23756000   -0.00017600
+H5        1.007825   -1.70511400    0.21787800    0.87951400
+H6        1.007825   -1.70522500    0.21815900   -0.87933100
 
-Interatomic Distance Matrix (A)
+Principal axis coordinates
+Atom      Mass          a (A)         b (A)         c (A)
+C0       12.000000    0.12530134    0.42127125   -0.00000075
+C1       12.000000   -1.26115353   -0.16606288   -0.00000048
+O2       15.994915    1.14548087   -0.23236526    0.00000057
+H3        1.007825    0.16967101    1.52798162   -0.00000329
+H4        1.007825   -1.21221079   -1.25343619   -0.00017596
+H5        1.007825   -1.80627829    0.18712934    0.87951489
+H6        1.007825   -1.80639719    0.18740814   -0.87933011
 
-        C0     C1     O2     H3     H4     H5     H6   
-C0     0.000  1.506  1.212  1.108  2.143  2.135  2.135
-C1     1.506  0.000  2.408  2.217  1.088  1.093  1.093
-O2     1.212  2.408  0.000  2.013  2.569  3.108  3.109
-H3     1.108  2.217  2.013  0.000  3.106  2.545  2.545
-H4     2.143  1.088  2.569  3.106  0.000  1.789  1.789
-H5     2.135  1.093  3.108  2.545  1.789  0.000  1.759
-H6     2.135  1.093  3.109  2.545  1.789  1.759  0.000
+Bonds (distance below the larger van der Waals radius; distances in A)
+  C0-C1      1.5057   C0-O2      1.2116   C0-H3      1.1076   C1-H4      1.0885
+  C1-H5      1.0934   C1-H6      1.0934
 
-Principal Axis Rotational Constants
-A        56847.1871 MHz
-B        10126.3203 MHz
-C         9076.5140 MHz
-------------------------
-A       1.896218055 cm-1
-B       0.337777686 cm-1
-C       0.302759918 cm-1
+Interatomic distance matrix (A)
+          C0     C1     O2     H3     H4     H5     H6   
+C0       0.000  1.506  1.212  1.108  2.143  2.135  2.135
+C1       1.506  0.000  2.408  2.217  1.088  1.093  1.093
+O2       1.212  2.408  0.000  2.013  2.569  3.108  3.109
+H3       1.108  2.217  2.013  0.000  3.106  2.545  2.545
+H4       2.143  1.088  2.569  3.106  0.000  1.789  1.789
+H5       2.135  1.093  3.108  2.545  1.789  0.000  1.759
+H6       2.135  1.093  3.109  2.545  1.789  1.759  0.000
 
-Second moments and Inertial Defect
-Paa       48.348596977 amu A^2
-Pbb        7.331260768 amu A^2
-Pcc        1.558871423 amu A^2
-Delta     -3.117742846 amu A^2
+Principal axis rotational constants, moments of inertia and second moments
+            MHz           cm-1     I (amu A^2)     P (amu A^2)
+A      56847.1871    1.896218055     8.890132191    48.348596977
+B      10126.3203    0.337777686    49.907468400     7.331260768
+C       9076.5140    0.302759918    55.679857745     1.558871423
+P: the second moments P_aa, P_bb, P_cc = (I_b + I_c - I_a)/2, (I_c + I_a - I_b)/2, (I_a + I_b - I_c)/2
+Delta     -3.117742846 amu A^2   (I_c - I_b - I_a)
+kappa     -0.956048086   (Ray's asymmetry parameter (2B - A - C)/(A - C))
 
-Natural Abundance:      0.975887
+Rotor: atoms C1 H4 H5 H6 (frame atom C0)
 
-Rotor atoms: ['C1', 'H4', 'H5', 'H6']
-
-Rotor Rotational Constant
-F0         158361.3751 MHz
-------------------------
-F0         5.282366881 cm-1
-
-I_alpha = 3.191302
-
-Rotor axis definition: principal
+Rotor axis definition: principal (requested auto)
   angle to com-frame axis     0.1766 deg
   angle to bond axis          0.0412 deg
   angle to centroid axis      2.9191 deg
   angle to normal axis        0.5892 deg
 
-Rotor Axis
+Rotor axis lambda, from the frame toward the rotor
 lambda_a   -0.9205062
 lambda_b   -0.3907280
 lambda_c    0.0000002
+angle (axis, a)   22.9998 deg
 
-rho Axis
+Torsional kinetics (exact for rigid rotation about the rotor axis)
+I_alpha        3.191302223 amu A^2
+I_red          2.189456646 amu A^2
+r              0.686069978   (I_red/I_alpha)
+                     MHz           cm-1
+F0           158361.3751    5.282366881
+F            230823.9395    7.699457853
+
+rho vector (principal axes)
 rho_a      -0.3304353
 rho_b      -0.0249849
 rho_c       0.0000000
 |rho|       0.3313785
-r           0.6860700
+angle (rho, a)     4.3240 deg
 angle to XIAM-model rho     0.0000 deg   (F XIAM model  230823.9395 MHz)
 
-PAM-RAM rotation matrix
- 0.997153615 -0.075396732  0.000000043 
- 0.075396732  0.997153615  0.000000002 
--0.000000043  0.000000002  1.000000000 
+RAM frame: a along rho (rho_a >= 0), the minimal rotation from the principal axes.
+R's columns are the RAM axes in principal-axis components: r_RAM = R^T r_PAM, B_RAM = R^T B_PAM R
+R (PAM to RAM)
+   0.997153615 -0.075396732  0.000000043
+   0.075396732  0.997153615  0.000000002
+  -0.000000043  0.000000002  1.000000000
+theta_RAM     4.32402 deg   (angle between the RAM a axis and the principal a axis)
 
-Rho Axis System Parameters (BELGI, RAM36)
+Rho axis system parameters (BELGI, RAM36)
 rho        0.331378528
-F          230823.9395 MHz
-A_ram       56581.5946 MHz
-B_ram       10391.9128 MHz
-C_ram        9076.5140 MHz
-D_ab        -3512.5740 MHz
-D_bc           -0.0002 MHz
-D_ac            0.0020 MHz
-------------------------
-F          7.699457853 cm-1
-A_ram      1.887358840 cm-1
-B_ram      0.346636900 cm-1
-C_ram      0.302759918 cm-1
-D_ab      -0.117166857 cm-1
-D_bc      -0.000000005 cm-1
-D_ac       0.000000068 cm-1
+                     MHz           cm-1
+F           230823.9395    7.699457853
+A_ram        56581.5946    1.887358840
+B_ram        10391.9128    0.346636900
+C_ram         9076.5140    0.302759918
+D_ab         -3512.5740   -0.117166857
+D_bc            -0.0002   -0.000000005
+D_ac             0.0020    0.000000068
+--belgi writes the plane-adapted frame (Cs) or the reduced frame (C1), not this frame.
 
-Combined Axis System Parameters (XIAM)
+Combined axis system parameters (XIAM)
+--xiam (auto) writes the Ir representation, the one whose z axis is nearest rho.
 F          230.8239395 GHz
 F0         158.3613751 GHz
 ------------------------
@@ -140,3 +142,7 @@ epsilon      -89.99996      179.99998     -112.99980 deg
 beta         175.67598       94.32402       90.00000 deg
 gamma        -89.99997      180.00000      -94.32402 deg
 
+Files written:
+  acetaldehyde-planes.png
+  acetaldehyde-moments.csv
+  acetaldehyde-moments.json

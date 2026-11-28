@@ -1,4 +1,9 @@
-Command: moments.py acetaldehyde.xyz -r 1,4,5,6 -a C,H,O -bf outputs -s > acetaldehyde-output.txt
+rotmoments 0+unknown
+Author:  Kyle N. Crabtree
+Cite:    https://zenodo.org/badge/latestdoi/674807150
+Python 3.13.2, numpy 2.4.3
+Command: moments acetaldehyde.xyz -r 1,4,5,6 -a C,H,O -bf outputs -s
+Input:   acetaldehyde.xyz (xyz); frame 0 of 1 (numbered from 0); angstrom coordinates; molecule acetaldehyde; 8 isotopologues
 
 1:  Parent
 2:  C0-13
@@ -13,6 +18,10 @@ key                                Iso 1         Iso 2         Iso 3         Iso
 A                             56847.1871    55755.7236    56681.0301    56230.4289    45182.2763 MHz
 B                             10126.3203    10123.1828     9819.1437     9639.3436    10120.2368 MHz
 C                              9076.5140     9045.7280     8824.9302     8668.7902     8712.6706 MHz
+I_a                              8.89013       9.06416       8.91619       8.98764       11.1853 amu A^2
+I_b                              49.9075       49.9229       51.4687       52.4288       49.9375 amu A^2
+I_c                              55.6799       55.8694       57.2672       58.2987       58.0051 amu A^2
+kappa                          -0.956048     -0.953866      -0.95845     -0.959188     -0.922809 
 Paa                              48.3486       48.3641       49.9099       50.8699       48.3786 amu A^2
 Pbb                              7.33126       7.50529       7.35732       7.42877       9.62647 amu A^2
 Pcc                              1.55887       1.55887       1.55887       1.55887       1.55887 amu A^2
@@ -31,10 +40,14 @@ rotor1.rho_a                   -0.330435     -0.324265     -0.330208     -0.3251
 rotor1.rho_b                  -0.0249849    -0.0249025      -0.02386    -0.0244398    -0.0245821 
 rotor1.rho_c                 1.41309e-08   1.28149e-08   2.86674e-08   1.38787e-08   -3.5623e-11 
 rotor1.rho                      0.331379       0.32522      0.331068      0.326115      0.264504 
+rotor1.I_red                     2.18946       2.20727       2.18982       2.20951       2.38534 amu A^2
 rotor1.r                         0.68607      0.691651      0.686181      0.692353      0.747449 
 rotor1.F                     230823.9395   228961.5124   230785.6302   228729.0913   211869.1943 MHz
 rotor1.F_xiam_model          230823.9395   228961.5124   230768.8202   228729.0913   211869.1943 MHz
 rotor1.rho_model_angle           0.00000       0.00000       0.01656       0.00000       0.00000 deg
+rotor1.axis_angle_a             22.99980      22.92719      22.72316      23.67284      22.62269 deg
+rotor1.rho_angle_a               4.32402       4.39151       4.13287       4.29791       5.33259 deg
+rotor1.theta_ram                 4.32402       4.39151       4.13287       4.29791       5.33259 deg
 rotor1.A_ram                  56581.5946    55488.1722    56437.6279    55968.7565    44879.4363 MHz
 rotor1.B_ram                  10391.9128    10390.7342    10062.5459     9901.0160    10423.0767 MHz
 rotor1.C_ram                   9076.5140     9045.7280     8824.9302     8668.7902     8712.6706 MHz
@@ -116,6 +129,10 @@ key                                Iso 6         Iso 7         Iso 8 unit
 A                             48681.9843    52460.8161    52461.9593 MHz
 B                              9830.8151     9380.3555     9380.3381 MHz
 C                              8613.7595     8568.9246     8568.8489 MHz
+I_a                              10.3812       9.63346       9.63325 amu A^2
+I_b                              51.4076       53.8763       53.8764 amu A^2
+I_c                              58.6711       58.9781       58.9786 amu A^2
+kappa                          -0.939251     -0.963026     -0.963024 
 Paa                              49.8488       51.6105       51.6109 amu A^2
 Pbb                              8.82236       7.36763       7.36773 amu A^2
 Pcc                              1.55887       2.26583       2.26551 amu A^2
@@ -134,10 +151,14 @@ rotor1.rho_a                   -0.404411     -0.381157     -0.381154
 rotor1.rho_b                  0.00247471    -0.0476098    -0.0476201 
 rotor1.rho_c                 5.02142e-06    -0.0240383     0.0240311 
 rotor1.rho                      0.404419       0.38487      0.384868 
+rotor1.I_red                     2.52442       2.67743       2.67745 amu A^2
 rotor1.r                        0.597839      0.632485       0.63249 
 rotor1.F                     200196.1917   188755.5178   188754.1790 MHz
 rotor1.F_xiam_model          188599.5234   193189.5398   193191.1101 MHz
 rotor1.rho_model_angle           4.76253       4.32987       4.33014 deg
+rotor1.axis_angle_a             20.91037      23.50346      23.50412 deg
+rotor1.rho_angle_a               0.35061       7.96551       7.96645 deg
+rotor1.theta_ram                 0.35061       7.96551       7.96645 deg
 rotor1.A_ram                  48680.5295    51630.3516    51631.2809 MHz
 rotor1.B_ram                   9832.2698    10039.5842    10039.8769 MHz
 rotor1.C_ram                   8613.7595     8740.1604     8739.9885 MHz
@@ -214,3 +235,23 @@ atom.H6.mass                    1.007825      1.007825      2.014102 amu
 atom.H6.a                      -1.770277     -1.737980     -1.793754 A
 atom.H6.b                       0.280121      0.141581      0.193306 A
 atom.H6.c                      -0.879326     -0.959167     -0.797855 A
+
+Files written:
+  outputs/acetaldehyde1.csv
+  outputs/acetaldehyde1.json
+  outputs/acetaldehyde2.csv
+  outputs/acetaldehyde2.json
+  outputs/acetaldehyde3.csv
+  outputs/acetaldehyde3.json
+  outputs/acetaldehyde4.csv
+  outputs/acetaldehyde4.json
+  outputs/acetaldehyde5.csv
+  outputs/acetaldehyde5.json
+  outputs/acetaldehyde6.csv
+  outputs/acetaldehyde6.json
+  outputs/acetaldehyde7.csv
+  outputs/acetaldehyde7.json
+  outputs/acetaldehyde8.csv
+  outputs/acetaldehyde8.json
+  acetaldehyde-all.csv
+  acetaldehyde-all.json
