@@ -92,6 +92,7 @@ Non-default choices add the angles to the other definitions to the printed outpu
 - **Timeless.** A comment states what the code is, an invariant, or why a tempting simplification is wrong. It never says how the code got here. No "now", "previously", "was changed to", dates of decisions, or phase/task numbers. "For now" or "in the future" may appear only inside a `TODO:` that says what must change and why.
 - **No work-tracking markers** in code, docstrings, runtime or test strings, docs or commit messages. State the invariant instead.
 - **Provenance** cites the primary source: a paper DOI, or a program's home page (XIAM, BELGI, ERHAM → Kisiel's PROSPE, http://info.ifpan.edu.pl/~kisiel/prospe.htm).
+- **Self-contained tree.** Tracked files, and commit messages, reference nothing outside the repository: no machine paths and no pointers to files or folders elsewhere on disk. Cite external material by DOI or URL.
 - **Planning docs carry status and the future; git carries the past.** In `ROADMAP.md`, delete an item when it lands; don't annotate it as done. "What happened?" is answered by `git log`.
 - American English everywhere.
 - Commit subjects ≤ 72 characters. One focused change per commit; a doc change that belongs to a code change goes in the same commit.
