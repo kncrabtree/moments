@@ -4,10 +4,26 @@ Planned improvements, collected 2026-11-27. Keep dependencies minimal: numpy, sc
 
 ## Packaging
 
-- Make the code a pip-installable package with a `moments` console entry point.
-- Move the `elements` isotope table out of the source into a data file (JSON/CSV) shipped with the package.
-- Add a `.gitignore` covering `__pycache__/`, build artifacts and generated example outputs as appropriate.
-- Add a test suite. The current regression check is to diff against `git show HEAD:moments.py` on the same inputs.
+Decisions made 2026-11-27:
+- **Name:** `rotmoments`, for both the PyPI distribution and the import name. `moments` and `pymoments` are taken on PyPI; `moments` is a population-genetics package that is also imported as `moments`.
+- **CLI:** `rotmoments`, with `moments` kept as an alias.
+- **Dependencies:**
+  - core: `numpy` and `pandas`;
+  - `[plot]` extra: `matplotlib`;
+  - `[viz]`, `[io]` and `[dev]` extras as needed;
+  - drop scipy (three constants plus `Rotation`, both easy to replace with numpy);
+  - removing pandas is a later goal: it is only used for data structures and CSV convenience.
+- **Layout:** `src/rotmoments/` with modules `elements`, `io`, `inertia`, `rotor`, `isotopologues`, `results`, `report`, `plot` and `cli`.
+  - Keep `moments_calc()` as a compatibility wrapper.
+  - Keep a `moments.py` shim at the repo root so existing symlinks keep working.
+- **Element data:** the isotope table came from another package, with Jmol colors merged in. Either depend on that package or maintain our own data file; whichever we choose, record where the data came from.
+- **Order of work:**
+  1. Settle the physics: the literature structure checks and the rotor-axis benchmark.
+  2. Then freeze golden tests: example outputs plus property tests (invariance under rotation, translation and atom reordering; symmetric-top and linear limits; isotopologue round-trips).
+  3. Then a mechanical split into the package, with output byte-identical to the goldens.
+  4. Then `pyproject.toml` (version from git tags), CI (GitHub Actions) and trusted-publishing releases, with Zenodo DOIs from GitHub releases.
+- **Python and versioning:** minimum Python 3.10; first release 0.9.0, with 1.0 once the output format is stable.
+- Add a `.gitignore` covering `__pycache__/` and build artifacts.
 
 ## Rendering and figures
 
@@ -60,5 +76,6 @@ The current renderer draws flat vdW/6 circles with z-order depth tricks (2D) and
 
 ## Rotor axis study (in progress, branch `rotor-axis`)
 
-- The `-ra/--rotor-axis {com-frame,principal,bond}` option is implemented.
+- The `-ra/--rotor-axis {com-frame,principal,bond}` option is implemented and merged.
+- Possible fourth definition: BELGI MOMENTS's axis from the methyl C to the centroid of the three H atoms.
 - Decide on the default with the PI once the benchmark is done.
