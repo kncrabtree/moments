@@ -250,14 +250,22 @@ _ORCA_FINAL = 'FINAL ENERGY EVALUATION AT THE STATIONARY POINT'
 _CONVERGED_TOL = 1e-6
 
 
-def _orca_table(lines, header):
+def _is_rule(line):
+    s = line.strip()
+    return bool(s) and set(s) <= {'-'}
+
+
+def _orca_table(lines, header, path):
     """Rows under the dashed rule below lines[header], up to a blank line.
 
-    Returns ([(line number, line)], complete); `complete` is False when the
-    file ends before the blank line.
+    Returns ([(line number, line)], complete); `complete` is False only when
+    the file ends before the blank line. A missing rule is a GeometryError.
     """
-    if header + 1 >= len(lines) or not set(lines[header + 1].strip()) <= {'-'}:
+    if header + 1 >= len(lines):
         return [], False
+    if not _is_rule(lines[header + 1]):
+        raise GeometryError(f'expected a dashed rule under {lines[header].strip()!r}, '
+                            f'got {lines[header + 1].strip()!r}', path, header + 2)
     rows = []
     for i in range(header + 2, len(lines)):
         if not lines[i].strip():
@@ -269,17 +277,25 @@ def _orca_table(lines, header):
 def _orca_frame(lines, a, au_header, path):
     """(symbols, coords, dropped) of the ANGSTROEM block at lines[a].
 
-    Returns None when the block or the A.U. block after it is cut off.
+    Returns None when the block or the A.U. block after it is cut off by the
+    end of the file.
 
     The A.U. block that follows gives each atom's nuclear charge: ZA is zero for
-    ghost and dummy atoms, which the ANGSTROEM block prints like real ones.
+    ghost and dummy atoms, which the ANGSTROEM block prints like real ones. A
+    missing A.U. block is an error unless the file ends first: without it a
+    ghost would be read as an atom, and skipping the block would silently
+    select an earlier geometry.
     """
-    rows, done = _orca_table(lines, a)
+    rows, done = _orca_table(lines, a, path)
     if not done:
         return None
     if au_header is None:
-        return None
-    au_rows, au_done = _orca_table(lines, au_header)
+        rest = lines[rows[-1][0] if rows else a + 2:]
+        if all(not ln.strip() or _is_rule(ln) for ln in rest):
+            return None
+        raise GeometryError(f'ANGSTROEM block at line {a + 1} is not followed by its '
+                            'A.U. block', path, a + 1)
+    au_rows, au_done = _orca_table(lines, au_header, path)
     if not au_done:
         return None
     au_rows = au_rows[1:]

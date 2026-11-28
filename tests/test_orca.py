@@ -109,6 +109,29 @@ def test_truncated_last_block_is_skipped(tmp_path):
     assert len(frames) == 2
 
 
+def test_last_block_without_au_block_before_more_output_raises(tmp_path):
+    # Only the end of the file makes a block incomplete; a final ANGSTROEM
+    # block whose A.U. block is missing while the output goes on is malformed,
+    # and skipping it would hand back an earlier optimization cycle.
+    lines = OUT.read_text().splitlines()
+    au = [i for i, ln in enumerate(lines) if 'COORDINATES (A.U.)' in ln][-1]
+    end = next(i for i in range(au + 2, len(lines)) if not lines[i].strip())
+    p = tmp_path / 'noau.out'
+    p.write_text('\n'.join(lines[:au - 1] + lines[end + 1:]) + '\n')
+    with pytest.raises(GeometryError, match='A.U. block'):
+        read_frames(p)
+
+
+def test_block_without_dashed_rule_raises(tmp_path):
+    lines = OUT.read_text().splitlines()
+    head = [i for i, ln in enumerate(lines) if 'COORDINATES (ANGSTROEM)' in ln][-1]
+    del lines[head + 1]
+    p = tmp_path / 'norule.out'
+    p.write_text('\n'.join(lines) + '\n')
+    with pytest.raises(GeometryError, match='dashed rule'):
+        read_frames(p)
+
+
 def test_atom_count_mismatch_raises(tmp_path):
     lines = OUT.read_text().splitlines()
     au = [i for i, ln in enumerate(lines) if 'COORDINATES (A.U.)' in ln][0]
