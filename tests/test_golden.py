@@ -134,7 +134,7 @@ def test_cli_prints_without_error(tmp_path):
     """The printed report runs to completion for single and batch modes."""
     shutil.copy(EX / 'acetaldehyde' / 'acetaldehyde.xyz', tmp_path)
     out = run(tmp_path, ['acetaldehyde.xyz', '-r', '1,4,5,6', '-s', '-d'])
-    assert 'Rho Axis System Parameters' in out and 'IIIl' in out
+    assert 'Rho axis system parameters' in out and 'IIIl' in out
     out = run(tmp_path, ['acetaldehyde.xyz', '-r', '1,4,5,6', '-s', '-d', '-a', 'H'])
     assert 'rho_model_angle' in out and out.rstrip().splitlines()[-1].startswith('atom.H6.c')
 

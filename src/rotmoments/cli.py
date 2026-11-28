@@ -11,7 +11,7 @@ from .fitinput import (BELGI_C1_FRAMES, BELGI_MIRROR_TOL, ERHAM_ISCD, ERHAM_PLAN
                        erham_block, erham_blocks, xiam_block, xiam_blocks, xiam_representation)
 from .geometry import INPUT_FORMATS, GeometryError, GeometryWarning, read_geometry
 from .isotopologues import batch_isotopes
-from .report import print_batch_table, print_header
+from .report import print_batch_table, print_files_written, print_header
 from .results import compute, moments_calc
 from .selection import SelectionError, atom_label, resolve_atoms, resolve_isotope_sets, resolve_isotopes, uses_labels
 from .tidy import REPRESENTATIONS, batch_table, isotopologue_label, output_paths, to_json, write_csv
@@ -105,6 +105,7 @@ def main(argv=None):
     opt_group.add_argument('--frame',dest='frame',type=int,help='Frame to use from an input file with several, counted from 0 (from 1 with --one-based); negative values count from the end (-1 = last). Default: the last frame')
     opt_group.add_argument('--input-format',dest='input_format',default='auto',choices=INPUT_FORMATS,help='Input file format. Default auto: from the file extension, else from the contents. cclib (never chosen automatically) reads the outputs of programs without a native reader and needs the optional cclib package')
     opt_group.add_argument('--one-based',dest='one_based',action='store_true',help='Atom numbers in -r, -i, -m, -e and -c (bare or in labels such as C5) and --frame count from 1 instead of 0. Output keys stay 0-based. --xiam-tops is unaffected: it holds rotor numbers')
+    opt_group.add_argument('--distances',dest='distances',action='store_true',help='Print the full interatomic distance matrix in the report. Without it the matrix is printed only for molecules of at most 15 atoms; the bonded distances are always printed')
     opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files')
     opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Tilt every plot panel (azimuth -15, elevation 20 degrees) instead of the exact plane views. The panels are written as separate files {base}-ab, -ac and -bc unless --plot-layout says otherwise')
     opt_group.add_argument('-s','--no-plots',dest='noplots',action='store_true',help='Do not generate atomic coordinate plots')
@@ -272,11 +273,12 @@ def main(argv=None):
             parser.error(str(e))
 
     def emit_text(text,path):
-        """Print the block (path '-') or write it to path."""
+        """Print the block (path '-') or write it to path and list the file as written."""
         if path == '-':
             print(text,end='')
         else:
             Path(path).write_text(text)
+            written.append(path)
 
     #resolve every atom selection against the geometry before any calculation
     symbols = geometry.symbols
@@ -347,6 +349,7 @@ def main(argv=None):
             parser.error(str(e))
 
     told = set()
+    written = []
 
     def calculate(**kw):
         """moments_calc on the run's geometry; with --one-based, a
@@ -394,26 +397,22 @@ def main(argv=None):
                      molname=args.molname,
                      command=command,
                      one_based=args.one_based,
+                     distances=args.distances or None,
+                     written=written,
                      **plot_kw)
         close_figures(figs)
 
         if want_xiam:
             path = args.xiam_out or str(Path(args.filename).with_suffix(''))+'-xiam.txt'
             emit_text(xiam_block(df,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
-            if path != '-' and not args.quiet:
-                print(f'XIAM block written to {path}')
 
         if want_belgi:
             path = args.belgi_out or str(Path(args.filename).with_suffix(''))+'-belgi.txt'
             emit_text(belgi_block(df,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),path)
-            if path != '-' and not args.quiet:
-                print(f'BELGI block written to {path}')
 
         if want_erham:
             path = args.erham_out or str(Path(args.filename).with_suffix(''))+'-erham.txt'
             emit_text(erham_block(df,args.erham_tops,args.erham_iscd,args.erham_n),path)
-            if path != '-' and not args.quiet:
-                print(f'ERHAM lines written to {path}')
 
     else:
         #generate a list of isotopes, perform calculation for each; collecting output.
@@ -463,6 +462,7 @@ def main(argv=None):
                      nooutfile = nocsv,
                      formats=formats,
                      molname=args.molname,
+                     written=written,
                      **{**plot_kw,'plotfile':pf})
         out_dfs = [df]
         close_figures(figs)
@@ -479,6 +479,7 @@ def main(argv=None):
                      nooutfile = nocsv,
                      formats=formats,
                      molname=args.molname,
+                     written=written,
                      **{**plot_kw,'plotfile':pf})
             out_dfs.append(df)
             close_figures(figs)
@@ -489,8 +490,10 @@ def main(argv=None):
             csv_path,json_file = output_paths(boutfile,formats)
             if csv_path:
                 write_csv(out_dfs,csv_path)
+                written.append(csv_path)
             if json_file:
                 to_json(out_dfs,json_file)
+                written.append(json_file)
 
         if not args.quiet:
             print_header(geometry.path,geometry.format,geometry.frame,geometry.nframes,geometry.units,
@@ -501,8 +504,6 @@ def main(argv=None):
         if want_xiam:
             path = args.xiam_out or str(Path(boutfile).with_suffix(''))+'-xiam.txt'
             emit_text(xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
-            if path != '-' and not args.quiet:
-                print(f'XIAM blocks written to {path}')
             if ofbase:
                 rep = xiam_representation(out_dfs[0],args.xiam_kinetics,args.xiam_tops) if args.xiam_rep == 'auto' else args.xiam_rep
                 for n,d in enumerate(out_dfs):
@@ -511,8 +512,6 @@ def main(argv=None):
         if want_belgi:
             path = args.belgi_out or str(Path(boutfile).with_suffix(''))+'-belgi.txt'
             emit_text(belgi_blocks(out_dfs,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),path)
-            if path != '-' and not args.quiet:
-                print(f'BELGI blocks written to {path}')
             if ofbase:
                 for n,d in enumerate(out_dfs):
                     emit_text(belgi_block(d,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),str(p / f'{ofname}{n+1}-belgi.txt'))
@@ -520,11 +519,12 @@ def main(argv=None):
         if want_erham:
             path = args.erham_out or str(Path(boutfile).with_suffix(''))+'-erham.txt'
             emit_text(erham_blocks(out_dfs,args.erham_tops,args.erham_iscd,args.erham_n),path)
-            if path != '-' and not args.quiet:
-                print(f'ERHAM blocks written to {path}')
             if ofbase:
                 for n,d in enumerate(out_dfs):
                     emit_text(erham_block(d,args.erham_tops,args.erham_iscd,args.erham_n),str(p / f'{ofname}{n+1}-erham.txt'))
+
+    if not args.quiet:
+        print_files_written(written)
 
 
 if __name__ == '__main__':

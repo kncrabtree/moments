@@ -26,7 +26,7 @@ def test_cli_belgi_default_path(acet_copy, tmp_path, capsys):
     cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '--belgi')
     out = tmp_path / 'acetaldehyde-belgi.txt'
     assert out.read_text() == rm.belgi_block(acet())
-    assert f'BELGI block written to {out}' in capsys.readouterr().out
+    assert capsys.readouterr().out.endswith(f'Files written:\n  {out}\n')
 
 
 def test_cli_explicit_path_stdout_and_options(acet_copy, tmp_path, capsys):

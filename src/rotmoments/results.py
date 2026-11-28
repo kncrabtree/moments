@@ -15,7 +15,7 @@ from .inertia import bohr as bohr_radius
 from .geometry import Geometry, read_geometry
 from .plot import plot_result, save_figures
 from .render import DEFAULT_OVERLAYS
-from .report import print_result
+from .report import print_files_written, print_result
 from .rotor import (MIN_NORMALIZED_I_RED, line_angle_a, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
                     xiam_model_coupling)
 from .tidy import output_paths, to_json, to_table, write_csv
@@ -565,7 +565,7 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
                   input_nframes=int(geometry.nframes),coupling=coupling)
 
 
-def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False,plot_shading='flat',command=None,one_based=False):
+def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False,plot_shading='flat',command=None,one_based=False,distances=None,written=None):
     """
     Computes spectroscopic parameters from atomic coordinates
     with any number of internal rotors.
@@ -635,6 +635,13 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         from the header if None
     one_based : bool
         Show the input frame number counted from 1 in the header of the report
+    distances : bool
+        Print the interatomic distance matrix in the report. Default None:
+        only for at most 15 atoms (the bond list is always printed)
+    written : list
+        Receives the paths of the files written, and the report then leaves
+        listing them to the caller. Default None: the report ends with the
+        list
     bohr : bool
         If true, coordinates in xyzfile are converted from Bohr to Angstrom.
         Only xyz input can be in Bohr; a Geometry carries its own units, and
@@ -688,21 +695,28 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     csv_path,json_file = output_paths(outfile_default,formats)
     result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def,frame=frame,input_format=input_format)
     if not quiet:
-        print_result(result,command,one_based)
+        print_result(result,command,one_based,distances)
     figs,axes = [],[]
     if not noplots:
         figs,axes = plot_result(result,plot3d,layout=plot_layout,oblique=plot_oblique,preset=plot_preset,
                                 labels=plot_labels,index_base=plot_index_base,overlays=plot_overlays,shading=plot_shading)
     df = to_table(result)
 
+    paths = []
     if not noplots:
         if plotfile is None:
             plotfile = str(Path(input_path).with_suffix(''))
-        save_figures(figs,plotfile,plot_formats,plot_dpi,plot_transparent)
+        paths += save_figures(figs,plotfile,plot_formats,plot_dpi,plot_transparent)
 
     if not nooutfile:
         if csv_path:
             write_csv(result,csv_path)
+            paths.append(csv_path)
         if json_file:
             to_json(result,json_file)
+            paths.append(json_file)
+    if written is not None:
+        written.extend(paths)
+    elif not quiet:
+        print_files_written(paths)
     return df,figs,axes

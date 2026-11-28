@@ -28,8 +28,8 @@ def run(cwd, *args, check=True):
 
 def test_repeatable_r_and_ra(dmse, tmp_path):
     p = run(tmp_path, dmse.name, *TWO, '-ra', 'principal', '-ra', 'bond', '-s', '-d')
-    assert 'Rotor 1: atoms' in p.stdout and 'axis principal)' in p.stdout
-    assert 'Rotor 2: atoms' in p.stdout and 'axis bond)' in p.stdout
+    assert 'Rotor 1: atoms' in p.stdout and 'Rotor 2: atoms' in p.stdout
+    assert p.stdout.index('Rotor axis definition: principal') < p.stdout.index('Rotor 2: atoms') < p.stdout.index('Rotor axis definition: bond')
     run(tmp_path, dmse.name, *TWO, '-ra', 'bond', '-s', '-q', '-o', 'one.csv')
     rec = read_csv(tmp_path / 'one.csv')
     assert [r['axis_definition'] for r in rec.metadata['rotors']] == ['bond', 'bond']
@@ -53,9 +53,10 @@ def test_wrong_ra_count_is_an_error(dmse, tmp_path, ras, nr):
     assert not list(tmp_path.glob('*.csv'))
 
 
-def test_single_rotor_report_keeps_its_layout(dmse, tmp_path):
+def test_single_rotor_report_is_not_numbered(dmse, tmp_path):
     single = run(tmp_path, dmse.name, '-r', '1,2,3,4', '-s', '-d').stdout
-    assert 'Rotor atoms: [' in single and 'Rotor 1' not in single and 'Torsional coupling' not in single
+    assert 'Rotor: atoms C1 H2 H3 H4 (frame atom Se0)' in single
+    assert 'Rotor 1' not in single and 'Torsional coupling' not in single
     auto = run(tmp_path, dmse.name, '-r', '1,2,3,4', '-ra', 'auto', '-s', '-d').stdout
     #the report differs only in the Command line of the header
     drop = lambda text: [l for l in text.splitlines() if not l.startswith('Command:')]
