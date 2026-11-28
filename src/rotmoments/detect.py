@@ -32,6 +32,8 @@ VALENCES = {'H': (1,), 'B': (3,), 'C': (4,), 'Si': (4,), 'Ge': (4,), 'N': (3,), 
             'I': (1, 3, 5, 7)}
 #degree at which an atom keeps a lone pair
 LONE_PAIR = {'N': 3, 'P': 3, 'O': 2, 'S': 2, 'Se': 2}
+#donors of a carbonyl resonance
+DONORS = ('N', 'O', 'S')
 
 
 @dataclasses.dataclass(frozen=True)
@@ -165,6 +167,9 @@ class BondOrders:
             else:
                 self.unsat[i] = v-len(adj[i])
         self.rem = list(self.unsat)
+        for comp in self._odd_systems():
+            for i in comp:
+                self.rem[i] = 0
         self.pi = defaultdict(int)
         changed = True
         while changed:
@@ -181,6 +186,26 @@ class BondOrders:
                     self.rem[j] -= k
                     changed = True
 
+    def _odd_systems(self):
+        """The connected groups of unsaturated atoms whose unsaturations sum to an odd number and
+        that touch no atom of unknown valence."""
+        seen = set()
+        out = []
+        for i in range(len(self.symbols)):
+            if self.unsat[i] <= 0 or i in seen:
+                continue
+            comp, stack = {i}, [i]
+            while stack:
+                a = stack.pop()
+                for w in self.adj[a]:
+                    if self.unsat[w] > 0 and w not in comp:
+                        comp.add(w)
+                        stack.append(w)
+            seen |= comp
+            if sum(self.unsat[a] for a in comp) % 2 and not any(w in self.unknown for a in comp for w in self.adj[a]):
+                out.append(comp)
+        return out
+
     def _pi_capable(self, a):
         return self.unsat[a] > 0 or a in self.unknown or LONE_PAIR.get(self.symbols[a]) == len(self.adj[a])
 
@@ -188,8 +213,13 @@ class BondOrders:
         """'multiple', 'resonance', 'conjugated', 'single' or 'undetermined' for the bridge u-v;
         side_u is the set of atoms on u's side.
 
-        resonance: an end with a double bond to O, S or N whose other end is a lone-pair donor
-        (amide, ester and acid C(=O)-X, thioesters); the barrier is thousands of cm-1."""
+        resonance: a carbonyl or thiocarbonyl carbon C(=O) or C(=S) bonded to a lone-pair donor N, O or S
+        whose other substituents are H or C (amide, ester, acid, thioester); the barrier is thousands
+        of cm-1. Other donors, such as P(=O)-OH or N-OH, are classified by valence counting alone.
+
+        A pi system with an odd number of unpaired electrons and no neighbor of unknown valence has
+        no Kekule structure on valence counting alone (the N-oxide of pyridine, a heteroatom that
+        carries charge); its bonds are 'conjugated', never 'multiple'."""
         key = (min(u, v), max(u, v))
         if self.pi.get(key, 0) > 0:
             return 'multiple'
@@ -206,9 +236,11 @@ class BondOrders:
             return 'undetermined'
         if (self.unsat[u] > 0 or self.unsat[v] > 0) and self._pi_capable(u) and self._pi_capable(v):
             for a, b in ((u, v), (v, u)):
-                if self.unsat[a] > 0 and LONE_PAIR.get(self.symbols[b]) == len(self.adj[b]):
+                if self.symbols[a] == 'C' and self.symbols[b] in DONORS and all(
+                        self.symbols[x] in ('H', 'C') for x in self.adj[b] if x != a) and \
+                        LONE_PAIR[self.symbols[b]] == len(self.adj[b]):
                     for w in self.adj[a]:
-                        if w != b and self.pi.get((min(a, w), max(a, w)), 0) > 0 and self.symbols[w] in ('O', 'S', 'N'):
+                        if w != b and self.pi.get((min(a, w), max(a, w)), 0) > 0 and self.symbols[w] in ('O', 'S'):
                             return 'resonance'
             return 'conjugated'
         return 'single'

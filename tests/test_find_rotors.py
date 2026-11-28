@@ -299,3 +299,50 @@ def test_equivalent_sides_tie_whatever_the_round_off():
     c = dict(i_bond=above, atoms=set(range(3)), attach=9)
     assert detect._top_first(c, a) and not detect._top_first(a, c)
     assert detect._top_first(dict(i_bond=1.0, atoms={1}, attach=9), dict(i_bond=1.1, atoms={1}, attach=0))
+
+
+def graph_class(syms, edges, degrees, u, v):
+    """Classification of the bridge u-v of a heavy-atom graph, hydrogens added to reach `degrees`."""
+    syms, edges = list(syms), list(edges)
+    for i, target in degrees.items():
+        for _ in range(target-sum(1 for e in edges if i in e)):
+            syms.append('H')
+            edges.append((i, len(syms)-1))
+    adj = [[] for _ in syms]
+    for a, b in edges:
+        adj[a].append(b)
+        adj[b].append(a)
+    return BondOrders(syms, adj).classify(u, v, detect.side_of(adj, u, v))
+
+
+RING = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0)]
+THIAZOLE = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 0)]
+BOND_CASES = [
+    # name, symbols, edges, hydrogen-completed degrees, bridge, expected
+    ('4-phenylpyridine N-oxide', ['N', 'C', 'C', 'C', 'C', 'C', 'O']+['C']*6,
+     RING+[(7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 7), (0, 6), (3, 7)],
+     {1: 3, 2: 3, 4: 3, 5: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 3}, (3, 7), 'conjugated'),
+    ('biphenyl', ['C']*12, RING+[(6, 7), (7, 8), (8, 9), (9, 10), (10, 11), (11, 6), (0, 6)],
+     {1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 7: 3, 8: 3, 9: 3, 10: 3, 11: 3}, (0, 6), 'conjugated'),
+    ('phosphonic P-OH', ['P', 'O', 'O', 'O', 'C'], [(0, 1), (0, 2), (0, 3), (0, 4)], {2: 2, 3: 2, 4: 4}, (0, 2),
+     'conjugated'),
+    ('sulfonic S-OH', ['S', 'O', 'O', 'O', 'C'], [(0, 1), (0, 2), (0, 3), (0, 4)], {3: 2, 4: 4}, (0, 3), 'single'),
+    ('nitric N-OH', ['N', 'O', 'O', 'O'], [(0, 1), (0, 2), (0, 3)], {3: 2}, (0, 3), 'single'),
+    ('2-hydroxythiazole', ['S', 'C', 'N', 'C', 'C', 'O'], THIAZOLE+[(1, 5)], {3: 3, 4: 3, 5: 2}, (1, 5), 'conjugated'),
+    ('2-aminothiazole', ['S', 'C', 'N', 'C', 'C', 'N'], THIAZOLE+[(1, 5)], {3: 3, 4: 3, 5: 3}, (1, 5), 'conjugated'),
+    ('2-hydroxypyridine', ['N', 'C', 'C', 'C', 'C', 'C', 'O'], RING+[(1, 6)], {2: 3, 3: 3, 4: 3, 5: 3, 6: 2}, (1, 6),
+     'conjugated'),
+    ('amide C-N', ['C', 'O', 'N', 'C'], [(0, 1), (0, 2), (0, 3)], {2: 3, 3: 4}, (0, 2), 'resonance'),
+    ('ester C-O', ['C', 'O', 'O', 'C', 'C'], [(0, 1), (0, 2), (2, 3), (0, 4)], {3: 4, 4: 4}, (0, 2), 'resonance'),
+    ('thioester C-S', ['C', 'O', 'S', 'C', 'C'], [(0, 1), (0, 2), (2, 3), (0, 4)], {3: 4, 4: 4}, (0, 2), 'resonance'),
+    ('methyl nitrite O-N', ['C', 'O', 'N', 'O'], [(0, 1), (1, 2), (2, 3)], {0: 4}, (1, 2), 'conjugated'),
+    ('nitrosamine N-N', ['N', 'N', 'O', 'C', 'C'], [(0, 1), (1, 2), (0, 3), (0, 4)], {3: 4, 4: 4}, (0, 1), 'conjugated'),
+    ('acrylic C-C(=O)', ['C', 'O', 'C', 'C'], [(0, 1), (0, 2), (2, 3)], {0: 3, 2: 3, 3: 4}, (0, 2), 'conjugated'),
+    ('fulvalene-like C=C', ['C']*10, [(0, 1), (1, 2), (2, 3), (3, 4), (4, 0), (5, 6), (6, 7), (7, 8), (8, 9), (9, 5),
+                                      (0, 5)], {1: 3, 2: 3, 3: 3, 4: 3, 6: 3, 7: 3, 8: 3, 9: 3}, (0, 5), 'multiple'),
+]
+
+
+@pytest.mark.parametrize('name,syms,edges,degrees,bridge,expected', BOND_CASES, ids=[c[0] for c in BOND_CASES])
+def test_bond_classification_edge_cases(name, syms, edges, degrees, bridge, expected):
+    assert graph_class(syms, edges, degrees, *bridge) == expected
