@@ -15,7 +15,6 @@ import pytest
 
 import rotmoments
 from conftest import ROOT
-from rotmoments.tidy import _upgrade_key as upgrade_key
 
 sys.path.insert(0, str(ROOT / 'tests' / 'golden'))
 from cases import EXAMPLES, LITERATURE, literature_args  # noqa: E402
@@ -39,7 +38,7 @@ def load_csv(path):
         return meta, cols, df['unit'].to_dict()
     # the unit column is read raw, so a unit change is seen rather than masked
     rows = [r for r in csv.reader(l for l in path.read_text().splitlines() if not l.startswith('#'))][1:]
-    return out.metadata, {'value': out.values}, {upgrade_key(r[0]): r[2] for r in rows}
+    return out.metadata, {'value': out.values}, {r[0]: r[2] for r in rows}
 
 
 def load_json(path):
@@ -52,9 +51,9 @@ def load_json(path):
         cols = {r.metadata['isotopologue']: r.values for r in recs}
         meta = {k: recs[0].metadata[k] for k in ('version', 'molecule', 'input_file', 'input_units', 'rotors')}
         meta['isotopologues'] = list(cols)
-        units = {upgrade_key(k): e['unit'] for d in docs.values() for k, e in d['parameters'].items()}
+        units = {k: e['unit'] for d in docs.values() for k, e in d['parameters'].items()}
         return meta, cols, units
-    return recs.metadata, {'value': recs.values}, {upgrade_key(k): e['unit'] for k, e in doc['parameters'].items()}
+    return recs.metadata, {'value': recs.values}, {k: e['unit'] for k, e in doc['parameters'].items()}
 
 
 def close(got, exp, unit):
@@ -93,7 +92,11 @@ def assert_csv_json_agree(csv_path):
 
 
 def compare_files(got_csv, ref_csv):
-    """Compare a new CSV and its JSON sibling with the committed pair."""
+    """Compare a new CSV and its JSON sibling with the committed pair, which
+    are schema-2 files read without any upgrade."""
+    assert ref_csv.read_text().startswith(('# schema: "rotmoments-result/2"', '# schema: "rotmoments-batch/2"'))
+    assert '"rotmoments-result/2"' in ref_csv.with_suffix('.json').read_text()[:80] or \
+        '"rotmoments-batch/2"' in ref_csv.with_suffix('.json').read_text()[:80]
     assert_same(load_csv(got_csv), load_csv(ref_csv), ref_csv.name)
     assert_same(load_json(got_csv.with_suffix('.json')), load_json(ref_csv.with_suffix('.json')),
                 ref_csv.with_suffix('.json').name)

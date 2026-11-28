@@ -1,11 +1,11 @@
-# schema: "rotmoments-result/1"
+# schema: "rotmoments-result/2"
 # version: "0+unknown"
 # molecule: "BELGI TAPE5 example (prospe/belgi/TAPE5.txt)"
 # input_file: "tape5.xyz"
 # input_units: "angstrom"
 # isotopologue: "Parent"
 # atoms: [{"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "C", "mass_number": 12}, {"symbol": "N", "mass_number": 14}, {"symbol": "H", "mass_number": 1}, {"symbol": "O", "mass_number": 16}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "C", "mass_number": 12}, {"symbol": "O", "mass_number": 16}, {"symbol": "O", "mass_number": 16}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}]
-# rotor: {"atoms": [0, 1, 2, 3], "frame_atom": 4, "axis_definition": "centroid", "axis_definition_requested": "centroid"}
+# rotors: [{"atoms": [0, 1, 2, 3], "frame_atom": 4, "axis_definition": "centroid", "axis_definition_requested": "centroid"}]
 key,value,unit,description
 A,3014.499681486363,MHz,PAM rotational constant
 B,675.2219152611781,MHz,PAM rotational constant
@@ -15,71 +15,71 @@ Pbb,131.0989916355448,amu A^2,PAM second moment
 Pcc,36.550390296439616,amu A^2,PAM second moment
 Delta,-73.10078059287923,amu A^2,PAM inertial defect
 abundance,0.9261153118007158,,Fractional natural abundance of this isotopologue
-F0,160481.98710422043,MHz,CAM rotor rotational constant
-I_alpha,3.1491322954964955,amu A^2,Rotor moment of inertia about the rotor axis
-axis_angle.com-frame,4.050746718747635,deg,Angle between the chosen rotor axis and the com-frame rotor axis
-axis_angle.bond,4.252854825967437,deg,Angle between the chosen rotor axis and the bond rotor axis
-axis_angle.principal,1.446065690931138,deg,Angle between the chosen rotor axis and the principal rotor axis
-axis_angle.normal,1.1396146595895769,deg,Angle between the chosen rotor axis and the normal rotor axis
-lambda_a,0.7311064862997483,,Direction cosine of the rotor axis
-lambda_b,0.6677840140960479,,Direction cosine of the rotor axis
-lambda_c,0.13981350509949078,,Direction cosine of the rotor axis
-rho_a,0.013607812925042016,,Component of the rho vector
-rho_b,0.0028369838634620995,,Component of the rho vector
-rho_c,0.000536804381507081,,Component of the rho vector
-rho,0.013910758749561079,,Magnitude of the rho vector
-r,0.9881519804371178,,r parameter for the F calculation
-F,162406.17868643018,MHz,RAM torsion-rotational constant
-F_xiam_model,162429.46123672664,MHz,F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
-rho_model_angle,0.22736278070569207,deg,Angle between the exact rho and the XIAM-model rho
-A_ram,2913.6076851190687,MHz,RAM rotational constant
-B_ram,772.5164703717908,MHz,RAM rotational constant
-C_ram,603.0893854766184,MHz,RAM rotational constant
-D_ab,-466.6749954859317,MHz,RAM off-diagonal rotational constant
-D_bc,18.711018508078656,MHz,RAM off-diagonal rotational constant
-D_ac,-91.2250015319141,MHz,RAM off-diagonal rotational constant
+rotor1.F0,160481.98710422043,MHz,CAM rotor rotational constant
+rotor1.I_alpha,3.1491322954964955,amu A^2,Rotor moment of inertia about the rotor axis
+rotor1.axis_angle.com-frame,4.050746718747635,deg,Angle between the chosen rotor axis and the com-frame rotor axis
+rotor1.axis_angle.bond,4.252854825967437,deg,Angle between the chosen rotor axis and the bond rotor axis
+rotor1.axis_angle.principal,1.446065690931138,deg,Angle between the chosen rotor axis and the principal rotor axis
+rotor1.axis_angle.normal,1.1396146595895769,deg,Angle between the chosen rotor axis and the normal rotor axis
+rotor1.lambda_a,0.7311064862997483,,Direction cosine of the rotor axis
+rotor1.lambda_b,0.6677840140960479,,Direction cosine of the rotor axis
+rotor1.lambda_c,0.13981350509949078,,Direction cosine of the rotor axis
+rotor1.rho_a,0.013607812925042016,,Component of the rho vector
+rotor1.rho_b,0.0028369838634620995,,Component of the rho vector
+rotor1.rho_c,0.000536804381507081,,Component of the rho vector
+rotor1.rho,0.013910758749561079,,Magnitude of the rho vector
+rotor1.r,0.9881519804371178,,r parameter for the F calculation
+rotor1.F,162406.17868643018,MHz,RAM torsion-rotational constant
+rotor1.F_xiam_model,162429.46123672664,MHz,F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
+rotor1.rho_model_angle,0.22736278070569207,deg,Angle between the exact rho and the XIAM-model rho
+rotor1.A_ram,2913.6076851190687,MHz,RAM rotational constant
+rotor1.B_ram,772.5164703717908,MHz,RAM rotational constant
+rotor1.C_ram,603.0893854766184,MHz,RAM rotational constant
+rotor1.D_ab,-466.6749954859317,MHz,RAM off-diagonal rotational constant
+rotor1.D_bc,18.711018508078656,MHz,RAM off-diagonal rotational constant
+rotor1.D_ac,-91.2250015319141,MHz,RAM off-diagonal rotational constant
 xiam.Ir.BJ,637.3569297405575,MHz,XIAM (Bx+By)/2 (Ir representation)
 xiam.Ir.BK,2377.1427517458055,MHz,XIAM Bz-(Bx+By)/2 (Ir representation)
 xiam.Ir.B_minus,37.86498552062062,MHz,XIAM (Bx-By)/2 (Ir representation)
-xiam.Ir.delta,43.02076492211048,deg,CAM delta angle (Ir representation)
-xiam.Ir.epsilon,11.825167348273796,deg,CAM epsilon angle (Ir representation)
-xiam.Ir.beta,11.755243762121273,deg,CAM beta angle (Ir representation)
-xiam.Ir.gamma,10.530371433994919,deg,CAM gamma angle (Ir representation)
+rotor1.xiam.Ir.delta,43.02076492211048,deg,CAM delta angle (Ir representation)
+rotor1.xiam.Ir.epsilon,11.825167348273796,deg,CAM epsilon angle (Ir representation)
+rotor1.xiam.Ir.beta,11.755243762121273,deg,CAM beta angle (Ir representation)
+rotor1.xiam.Ir.gamma,10.530371433994919,deg,CAM gamma angle (Ir representation)
 xiam.IIr.BJ,1806.9958128531498,MHz,XIAM (Bx+By)/2 (IIr representation)
 xiam.IIr.BK,-1131.7738975919717,MHz,XIAM Bz-(Bx+By)/2 (IIr representation)
 xiam.IIr.B_minus,-1207.5038686332132,MHz,XIAM (Bx-By)/2 (IIr representation)
-xiam.IIr.delta,48.103736519429305,deg,CAM delta angle (IIr representation)
-xiam.IIr.epsilon,79.17372663419417,deg,CAM epsilon angle (IIr representation)
-xiam.IIr.beta,78.44548878711794,deg,CAM beta angle (IIr representation)
-xiam.IIr.gamma,87.82203960111262,deg,CAM gamma angle (IIr representation)
+rotor1.xiam.IIr.delta,48.103736519429305,deg,CAM delta angle (IIr representation)
+rotor1.xiam.IIr.epsilon,79.17372663419417,deg,CAM epsilon angle (IIr representation)
+rotor1.xiam.IIr.beta,78.44548878711794,deg,CAM beta angle (IIr representation)
+rotor1.xiam.IIr.gamma,87.82203960111262,deg,CAM gamma angle (IIr representation)
 xiam.IIIr.BJ,1844.8607983737706,MHz,XIAM (Bx+By)/2 (IIIr representation)
 xiam.IIIr.BK,-1245.3688541538338,MHz,XIAM Bz-(Bx+By)/2 (IIIr representation)
 xiam.IIIr.B_minus,1169.6388831125923,MHz,XIAM (Bx-By)/2 (IIIr representation)
-xiam.IIIr.delta,81.96294526130713,deg,CAM delta angle (IIIr representation)
-xiam.IIIr.epsilon,42.4082064241762,deg,CAM epsilon angle (IIIr representation)
-xiam.IIIr.beta,87.86619750628743,deg,CAM beta angle (IIIr representation)
-xiam.IIIr.gamma,11.562639255649755,deg,CAM gamma angle (IIIr representation)
+rotor1.xiam.IIIr.delta,81.96294526130713,deg,CAM delta angle (IIIr representation)
+rotor1.xiam.IIIr.epsilon,42.4082064241762,deg,CAM epsilon angle (IIIr representation)
+rotor1.xiam.IIIr.beta,87.86619750628743,deg,CAM beta angle (IIIr representation)
+rotor1.xiam.IIIr.gamma,11.562639255649755,deg,CAM gamma angle (IIIr representation)
 xiam.Il.BJ,637.3569297405575,MHz,XIAM (Bx+By)/2 (Il representation)
 xiam.Il.BK,2377.1427517458055,MHz,XIAM Bz-(Bx+By)/2 (Il representation)
 xiam.Il.B_minus,-37.86498552062062,MHz,XIAM (Bx-By)/2 (Il representation)
-xiam.Il.delta,43.02076492211048,deg,CAM delta angle (Il representation)
-xiam.Il.epsilon,78.1748326517262,deg,CAM epsilon angle (Il representation)
-xiam.Il.beta,11.755243762121273,deg,CAM beta angle (Il representation)
-xiam.Il.gamma,79.46962856600508,deg,CAM gamma angle (Il representation)
+rotor1.xiam.Il.delta,43.02076492211048,deg,CAM delta angle (Il representation)
+rotor1.xiam.Il.epsilon,78.1748326517262,deg,CAM epsilon angle (Il representation)
+rotor1.xiam.Il.beta,11.755243762121273,deg,CAM beta angle (Il representation)
+rotor1.xiam.Il.gamma,79.46962856600508,deg,CAM gamma angle (Il representation)
 xiam.IIl.BJ,1806.9958128531498,MHz,XIAM (Bx+By)/2 (IIl representation)
 xiam.IIl.BK,-1131.7738975919717,MHz,XIAM Bz-(Bx+By)/2 (IIl representation)
 xiam.IIl.B_minus,1207.5038686332132,MHz,XIAM (Bx-By)/2 (IIl representation)
-xiam.IIl.delta,48.103736519429305,deg,CAM delta angle (IIl representation)
-xiam.IIl.epsilon,10.826273365805832,deg,CAM epsilon angle (IIl representation)
-xiam.IIl.beta,78.44548878711794,deg,CAM beta angle (IIl representation)
-xiam.IIl.gamma,2.177960398887383,deg,CAM gamma angle (IIl representation)
+rotor1.xiam.IIl.delta,48.103736519429305,deg,CAM delta angle (IIl representation)
+rotor1.xiam.IIl.epsilon,10.826273365805832,deg,CAM epsilon angle (IIl representation)
+rotor1.xiam.IIl.beta,78.44548878711794,deg,CAM beta angle (IIl representation)
+rotor1.xiam.IIl.gamma,2.177960398887383,deg,CAM gamma angle (IIl representation)
 xiam.IIIl.BJ,1844.8607983737706,MHz,XIAM (Bx+By)/2 (IIIl representation)
 xiam.IIIl.BK,-1245.3688541538338,MHz,XIAM Bz-(Bx+By)/2 (IIIl representation)
 xiam.IIIl.B_minus,-1169.6388831125923,MHz,XIAM (Bx-By)/2 (IIIl representation)
-xiam.IIIl.delta,81.96294526130713,deg,CAM delta angle (IIIl representation)
-xiam.IIIl.epsilon,47.5917935758238,deg,CAM epsilon angle (IIIl representation)
-xiam.IIIl.beta,87.86619750628743,deg,CAM beta angle (IIIl representation)
-xiam.IIIl.gamma,78.43736074435024,deg,CAM gamma angle (IIIl representation)
+rotor1.xiam.IIIl.delta,81.96294526130713,deg,CAM delta angle (IIIl representation)
+rotor1.xiam.IIIl.epsilon,47.5917935758238,deg,CAM epsilon angle (IIIl representation)
+rotor1.xiam.IIIl.beta,87.86619750628743,deg,CAM beta angle (IIIl representation)
+rotor1.xiam.IIIl.gamma,78.43736074435024,deg,CAM gamma angle (IIIl representation)
 atom.C0.mass,12.0,amu,Atomic mass of atom C0
 atom.C0.a,3.3236519189376637,A,Principal-axis coordinate a of atom C0
 atom.C0.b,1.169350446784571,A,Principal-axis coordinate b of atom C0

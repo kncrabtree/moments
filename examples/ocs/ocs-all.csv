@@ -1,9 +1,9 @@
-# schema: "rotmoments-batch/1"
+# schema: "rotmoments-batch/2"
 # version: "0+unknown"
 # molecule: "ocs"
 # input_file: "ocs.xyz"
 # input_units: "angstrom"
-# rotor: null
+# rotors: []
 # isotopologues: ["Parent", "C0-13", "C0-13,O1-18", "O1-18", "C0-13,O1-17", "O1-17", "C0-13,S2-34", "C0-13,O1-18,S2-34", "O1-18,S2-34", "C0-13,O1-17,S2-34", "O1-17,S2-34", "S2-34", "C0-13,S2-33", "C0-13,O1-18,S2-33", "O1-18,S2-33", "C0-13,O1-17,S2-33", "O1-17,S2-33", "S2-33", "C0-13,S2-36", "O1-18,S2-36", "O1-17,S2-36", "S2-36"]
 key,unit,Parent,C0-13,"C0-13,O1-18",O1-18,"C0-13,O1-17",O1-17,"C0-13,S2-34","C0-13,O1-18,S2-34","O1-18,S2-34","C0-13,O1-17,S2-34","O1-17,S2-34",S2-34,"C0-13,S2-33","C0-13,O1-18,S2-33","O1-18,S2-33","C0-13,O1-17,S2-33","O1-17,S2-33",S2-33,"C0-13,S2-36","O1-18,S2-36","O1-17,S2-36",S2-36
 A,MHz,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf,inf

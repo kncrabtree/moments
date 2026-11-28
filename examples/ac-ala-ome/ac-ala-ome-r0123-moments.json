@@ -1,5 +1,5 @@
 {
-  "schema": "rotmoments-result/1",
+  "schema": "rotmoments-result/2",
   "metadata": {
     "version": "0+unknown",
     "molecule": "ac-ala-ome",
@@ -92,17 +92,19 @@
         "mass_number": 1
       }
     ],
-    "rotor": {
-      "atoms": [
-        0,
-        1,
-        2,
-        3
-      ],
-      "frame_atom": 4,
-      "axis_definition": "principal",
-      "axis_definition_requested": "auto"
-    }
+    "rotors": [
+      {
+        "atoms": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "frame_atom": 4,
+        "axis_definition": "principal",
+        "axis_definition_requested": "auto"
+      }
+    ]
   },
   "parameters": {
     "A": {
@@ -137,95 +139,95 @@
       "value": 0.9261153118007158,
       "unit": ""
     },
-    "F0": {
+    "rotor1.F0": {
       "value": 160441.13368769406,
       "unit": "MHz"
     },
-    "I_alpha": {
+    "rotor1.I_alpha": {
       "value": 3.149934164757872,
       "unit": "amu A^2"
     },
-    "axis_angle.com-frame": {
+    "rotor1.axis_angle.com-frame": {
       "value": 2.605259170144283,
       "unit": "deg"
     },
-    "axis_angle.bond": {
+    "rotor1.axis_angle.bond": {
       "value": 2.807352405165492,
       "unit": "deg"
     },
-    "axis_angle.centroid": {
+    "rotor1.axis_angle.centroid": {
       "value": 1.446065690931138,
       "unit": "deg"
     },
-    "axis_angle.normal": {
+    "rotor1.axis_angle.normal": {
       "value": 0.30645131672919107,
       "unit": "deg"
     },
-    "lambda_a": {
+    "rotor1.lambda_a": {
       "value": 0.7141760180779306,
       "unit": ""
     },
-    "lambda_b": {
+    "rotor1.lambda_b": {
       "value": 0.6838233351285771,
       "unit": ""
     },
-    "lambda_c": {
+    "rotor1.lambda_c": {
       "value": 0.14945989942449853,
       "unit": ""
     },
-    "rho_a": {
+    "rotor1.rho_a": {
       "value": 0.013418525097259723,
       "unit": ""
     },
-    "rho_b": {
+    "rotor1.rho_b": {
       "value": 0.00287789353910067,
       "unit": ""
     },
-    "rho_c": {
+    "rotor1.rho_c": {
       "value": 0.0005584603126983514,
       "unit": ""
     },
-    "rho": {
+    "rotor1.rho": {
       "value": 0.01373502693586895,
       "unit": ""
     },
-    "r": {
+    "rotor1.r": {
       "value": 0.988365372997339,
       "unit": ""
     },
-    "F": {
+    "rotor1.F": {
       "value": 162329.78013094154,
       "unit": "MHz"
     },
-    "F_xiam_model": {
+    "rotor1.F_xiam_model": {
       "value": 162329.78013094154,
       "unit": "MHz"
     },
-    "rho_model_angle": {
+    "rotor1.rho_model_angle": {
       "value": 9.934794344013679e-14,
       "unit": "deg"
     },
-    "A_ram": {
+    "rotor1.A_ram": {
       "value": 2907.806770989305,
       "unit": "MHz"
     },
-    "B_ram": {
+    "rotor1.B_ram": {
       "value": 777.9209267651564,
       "unit": "MHz"
     },
-    "C_ram": {
+    "rotor1.C_ram": {
       "value": 603.4858432130163,
       "unit": "MHz"
     },
-    "D_ab": {
+    "rotor1.D_ab": {
       "value": -478.83979324608146,
       "unit": "MHz"
     },
-    "D_bc": {
+    "rotor1.D_bc": {
       "value": 20.255270438334087,
       "unit": "MHz"
     },
-    "D_ac": {
+    "rotor1.D_ac": {
       "value": -95.99885388134277,
       "unit": "MHz"
     },
@@ -241,19 +243,19 @@
       "value": 37.86498552062062,
       "unit": "MHz"
     },
-    "xiam.Ir.delta": {
+    "rotor1.xiam.Ir.delta": {
       "value": 44.42428850615606,
       "unit": "deg"
     },
-    "xiam.Ir.epsilon": {
+    "rotor1.xiam.Ir.epsilon": {
       "value": 12.328975391947006,
       "unit": "deg"
     },
-    "xiam.Ir.beta": {
+    "rotor1.xiam.Ir.beta": {
       "value": 12.323909648099729,
       "unit": "deg"
     },
-    "xiam.Ir.gamma": {
+    "rotor1.xiam.Ir.gamma": {
       "value": 10.981859890035329,
       "unit": "deg"
     },
@@ -269,19 +271,19 @@
       "value": -1207.5038686332132,
       "unit": "MHz"
     },
-    "xiam.IIr.delta": {
+    "rotor1.xiam.IIr.delta": {
       "value": 46.8568607526623,
       "unit": "deg"
     },
-    "xiam.IIr.epsilon": {
+    "rotor1.xiam.IIr.epsilon": {
       "value": 78.1799567799888,
       "unit": "deg"
     },
-    "xiam.IIr.beta": {
+    "rotor1.xiam.IIr.beta": {
       "value": 77.905217916464,
       "unit": "deg"
     },
-    "xiam.IIr.gamma": {
+    "rotor1.xiam.IIr.gamma": {
       "value": 87.61680486083145,
       "unit": "deg"
     },
@@ -297,19 +299,19 @@
       "value": 1169.6388831125923,
       "unit": "MHz"
     },
-    "xiam.IIIr.delta": {
+    "rotor1.xiam.IIIr.delta": {
       "value": 81.4043717532822,
       "unit": "deg"
     },
-    "xiam.IIIr.epsilon": {
+    "rotor1.xiam.IIIr.epsilon": {
       "value": 43.75621727469629,
       "unit": "deg"
     },
-    "xiam.IIIr.beta": {
+    "rotor1.xiam.IIIr.beta": {
       "value": 87.66973577718208,
       "unit": "deg"
     },
-    "xiam.IIIr.gamma": {
+    "rotor1.xiam.IIIr.gamma": {
       "value": 12.104943623409255,
       "unit": "deg"
     },
@@ -325,19 +327,19 @@
       "value": -37.86498552062062,
       "unit": "MHz"
     },
-    "xiam.Il.delta": {
+    "rotor1.xiam.Il.delta": {
       "value": 44.42428850615606,
       "unit": "deg"
     },
-    "xiam.Il.epsilon": {
+    "rotor1.xiam.Il.epsilon": {
       "value": 77.67102460805299,
       "unit": "deg"
     },
-    "xiam.Il.beta": {
+    "rotor1.xiam.Il.beta": {
       "value": 12.323909648099729,
       "unit": "deg"
     },
-    "xiam.Il.gamma": {
+    "rotor1.xiam.Il.gamma": {
       "value": 79.01814010996468,
       "unit": "deg"
     },
@@ -353,19 +355,19 @@
       "value": 1207.5038686332132,
       "unit": "MHz"
     },
-    "xiam.IIl.delta": {
+    "rotor1.xiam.IIl.delta": {
       "value": 46.8568607526623,
       "unit": "deg"
     },
-    "xiam.IIl.epsilon": {
+    "rotor1.xiam.IIl.epsilon": {
       "value": 11.820043220011208,
       "unit": "deg"
     },
-    "xiam.IIl.beta": {
+    "rotor1.xiam.IIl.beta": {
       "value": 77.905217916464,
       "unit": "deg"
     },
-    "xiam.IIl.gamma": {
+    "rotor1.xiam.IIl.gamma": {
       "value": 2.3831951391685493,
       "unit": "deg"
     },
@@ -381,19 +383,19 @@
       "value": -1169.6388831125923,
       "unit": "MHz"
     },
-    "xiam.IIIl.delta": {
+    "rotor1.xiam.IIIl.delta": {
       "value": 81.4043717532822,
       "unit": "deg"
     },
-    "xiam.IIIl.epsilon": {
+    "rotor1.xiam.IIIl.epsilon": {
       "value": 46.24378272530371,
       "unit": "deg"
     },
-    "xiam.IIIl.beta": {
+    "rotor1.xiam.IIIl.beta": {
       "value": 87.66973577718208,
       "unit": "deg"
     },
-    "xiam.IIIl.gamma": {
+    "rotor1.xiam.IIIl.gamma": {
       "value": 77.89505637659074,
       "unit": "deg"
     },

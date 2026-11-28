@@ -1,5 +1,5 @@
 {
-  "schema": "rotmoments-result/1",
+  "schema": "rotmoments-result/2",
   "metadata": {
     "version": "0+unknown",
     "molecule": "ocs",
@@ -20,7 +20,7 @@
         "mass_number": 32
       }
     ],
-    "rotor": null
+    "rotors": []
   },
   "parameters": {
     "A": {

@@ -1,5 +1,5 @@
 {
-  "schema": "rotmoments-result/1",
+  "schema": "rotmoments-result/2",
   "metadata": {
     "version": "0+unknown",
     "molecule": "cl-succinimide",
@@ -56,7 +56,7 @@
         "mass_number": 1
       }
     ],
-    "rotor": null
+    "rotors": []
   },
   "parameters": {
     "A": {

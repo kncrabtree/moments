@@ -1,11 +1,11 @@
-# schema: "rotmoments-result/1"
+# schema: "rotmoments-result/2"
 # version: "0+unknown"
 # molecule: "ocs"
 # input_file: "ocs.xyz"
 # input_units: "angstrom"
 # isotopologue: "Parent"
 # atoms: [{"symbol": "C", "mass_number": 12}, {"symbol": "O", "mass_number": 16}, {"symbol": "S", "mass_number": 32}]
-# rotor: null
+# rotors: []
 key,value,unit,description
 A,inf,MHz,PAM rotational constant
 B,6003.866499556456,MHz,PAM rotational constant

@@ -1,8 +1,8 @@
 {
-  "schema": "rotmoments-batch/1",
+  "schema": "rotmoments-batch/2",
   "isotopologues": [
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -23,7 +23,7 @@
             "mass_number": 32
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -109,7 +109,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -130,7 +130,7 @@
             "mass_number": 32
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -216,7 +216,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -237,7 +237,7 @@
             "mass_number": 32
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -323,7 +323,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -344,7 +344,7 @@
             "mass_number": 32
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -430,7 +430,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -451,7 +451,7 @@
             "mass_number": 32
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -537,7 +537,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -558,7 +558,7 @@
             "mass_number": 32
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -644,7 +644,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -665,7 +665,7 @@
             "mass_number": 34
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -751,7 +751,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -772,7 +772,7 @@
             "mass_number": 34
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -858,7 +858,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -879,7 +879,7 @@
             "mass_number": 34
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -965,7 +965,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -986,7 +986,7 @@
             "mass_number": 34
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -1072,7 +1072,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -1093,7 +1093,7 @@
             "mass_number": 34
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -1179,7 +1179,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -1200,7 +1200,7 @@
             "mass_number": 34
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -1286,7 +1286,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -1307,7 +1307,7 @@
             "mass_number": 33
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -1393,7 +1393,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -1414,7 +1414,7 @@
             "mass_number": 33
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -1500,7 +1500,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -1521,7 +1521,7 @@
             "mass_number": 33
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -1607,7 +1607,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -1628,7 +1628,7 @@
             "mass_number": 33
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -1714,7 +1714,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -1735,7 +1735,7 @@
             "mass_number": 33
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -1821,7 +1821,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -1842,7 +1842,7 @@
             "mass_number": 33
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -1928,7 +1928,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -1949,7 +1949,7 @@
             "mass_number": 36
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -2035,7 +2035,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -2056,7 +2056,7 @@
             "mass_number": 36
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -2142,7 +2142,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -2163,7 +2163,7 @@
             "mass_number": 36
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
@@ -2249,7 +2249,7 @@
       }
     },
     {
-      "schema": "rotmoments-result/1",
+      "schema": "rotmoments-result/2",
       "metadata": {
         "version": "0+unknown",
         "molecule": "ocs",
@@ -2270,7 +2270,7 @@
             "mass_number": 36
           }
         ],
-        "rotor": null
+        "rotors": []
       },
       "parameters": {
         "A": {
