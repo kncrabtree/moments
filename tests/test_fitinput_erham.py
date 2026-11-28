@@ -215,6 +215,31 @@ def test_isotopologue_breaks_the_equivalence():
     assert first.split('\n')[0].endswith(', Parent') and 'C1-13' in second.split('\n')[0]
 
 
+def unequal_kinetics(factor):
+    """The DMSE record with I_alpha of top 2 scaled: rho relation intact, kinetics not."""
+    rec = rm.to_record(dmse())
+    rec.values['rotor2.I_alpha'] *= factor
+    return rec
+
+
+def test_equivalence_needs_equal_i_alpha():
+    assert rm.erham_symmetry(unequal_kinetics(1 + 5e-5)) == (-2, -1, 'C2(b)')
+    rec = unequal_kinetics(1 + 2e-4)
+    assert rm.erham_symmetry(rec) == (-1, -1, None)
+    p = parse(rm.erham_block(rec))
+    assert (p['iscd'], p['nc'], len(p['tops'])) == (-1, -1, 2)
+    with pytest.raises(ValueError, match='iscd -2 needs two symmetry-equivalent tops'):
+        rm.erham_block(rec, iscd=-2)
+
+
+def test_equivalence_needs_equal_periodicity():
+    rel = rm.fitinput._erham_relations
+    r = np.array([1.0, 0.5, 0.0])
+    ops = rm.fitinput._ERHAM_OPS['C2(b)']
+    assert rel(r, np.array(ops) * r, [1.0, 1.0], [3, 3]) == ['C2(b)', 'sigma(bc)']
+    assert rel(r, np.array(ops) * r, [1.0, 1.0], [3, 2]) == []
+
+
 def test_ring_methyls_of_35dma_are_resolved_and_printed():
     res = dma()
     for tops in ((1, 2), (1, 3), (2, 3)):

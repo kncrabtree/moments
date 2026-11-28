@@ -646,11 +646,17 @@ def _erham_angles(rho, projected):
             float(np.degrees(np.arctan(u[2] / u[1]))))
 
 
-def _erham_relations(r1, r2):
+def _erham_relations(r1, r2, ialpha=None, ns=None):
     """The diagonal operations R of the principal axes with rho_2 = R rho_1 (angle within
-    ERHAM_EQUIV_TOL, |rho| within ERHAM_EQUIV_RHO_TOL), in _ERHAM_OPS order."""
+    ERHAM_EQUIV_TOL, |rho| within ERHAM_EQUIV_RHO_TOL), in _ERHAM_OPS order. ERHAM builds top 2
+    from top 1, so the relation also needs equal I_alpha (same relative tolerance) and equal N
+    when those are given."""
     n1, n2 = np.linalg.norm(r1), np.linalg.norm(r2)
     if abs(n1 - n2) > ERHAM_EQUIV_RHO_TOL * max(n1, n2):
+        return []
+    if ialpha is not None and abs(ialpha[0] - ialpha[1]) > ERHAM_EQUIV_RHO_TOL * max(ialpha):
+        return []
+    if ns is not None and ns[0] != ns[1]:
         return []
     return [k for k, d in _ERHAM_OPS.items()
             if np.degrees(np.arccos(np.clip(np.dot(np.array(d) * r1, r2) / (n1 * n2), -1, 1))) <= ERHAM_EQUIV_TOL]
@@ -679,16 +685,17 @@ def _erham_rhos(rec, sel):
     return rhos
 
 
-def _erham_resolve(rhos, iscd):
+def _erham_resolve(rhos, iscd, ialpha=None, ns=None):
     """(ISCD, NC, relation, projected): relation is the symmetry operation of the equivalent-top
-    case (None otherwise); projected is True when ISCD < 0 puts rho into the ab plane."""
+    case (None otherwise); projected is True when ISCD < 0 puts rho into the ab plane. ialpha and
+    ns (per top) enter the equivalence test as in _erham_relations."""
     planar_rho = all(_erham_tilt(r) <= ERHAM_PLANE_TOL for r in rhos)
     if len(rhos) == 1:
         code = (-1 if planar_rho else 1) if iscd == 'auto' else int(iscd)
         if code not in (-1, 1):
             raise ValueError(f'iscd {code} needs two tops; one top takes -1 or 1')
         return code, -1, None, code < 0
-    rel = _erham_relations(*rhos)
+    rel = _erham_relations(*rhos, ialpha, ns)
     if iscd == 'auto':
         for k in rel:
             code_nc = _ERHAM_EQUIV.get((k, planar_rho))
@@ -707,14 +714,23 @@ def _erham_resolve(rhos, iscd):
                      f'selected tops are related by {"/".join(rel) if rel else "none of the principal-axis operations"}')
 
 
-def erham_symmetry(obj, tops=None):
+def _erham_kinetics(rec, sel, periodicity):
+    """(I_alpha, N) of the two selected tops for the equivalence test; (None, None) for one top."""
+    if len(sel) != 2:
+        return None, None
+    return [rec.values[_prefix(k) + 'I_alpha'] for k in sel], _erham_periodicity(rec, sel, periodicity)
+
+
+def erham_symmetry(obj, tops=None, periodicity=None):
     """(ISCD, NC, relation) that erham_block's iscd='auto' resolves to for the selected tops.
     relation is the principal-axis operation ('C2(a)', 'C2(b)', 'sigma(bc)' or 'sigma(ac)') that
     maps rho_1 onto rho_2 for symmetry-equivalent tops, which ERHAM builds from top 1 alone, and
-    None for one top and for non-equivalent tops. tops: as for erham_block. Raises ValueError as
-    erham_block does for the selection."""
+    None for one top and for non-equivalent tops. Equivalent tops have the rho relation, equal
+    I_alpha and equal N. tops, periodicity: as for erham_block. Raises ValueError as erham_block
+    does for the selection."""
     rec = _record(obj)
-    code, nc, rel, _ = _erham_resolve(_erham_rhos(rec, _erham_select(rec, tops)), 'auto')
+    sel = _erham_select(rec, tops)
+    code, nc, rel, _ = _erham_resolve(_erham_rhos(rec, sel), 'auto', *_erham_kinetics(rec, sel, periodicity))
     return code, nc, rel
 
 
@@ -734,7 +750,7 @@ def _erham_block(rec, tops, iscd, periodicity):
     abc = _rotational_constants(rec, 'ERHAM')
     ns = _erham_periodicity(rec, sel, periodicity)
     rhos = _erham_rhos(rec, sel)
-    code, nc, rel, projected = _erham_resolve(rhos, iscd)
+    code, nc, rel, projected = _erham_resolve(rhos, iscd, *_erham_kinetics(rec, sel, periodicity))
     tilt = [_erham_tilt(r) for r in rhos]
     ivalp = 0 if code < 0 else 1
     two = len(sel) == 2
