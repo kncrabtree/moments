@@ -51,3 +51,9 @@ do
     done
 done
 
+
+# vector figures with an oblique view (no data files)
+echo "Running examples/acetaldehyde vector figures"
+cd examples/acetaldehyde
+moments acetaldehyde.xyz -r 1,4,5,6 -q -d --oblique --plot-format pdf -p acetaldehyde-vector
+cd $based

@@ -14,6 +14,8 @@ from .results import compute, moments_calc
 from .selection import SelectionError, atom_label, resolve_atoms, resolve_isotope_sets, resolve_isotopes, uses_labels
 from .tidy import REPRESENTATIONS, batch_table, isotopologue_label, output_paths, to_json, write_csv
 from .elements import Atom, IsotopeWarning
+from .plot import FORMATS, split_plot_name
+from .render import DEFAULT_OVERLAYS, LABEL_MODES, LAYOUTS, PRESETS, parse_overlays
 
 
 def close_figures(figs):
@@ -88,7 +90,7 @@ def main(argv=None):
     opt_group.add_argument('--input-format',dest='input_format',default='auto',choices=INPUT_FORMATS,help='Input file format. Default auto: from the file extension, else from the contents. cclib (never chosen automatically) reads the outputs of programs without a native reader and needs the optional cclib package')
     opt_group.add_argument('--one-based',dest='one_based',action='store_true',help='Atom numbers in -r, -i, -m, -e and -c (bare or in labels such as C5) and --frame count from 1 instead of 0. Output keys stay 0-based. --xiam-tops is unaffected: it holds rotor numbers')
     opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files')
-    opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Generate 3D plots instead of 2D. WARNING: 3D plotting is very slow!')
+    opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Tilt every plot panel (azimuth -15, elevation 20 degrees) instead of the exact plane views. The panels are written as separate files {base}-ab, -ac and -bc unless --plot-layout says otherwise')
     opt_group.add_argument('-s','--no-plots',dest='noplots',action='store_true',help='Do not generate atomic coordinate plots')
     opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not write data files (csv, json)')
     opt_group.add_argument('-f','--format',dest='formats',default='csv,json',help='Comma-separated data file formats to write: csv, json, or csv,json (default)')
@@ -96,7 +98,16 @@ def main(argv=None):
     opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,action='append',help='Atoms of the rotor, as numbers, element labels, or inclusive ranges of either; atoms are indexed from 0 (--one-based: from 1). Example: -r 0,2,3,4 or -r C0,H2-H4 (a label such as H2 asserts that atom 2 is hydrogen; a label range asserts every atom in it). First atom must be the rotor atom closest to the rest of the molecular frame. Repeat the option for several rotors, e.g. -r 1,2,3,4 -r 5,6,7,8 (rotor n is the nth -r); the rotors must not share atoms, and the torsional coupling between them is reported.')
     opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',action='append',default=None,choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): principal for rotors with 4 or more atoms, com-frame otherwise. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: unique principal axis of the rotor atoms through their center of mass (symmetric tops; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported. Give the option once to use one definition for every rotor, or once per rotor, in the order of the -r options (e.g. -ra principal -ra bond); any other count is an error. Default: auto.')
     opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of the csv output file; the json file is written beside it (.csv replaced by .json, .json appended, or the name itself if it ends in .json). If not specified, will use {input_filebase}-moments.csv')
-    opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordindate plots. If not specified, will use {input_filebase}-ab.png, etc')
+    opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordinate plots. If not specified, will use {input_filebase}-planes.png, etc. A trailing .png, .pdf or .svg is stripped and sets the format (unless --plot-format is given)')
+    plot_group = parser.add_argument_group('Plot options','Appearance of the plots (not allowed with -s).')
+    plot_group.add_argument('--plot-format',dest='plot_format',metavar='LIST',help='Comma-separated plot file formats: png, pdf, svg. Default: png')
+    plot_group.add_argument('--dpi',dest='dpi',type=int,help='Resolution of PNG plots. Default: 300')
+    plot_group.add_argument('--transparent',dest='transparent',action='store_true',help='Transparent plot background')
+    plot_group.add_argument('--plot-preset',dest='plot_preset',choices=list(PRESETS),help='Figure width and font sizes: single (3.37 in), double (7 in) or screen (11 in). Default: double')
+    plot_group.add_argument('--plot-layout',dest='plot_layout',choices=list(LAYOUTS),help='row: the ab, ac and bc panels in one figure, written to {base}-planes (default); grid: third-angle arrangement with the oblique view in the fourth cell; separate: {base}-ab, {base}-ac and {base}-bc')
+    plot_group.add_argument('--oblique',dest='oblique',nargs='?',const='auto',metavar='AZ,EL',help='Also write an oblique view to {base}-oblique. Without a value, the view with the least overlap; AZ,EL (degrees) turns the ab view; write a negative azimuth as --oblique=-30,25')
+    plot_group.add_argument('--plot-labels',dest='plot_labels',choices=list(LABEL_MODES),help='Atom labels: auto (crowded labels dropped, every atom labeled in at least one panel; default), all, inside (on the ball) or none')
+    plot_group.add_argument('--plot-overlays',dest='plot_overlays',metavar='LIST',help='Comma-separated overlays from principal, axis, rho, com (rotor center of mass) and angles (line angles in the legend), or none. Default: principal,axis,rho')
     opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of the csv output file for a batch calculation; the json file is written beside it. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
     opt_group.add_argument('-bf','--batch-folder',dest='boutfolder',help='If provided, output files for each individual calculation in a batch will be generated and stored in the indidated folder. The folder will be created if it does not exist')
 
@@ -170,6 +181,43 @@ def main(argv=None):
             parser.error(f'--erham-tops is required with more than two -r (N = {nr})')
         if args.erham_n is not None and args.erham_n < 1:
             parser.error('--erham-n must be a positive integer')
+
+    #plot options are checked before any calculation
+    plot_given = [n for n in ('plot_format','dpi','plot_preset','plot_layout','oblique','plot_labels','plot_overlays')
+                  if getattr(args,n) is not None]
+    if args.transparent:
+        plot_given.append('transparent')
+    if args.noplots and plot_given:
+        parser.error('plot options are not allowed with -s: '+', '.join('--'+n.replace('_','-') for n in plot_given))
+    plotfile,ext_format = split_plot_name(args.plotfile) if args.plotfile else (None,None)
+    if args.plot_format is not None:
+        plot_formats = tuple(x.strip() for x in args.plot_format.split(','))
+        bad = [x for x in plot_formats if x not in FORMATS]
+        if bad:
+            parser.error(f'--plot-format: unknown format {bad[0]!r}; choose from {", ".join(FORMATS)}')
+    else:
+        plot_formats = (ext_format or 'png',)
+    oblique = False
+    if args.oblique == 'auto':
+        oblique = True
+    elif args.oblique is not None:
+        try:
+            oblique = tuple(float(x) for x in args.oblique.split(','))
+            if len(oblique) != 2:
+                raise ValueError
+        except ValueError:
+            parser.error(f'--oblique: expected AZ,EL in degrees, not {args.oblique!r}')
+    if args.dpi is not None and args.dpi < 1:
+        parser.error('--dpi must be a positive integer')
+    try:
+        plot_overlays = parse_overlays(args.plot_overlays) if args.plot_overlays is not None else DEFAULT_OVERLAYS
+    except ValueError as e:
+        parser.error(f'--plot-overlays: {e}')
+    plot_kw = dict(plot3d=args.plot3d,plotfile=plotfile,plot_layout=args.plot_layout,plot_oblique=oblique,
+                   plot_formats=plot_formats,plot_preset=args.plot_preset or 'double',
+                   plot_labels=args.plot_labels or 'auto',plot_overlays=plot_overlays,
+                   plot_index_base=int(bool(args.one_based)),plot_dpi=args.dpi or 300,
+                   plot_transparent=args.transparent)
 
     frame = args.frame
     if args.one_based and frame is not None and frame >= 0:
@@ -312,10 +360,9 @@ def main(argv=None):
                      nooutfile=args.nocsv,
                      formats=formats,
                      quiet=args.quiet,
-                     plot3d=args.plot3d,
                      noplots=args.noplots,
-                     plotfile=args.plotfile,
-                     molname=args.molname)
+                     molname=args.molname,
+                     **plot_kw)
         close_figures(figs)
 
         if want_xiam:
@@ -363,14 +410,14 @@ def main(argv=None):
                 ofbase = str(p / args.outfile)
             else:
                 ofbase = str(p / basename)
-            if args.plotfile:
-                pfbase = str(p / args.plotfile)
+            if plotfile:
+                pfbase = str(p / plotfile)
             else:
                 pfbase = str(p / basename)
 
         # numbered per-calculation names: {base}1.csv, {base}1-ab.png, ...
         ofname = Path(ofbase).stem if args.outfile else basename
-        pfname = Path(pfbase).stem if args.plotfile else basename
+        pfname = Path(pfbase).stem if plotfile else basename
         of = str(p / f'{ofname}1.csv') if ofbase else None
         pf = str(p / f'{pfname}1') if pfbase else None
 
@@ -381,11 +428,10 @@ def main(argv=None):
                      outfile=of,
                      quiet=True,
                      noplots=noplots,
-                     plot3d=args.plot3d,
                      nooutfile = nocsv,
                      formats=formats,
-                     plotfile=pf,
-                     molname=args.molname)
+                     molname=args.molname,
+                     **{**plot_kw,'plotfile':pf})
         out_dfs = [df]
         close_figures(figs)
         for n,i in enumerate(isotopes):
@@ -398,11 +444,10 @@ def main(argv=None):
                      outfile=of,
                      quiet=True,
                      noplots=noplots,
-                     plot3d=args.plot3d,
                      nooutfile = nocsv,
                      formats=formats,
-                     plotfile=pf,
-                     molname=args.molname)
+                     molname=args.molname,
+                     **{**plot_kw,'plotfile':pf})
             out_dfs.append(df)
             close_figures(figs)
 
