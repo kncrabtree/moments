@@ -4,7 +4,7 @@ import sys
 import warnings
 from pathlib import Path
 
-from .fitinput import KINETICS, xiam_block, xiam_blocks, xiam_representation
+from .fitinput import BELGI_C1_FRAMES, BELGI_CS_TOL, KINETICS, belgi_block, belgi_blocks, xiam_block, xiam_blocks, xiam_representation
 from .geometry import INPUT_FORMATS, GeometryError, GeometryWarning, read_geometry
 from .isotopologues import batch_isotopes
 from .report import print_batch_table
@@ -81,6 +81,13 @@ def main(argv=None):
     xiam_group.add_argument('--xiam-kinetics',dest='xiam_kinetics',default='model',choices=KINETICS,help="model (default): write F0_1, delta_1 and epsil_1 and let XIAM derive F, rho, beta and gamma with its symmetric-top model. exact: write the exact F_1, rho_1, beta_1 and gamma_1 instead")
     xiam_group.add_argument('--xiam-tops',dest='xiam_tops',metavar='I,J',type=xiam_tops,help='For three or more rotors, the pair of rotors (rotor numbers, always counted from 1 whatever --one-based says, in the order given to -r) written as top 1 and top 2 of the XIAM block; the other rotors are frozen')
 
+    belgi_group = parser.add_argument_group('BELGI parameter block','Write the BELGI &CSTE parameter lines (OA B C DAB RHORHO F, and DACI DBCI for BELGI-C1) in cm-1 for one rotor. Needs -r.')
+    belgi_group.add_argument('--belgi',dest='belgi',action='store_true',help='Write the BELGI parameter block to {input_filebase}-belgi.txt, or for a batch to the batch output name with -belgi.txt in place of .csv (default {input_filebase}-all-belgi.txt). With --batch-folder, each calculation also gets {base}N-belgi.txt. Nothing is written unless this option or --belgi-out is given')
+    belgi_group.add_argument('--belgi-out',dest='belgi_out',metavar='PATH',help='Write the BELGI parameter block to PATH instead of the default path; "-" prints it to stdout. Implies --belgi')
+    belgi_group.add_argument('--belgi-variant',dest='belgi_variant',default='auto',choices=['auto','cs','c1'],help=f'BELGI-Cs or BELGI-C1 block. auto (default): C1 when the D_ac or D_bc that BELGI-Cs cannot represent exceeds {BELGI_CS_TOL} MHz, decided separately for each isotopologue')
+    belgi_group.add_argument('--belgi-rotor',dest='belgi_rotor',metavar='N',type=int,help='The rotor (rotor number, always counted from 1 whatever --one-based says, in the order given to -r) the block covers; the other rotors are frozen. Required with two or more -r')
+    belgi_group.add_argument('--belgi-c1-frame',dest='belgi_c1_frame',default='minimal',choices=BELGI_C1_FRAMES,help='Frame of a C1 block. minimal (default): the RAM frame, writing DAB, DACI and DBCI; reduced: also rotated about a so that DBCI is zero')
+
     isogroup = parser.add_mutually_exclusive_group()
     isogroup.add_argument('-i','--isotopes',dest='isotopes',help='Use nonstandard isotopes. Specify as list of atoms-massnumber (example: -i 0-18,1-2,2-2,3-13 for ^18O,D,D,^13C, if those are the first 4 atoms in the file). Atoms may be labels or ranges, split from the mass number at the last dash: -i O0-18,H1-H2-2 or -i 1-2-2. Alternatively, add the mass number to the end of the respective line in the input file. Isotopes specified on the command line will supersede those specified in the input file. An atom may only appear once (if the same atom is indicated multiple times, only the last entry will be used).')
     isogroup.add_argument('-t','--threshold-subs',type=float,dest='thresholdsubs',help='Perform calculation for parent and every isotopologue whose natural abundance is above the indicated threshold. The threshold may be entered in either floating point or scientific notation. Note that the fractional abundance calculation is for the whole molecule, not the individual nucleus. For instance, for a hydrocarbon, a threshold of 0.01 will include all single-13C substitutions, while for a Cl-containing molecule it would not include any 13-C substitutions owing to the abundances of the two primary Cl isotopes. This mode implies --no-csv and --no-plots; to override this behavior, provide the --batch-folder option, and the results from each calculation will be stored there. A single csv output file will be generated (see --batch-outfile).')
@@ -107,6 +114,16 @@ def main(argv=None):
         nr = 0 if args.rotor_atoms is None else len(args.rotor_atoms)
         if nr < 2 or args.xiam_tops[0] == args.xiam_tops[1] or not all(1 <= t <= nr for t in args.xiam_tops):
             parser.error(f'--xiam-tops must name two different rotors from 1 to {nr} (N = number of -r options)')
+
+    want_belgi = args.belgi or args.belgi_out is not None
+    if want_belgi:
+        nr = 0 if args.rotor_atoms is None else len(args.rotor_atoms)
+        if nr == 0:
+            parser.error('--belgi needs a rotor: give -r')
+        if args.belgi_rotor is None and nr > 1:
+            parser.error(f'--belgi-rotor is required with two or more -r (N = {nr})')
+        if args.belgi_rotor is not None and not 1 <= args.belgi_rotor <= nr:
+            parser.error(f'--belgi-rotor must be a rotor from 1 to {nr} (N = number of -r options)')
 
     frame = args.frame
     if args.one_based and frame is not None and frame >= 0:
@@ -137,7 +154,7 @@ def main(argv=None):
         except ValueError as e:
             parser.error(str(e))
 
-    def emit_xiam(text,path):
+    def emit_text(text,path):
         """Print the block (path '-') or write it to path."""
         if path == '-':
             print(text,end='')
@@ -237,9 +254,15 @@ def main(argv=None):
 
         if want_xiam:
             path = args.xiam_out or str(Path(args.filename).with_suffix(''))+'-xiam.txt'
-            emit_xiam(xiam_block(df,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
+            emit_text(xiam_block(df,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
             if path != '-' and not args.quiet:
                 print(f'XIAM block written to {path}')
+
+        if want_belgi:
+            path = args.belgi_out or str(Path(args.filename).with_suffix(''))+'-belgi.txt'
+            emit_text(belgi_block(df,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),path)
+            if path != '-' and not args.quiet:
+                print(f'BELGI block written to {path}')
 
     else:
         #generate a list of isotopes, perform calculation for each; collecting output.
@@ -325,13 +348,22 @@ def main(argv=None):
 
         if want_xiam:
             path = args.xiam_out or str(Path(boutfile).with_suffix(''))+'-xiam.txt'
-            emit_xiam(xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
+            emit_text(xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
             if path != '-' and not args.quiet:
                 print(f'XIAM blocks written to {path}')
             if ofbase:
                 rep = xiam_representation(out_dfs[0],args.xiam_kinetics,args.xiam_tops) if args.xiam_rep == 'auto' else args.xiam_rep
                 for n,d in enumerate(out_dfs):
-                    emit_xiam(xiam_block(d,rep,args.xiam_kinetics,args.xiam_tops),str(p / f'{ofname}{n+1}-xiam.txt'))
+                    emit_text(xiam_block(d,rep,args.xiam_kinetics,args.xiam_tops),str(p / f'{ofname}{n+1}-xiam.txt'))
+
+        if want_belgi:
+            path = args.belgi_out or str(Path(boutfile).with_suffix(''))+'-belgi.txt'
+            emit_text(belgi_blocks(out_dfs,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),path)
+            if path != '-' and not args.quiet:
+                print(f'BELGI blocks written to {path}')
+            if ofbase:
+                for n,d in enumerate(out_dfs):
+                    emit_text(belgi_block(d,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),str(p / f'{ofname}{n+1}-belgi.txt'))
 
 
 if __name__ == '__main__':
