@@ -1,0 +1,13 @@
+[Molden Format]
+[Title]
+ Molden file created by orca_2mkl for BaseName=hi
+[Atoms] AU
+I    1  53          0.0000000000         0.0000000000         0.0000000000
+H    2   1          0.0000000000         0.0000000000         3.0424590756
+[Pseudo]
+I    1  25
+[GTO]
+[5D]
+[7F]
+[9G]
+[MO]

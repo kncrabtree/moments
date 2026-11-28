@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Trim a quantum-chemistry output to an anonymous fixture.
 
-Usage: trim.py SRC DST --format {orca,cfour} [--blocks I,J,...]
+Usage: trim.py SRC DST --format {orca,cfour,molden} [--blocks I,J,...]
 
 The output holds only allowlisted lines, so nothing else of the source (paths,
 host names, user names, job settings) survives:
@@ -21,6 +21,10 @@ For `--format cfour` the output holds:
 - the `Summary of Optimization Cycle`, `Convergence criterion satisfied`,
   `@GEOPT-F`, `Job has terminated with error flag` and `The final electronic
   energy is` lines.
+
+For `--format molden` the output holds every `[Section]` header line and the
+rows of `[Title]`, `[Atoms]`, `[FR-COORD]` and `[Pseudo]` only; `--blocks` is
+not accepted.
 
 `--blocks` keeps only the geometry blocks (CFOUR: QCOMP tables) at the given
 Python-style indices (negative counts from the end); the default keeps every
@@ -132,6 +136,23 @@ def trim_cfour(lines, blocks=None):
     return [lines[i].rstrip() for i in sorted(keep)]
 
 
+MOLDEN_ROWS = ('[TITLE]', '[ATOMS]', '[FR-COORD]', '[PSEUDO]')
+
+
+def trim_molden(lines, blocks=None):
+    if blocks is not None:
+        raise SystemExit('--blocks does not apply to molden')
+    out, on = [], False
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith('[') and ']' in s:
+            on = s[:s.index(']') + 1].upper() in MOLDEN_ROWS
+            out.append(ln.rstrip())
+        elif on and s:
+            out.append(ln.rstrip())
+    return out
+
+
 def check_clean(lines):
     text = '\n'.join(lines)
     bad = [w for w in FORBIDDEN + (getpass.getuser(), socket.gethostname()) if w and w in text]
@@ -141,7 +162,7 @@ def check_clean(lines):
         raise SystemExit(f'trimmed output still contains: {", ".join(bad)}')
 
 
-FORMATS = {'orca': trim_orca, 'cfour': trim_cfour}
+FORMATS = {'orca': trim_orca, 'cfour': trim_cfour, 'molden': trim_molden}
 
 
 def main(argv=None):

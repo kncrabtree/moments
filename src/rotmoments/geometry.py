@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from .elements import Atom, elements, is_dummy_token, is_ghost_token, parse_atom_token
+from .inertia import bohr as _bohr_m
 
 INPUT_FORMATS = ('auto', 'xyz', 'orca', 'gaussian', 'fchk', 'cfour', 'molden')
 UNITS = ('angstrom', 'bohr')
@@ -463,7 +464,7 @@ def _read_orca_frames(path, units='angstrom', one_based=False):
 _CFOUR_QCOMP = 'Coordinates used in calculation (QCOMP)'
 _CFOUR_MASS_HEADER = ['Line', 'Symbol', 'AtNr', 'At.', 'Mass']
 _CFOUR_DONE = 'Convergence criterion satisfied.  Optimization completed.'
-_CFOUR_GHOST_MIN = 998
+_GHOST_Z_MIN = 998
 _ISOTOPE_MASS_TOL = 1e-3
 
 
@@ -485,7 +486,7 @@ def _cfour_frame(rows, path):
         except ValueError:
             raise GeometryError(f"expected 'symbol atomic-number x y z', got {row.strip()!r}",
                                 path, ln) from None
-        if z == 0 or z >= _CFOUR_GHOST_MIN:
+        if z == 0 or z >= _GHOST_Z_MIN:
             dropped.append((idx, t[0]))
             continue
         try:
@@ -532,7 +533,7 @@ def _cfour_stated_isotopes(masses, symbols, zs_rows):
     ghosts included, and is ignored if it describes another molecule."""
     if masses is None or [z for z, _ in masses] != zs_rows:
         return []
-    real = [m for z, m in masses if 0 < z < _CFOUR_GHOST_MIN]
+    real = [m for z, m in masses if 0 < z < _GHOST_Z_MIN]
     stated = []
     for k, (sym, mass) in enumerate(zip(symbols, real)):
         mn = _nearest_isotope(sym, mass)
@@ -598,8 +599,144 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
     return out
 
 
+_MOLDEN_DUMMY = frozenset({'x', 'xx'})
+_MOLDEN_GHOST = frozenset({'bq', 'gh', 'gx'})
+_BOHR_ANGSTROM = _bohr_m * 1e10
+
+
+def _molden_sections(lines):
+    """[(NAME, argument, [(line number, line)])] for each `[Name] argument` section."""
+    out = []
+    for i, ln in enumerate(lines):
+        s = ln.strip()
+        if s.startswith('['):
+            close = s.find(']')
+            if close > 0:
+                out.append((s[1:close].upper(), s[close + 1:].strip(), []))
+                continue
+        if out and s:
+            out[-1][2].append((i + 1, ln))
+    return out
+
+
+def _label_prefix(label):
+    n = 0
+    while n < len(label) and label[n].isascii() and label[n].isalpha():
+        n += 1
+    return label[:n]
+
+
+def _molden_atom(label, z, path, lineno):
+    """('dummy' | 'ghost', None) or ('atom', element symbol) for one Molden row.
+
+    `z` is the atomic number column, None where the section has none. The label
+    may only decorate the element (C1, Cl12); a label naming a different element
+    than Z is a GeometryError, never a real atom of the wrong kind.
+    """
+    prefix = _label_prefix(label)
+    low = prefix.lower()
+    if low in _MOLDEN_DUMMY or z == 0:
+        return 'dummy', None
+    if low in _MOLDEN_GHOST or (z is not None and z >= _GHOST_Z_MIN):
+        return 'ghost', None
+    try:
+        by_label = parse_atom_token(prefix)[0] if prefix else None
+    except ValueError:
+        by_label = None
+    if z is None:
+        if by_label is None:
+            raise GeometryError(f'unknown atom label {label!r}', path, lineno)
+        return 'atom', by_label
+    try:
+        sym = parse_atom_token(str(z))[0]
+    except ValueError as e:
+        raise GeometryError(str(e), path, lineno) from e
+    if by_label is not None and by_label != sym:
+        raise GeometryError(f'label {label!r} names {by_label} but the atomic number is {z} '
+                            f'({sym}); an unknown ghost convention or a mislabeled file', path,
+                            lineno)
+    return 'atom', sym
+
+
+def _molden_table(rows, path, with_z):
+    """(symbols, coords, dropped) of the rows of [Atoms] (`label n Z x y z`) or
+    [FR-COORD] (`label x y z`)."""
+    width = 6 if with_z else 4
+    syms, xyz, dropped = [], [], []
+    for idx, (ln, row) in enumerate(rows):
+        t = row.split()
+        try:
+            if len(t) != width:
+                raise ValueError
+            z = int(t[2]) if with_z else None
+            x = [float(v) for v in t[-3:]]
+        except ValueError:
+            shape = 'label n Z x y z' if with_z else 'label x y z'
+            raise GeometryError(f'expected {shape!r}, got {row.strip()!r}', path, ln) from None
+        kind, sym = _molden_atom(t[0], z, path, ln)
+        if kind != 'atom':
+            dropped.append((idx, t[0]))
+            continue
+        syms.append(sym)
+        xyz.append(x)
+    return tuple(syms), np.asarray(xyz, dtype=np.float64).reshape(-1, 3), tuple(dropped)
+
+
+def _read_molden_frames(path, units='angstrom', one_based=False):
+    """The [Atoms] geometry of a Molden file and, when present, its [FR-COORD] one.
+
+    [Atoms] is frame 0, in the unit its header gives; [FR-COORD] (bohr) is frame
+    1, the default. CFOUR's VIB=FINDIF leaves the last displaced geometry in
+    [Atoms] and the reference in [FR-COORD]. Everything but these two sections
+    is ignored, and there are no isotopes in a Molden file.
+    """
+    try:
+        with open(path, 'r', errors='replace') as f:
+            lines = f.read().splitlines()
+    except OSError as e:
+        raise GeometryError(f'cannot read file ({e.strerror})', path) from e
+    sections = _molden_sections(lines)
+    names = [s[0] for s in sections]
+    if 'GEOMETRIES' in names:
+        raise GeometryError('Molden [GEOMETRIES] trajectories are not supported', path)
+    if names.count('ATOMS') != 1:
+        raise GeometryError(f'expected exactly one [Atoms] section, found {names.count("ATOMS")}',
+                            path)
+    if names.count('FR-COORD') > 1:
+        raise GeometryError('more than one [FR-COORD] section', path)
+    _, arg, rows = sections[names.index('ATOMS')]
+    unit = arg.strip('()').strip().casefold()
+    if unit not in ('au', 'angs', 'angstrom'):
+        raise GeometryError(f"[Atoms] unit {arg!r} is not 'AU' or 'Angs'", path)
+    tables = [(*_molden_table(rows, path, True), 'bohr' if unit == 'au' else 'angstrom')]
+    if not tables[0][0]:
+        raise GeometryError('no atoms in [Atoms]', path)
+    if 'FR-COORD' in names:
+        _, _, fr_rows = sections[names.index('FR-COORD')]
+        fr = _molden_table(fr_rows, path, False)
+        if fr[0] != tables[0][0]:
+            raise GeometryError(f'[FR-COORD] holds {len(fr[0])} atoms ({" ".join(fr[0])}) but '
+                                f'[Atoms] holds {len(tables[0][0])} ({" ".join(tables[0][0])})',
+                                path)
+        tables.append((*fr, 'bohr'))
+        scale = [_BOHR_ANGSTROM if t[3] == 'bohr' else 1.0 for t in tables]
+        d = np.abs(tables[0][1] * scale[0] - tables[1][1] * scale[1]).max()
+        if d > _CONVERGED_TOL:
+            warnings.warn(GeometryWarning(
+                f'{path}: the [Atoms] geometry differs from the [FR-COORD] (vibrational '
+                f'reference) geometry by {d:.2g} A; CFOUR VIB=FINDIF leaves the last displaced '
+                'geometry in [Atoms]; using [FR-COORD] by default'), stacklevel=3)
+    stem = Path(path).stem
+    out = []
+    for k, (syms, coords, dropped, u) in enumerate(tables):
+        coords.flags.writeable = False
+        out.append(Geometry(syms, (None,) * len(syms), coords, u, stem, str(path), 'molden', k,
+                            len(tables), dropped))
+    return out
+
+
 READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames,
-           'cfour': _read_cfour_frames}
+           'cfour': _read_cfour_frames, 'molden': _read_molden_frames}
 # Program-output formats and the program named in messages about their numbering.
 PROGRAM_FORMATS = {'orca': 'ORCA', 'cfour': 'CFOUR', 'molden': "the Molden file",
                    'gaussian': 'Gaussian', 'fchk': 'Gaussian'}
