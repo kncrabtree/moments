@@ -21,6 +21,7 @@ CF_JMOL = INPUTS / 'cfour-acetaldehyde.jmolplot'
 CF_GHOST = INPUTS / 'cfour-ghost.molden'
 CF_GHOST_OUT = INPUTS / 'cfour-ghost.out'
 FINDIF = INPUTS / 'cfour-findif.molden'
+NH3_FINDIF = INPUTS / 'cfour-nh3-findif.molden'
 EXACT = INPUTS / 'cfour-exact.molden'
 ORCA_GHOST = INPUTS / 'orca-ghost.molden'
 ORCA_GHOST_OUT = INPUTS / 'orca-ghost.out'
@@ -84,16 +85,48 @@ def test_cfour_ghost_is_dropped_from_molden():
 
 def test_findif_molden_defaults_to_the_reference_geometry():
     frames, msgs = caught(read_frames, FINDIF)
-    assert len(frames) == 2 and len(msgs) == 1
-    assert '[Atoms] geometry differs from the [FR-COORD]' in msgs[0]
+    assert len(frames) == 2 and msgs == []
     g, msgs = caught(read_geometry, FINDIF)
     assert g.frame == 1 and len(msgs) == 1
+    assert 'interatomic distances differ by up to 0.00015 A' in msgs[0]
+    assert 'CFOUR VIB=FINDIF' in msgs[0] and 'using [FR-COORD]' in msgs[0]
     assert read_geometry(FINDIF, frame=0).frame == 0
     exact, msgs = caught(read_frames, EXACT)
     assert msgs == [] and np.array_equal(exact[0].coords, exact[1].coords)
     assert np.allclose(g.coords, exact[0].coords, rtol=0, atol=1e-9)
     # The displaced [Atoms] geometry is not planar.
     assert abs(frames[0].coords[0, 2]) > 1e-5 and frames[1].coords[0, 2] == 0.0
+
+
+def test_findif_molden_in_another_orientation_warns_with_the_invariant_difference():
+    frames = read_frames(NH3_FINDIF)
+    # The two sections hold the molecule in different orientations, so a
+    # coordinate comparison would see bohr-sized differences.
+    assert np.abs(frames[0].coords - frames[1].coords).max() > 1.0
+    g, msgs = caught(read_geometry, NH3_FINDIF)
+    assert g.frame == 1 and len(msgs) == 1 and 'up to 0.00016 A' in msgs[0]
+    assert caught(read_geometry, NH3_FINDIF, frame=0)[1] == []
+
+
+def test_unit_error_between_atoms_and_fr_coord_raises_unless_a_frame_is_chosen(tmp_path):
+    body = ('[Atoms] Angs\nO 1 8 0 0 0\nH 2 1 0 0 1\nH 3 1 0 1 0\n'
+            '[FR-COORD]\nO 0 0 0\nH 0 0 1\nH 0 1 0\n')
+    p = molden(tmp_path, body)
+    with pytest.raises(GeometryError, match=r'differ by up to 0\.67 A') as e:
+        read_geometry(p)
+    msg = str(e.value)
+    assert '--frame' in msg and 'frame 0 is [Atoms], frame 1 is [FR-COORD]' in msg
+    assert 'CFOUR' not in msg
+    with pytest.raises(GeometryError, match='frame 1 is .Atoms., frame 2 is .FR-COORD.'):
+        read_geometry(p, one_based=True)
+    assert read_geometry(p, frame=0).units == 'angstrom'
+    assert read_geometry(p, frame=1).units == 'bohr'
+    assert len(read_frames(p)) == 2
+    cfour = tmp_path / 'c.molden'
+    cfour.write_text('[Molden Format]\n[ATOMS] AU\nO 1 8 0 0 0\nH 2 1 0 0 1\nH 3 1 0 1 0\n'
+                     '[Molden Format]\n[FR-COORD]\nO 0 0 0\nH 0 0 2\nH 0 2 0\n')
+    with pytest.raises(GeometryError, match='CFOUR VIB=FINDIF leaves'):
+        read_geometry(cfour)
 
 
 def test_orca_ghost_and_dummy_labels_are_dropped():
@@ -182,9 +215,13 @@ def test_fr_coord_mismatch_raises(tmp_path):
 def test_fr_coord_applies_ghost_rules_and_its_difference_is_reported(tmp_path):
     body = ('[Atoms] AU\nO 1 8 0 0 0\nBq 2 1 3 3 3\nH 3 1 0 0 1\n'
             '[FR-COORD]\nO 0 0 0\nBq 3 3 3\nH 0 0 1.0001\n')
-    frames, msgs = caught(read_frames, molden(tmp_path, body))
-    assert len(msgs) == 1 and 'differs' in msgs[0]
+    p = molden(tmp_path, body)
+    frames, msgs = caught(read_frames, p)
     assert frames[1].symbols == ('O', 'H') and frames[1].dropped == ((1, 'Bq'),)
+    assert not any('geometries differ' in m for m in msgs)
+    _, msgs = caught(read_geometry, p)
+    diff = [m for m in msgs if 'geometries differ' in m]
+    assert len(diff) == 1 and 'up to 5.3e-05 A' in diff[0] and 'CFOUR' not in diff[0]
 
 
 def test_malformed_row_raises(tmp_path):

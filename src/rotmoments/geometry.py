@@ -610,6 +610,13 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
 _MOLDEN_DUMMY = frozenset({'x', 'xx'})
 _MOLDEN_GHOST = frozenset({'bq', 'gh', 'gx'})
 _BOHR_ANGSTROM = _bohr_m * 1e10
+# Molden [Atoms] and [FR-COORD] geometries whose interatomic distances differ
+# by at most _MOLDEN_AGREE_TOL (A) are one geometry to the print precision of
+# the coordinates. Beyond _MOLDEN_DISPLACED_TOL they are not a finite-difference
+# displacement of each other: CFOUR's steps move a distance by about 1e-4 A,
+# while a unit mix-up moves distances by tenths of an angstrom.
+_MOLDEN_AGREE_TOL = 1e-5
+_MOLDEN_DISPLACED_TOL = 1e-2
 
 
 def _molden_sections(lines):
@@ -701,7 +708,7 @@ def _read_molden_frames(path, units='angstrom', one_based=False):
     """The [Atoms] geometry of a Molden file and, when present, its [FR-COORD] one.
 
     [Atoms] is frame 0, in the unit its header gives; [FR-COORD] (bohr) is frame
-    1, the default. CFOUR's
+    1, the default (`read_geometry` checks the two against each other). CFOUR's
     VIB=FINDIF leaves the last displaced geometry in [Atoms] and the reference
     in [FR-COORD]; a CFOUR file without [FR-COORD] may hold a displaced
     geometry too, so it always warns. Everything but these two sections is
@@ -737,13 +744,6 @@ def _read_molden_frames(path, units='angstrom', one_based=False):
                                 f'[Atoms] holds {len(tables[0][0])} ({" ".join(tables[0][0])})',
                                 path)
         tables.append((*fr, 'bohr'))
-        scale = [_BOHR_ANGSTROM if t[3] == 'bohr' else 1.0 for t in tables]
-        d = np.abs(tables[0][1] * scale[0] - tables[1][1] * scale[1]).max()
-        if d > _CONVERGED_TOL:
-            warnings.warn(GeometryWarning(
-                f'{path}: the [Atoms] geometry differs from the [FR-COORD] (vibrational '
-                f'reference) geometry by {d:.2g} A; CFOUR VIB=FINDIF leaves the last displaced '
-                'geometry in [Atoms]; using [FR-COORD] by default'), stacklevel=3)
     elif cfour:
         warnings.warn(GeometryWarning(
             f'{path}: this CFOUR Molden file has no [FR-COORD] section and may hold a displaced '
@@ -758,6 +758,15 @@ def _read_molden_frames(path, units='angstrom', one_based=False):
     return out
 
 
+def _distance_difference(g1, g2):
+    """Largest difference, in angstrom, between the interatomic distances of two
+    frames of the same atoms: independent of orientation and unit."""
+    def distances(g):
+        xyz = g.coords * (_BOHR_ANGSTROM if g.units == 'bohr' else 1.0)
+        d = np.linalg.norm(xyz[:, None, :] - xyz[None, :, :], axis=-1)
+        return d[np.triu_indices(len(xyz), 1)]
+    a, b = distances(g1), distances(g2)
+    return float(np.abs(a - b).max()) if a.size else 0.0
 
 
 _GAUSS_ORIENT = re.compile(r'^\s*(Input|Standard|Z-Matrix) orientation:\s*$')
@@ -1016,6 +1025,24 @@ def _same_frame(g1, g2):
                                                     atol=_CONVERGED_TOL)
 
 
+def _check_molden_pair(path, frames, base):
+    """Compare a Molden file's [Atoms] and [FR-COORD] geometries before the default
+    frame is taken: a GeometryWarning when they differ, a GeometryError when
+    they differ by more than a finite-difference step."""
+    d = _distance_difference(frames[0], frames[1])
+    if d <= _MOLDEN_AGREE_TOL:
+        return
+    msg = (f'{path}: the [Atoms] and [FR-COORD] geometries differ; their interatomic '
+           f'distances differ by up to {d:.2g} A')
+    if frames[0].program == 'CFOUR':
+        msg += ' (CFOUR VIB=FINDIF leaves the last displaced geometry in [Atoms])'
+    if d > _MOLDEN_DISPLACED_TOL:
+        raise GeometryError(
+            f'{msg}; choose one with the frame argument (--frame on the command line): '
+            f'frame {base} is [Atoms], frame {base + 1} is [FR-COORD]')
+    warnings.warn(GeometryWarning(f'{msg}; using [FR-COORD] by default'), stacklevel=3)
+
+
 def read_geometry(path,input_format=None, frame=None, units='angstrom', one_based=False):
     """One frame of `path` as a Geometry.
 
@@ -1065,6 +1092,8 @@ def read_geometry(path,input_format=None, frame=None, units='angstrom', one_base
             f'{path}: ghost and dummy atoms removed from frame {k + base}: {listing}; atom '
             f"indices after them differ from {PROGRAM_FORMATS[geom.format]}'s numbering"),
             stacklevel=2)
+    if frame is None and geom.format == 'molden' and n == 2:
+        _check_molden_pair(path, frames, base)
     ref = geom.converged_frame
     if frame is None and ref is not None and ref != k and not _same_frame(geom, frames[ref]):
         warnings.warn(GeometryWarning(
