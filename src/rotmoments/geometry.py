@@ -317,6 +317,7 @@ def _orca_table(lines, header, path):
 
     Returns ([(line number, line)], complete); `complete` is False only when
     the file ends before the blank line. A missing rule is a GeometryError.
+    Footnote lines that start with `*` (`* core charge reduced due to ECP`) are not rows.
     """
     if header + 1 >= len(lines):
         return [], False
@@ -327,6 +328,8 @@ def _orca_table(lines, header, path):
     for i in range(header + 2, len(lines)):
         if not lines[i].strip():
             return rows, True
+        if lines[i].lstrip().startswith('*'):
+            continue
         rows.append((i + 1, lines[i]))
     return rows, False
 
@@ -368,7 +371,7 @@ def _orca_frame(lines, a, au_header, path):
             raise GeometryError(f'A.U. row {row_au.strip()!r} does not match atom {t[0]!r} '
                                 'of the ANGSTROEM block', path, ln_au)
         try:
-            za = float(t_au[2])
+            za = float(t_au[2].rstrip('*'))
             x = [float(v) for v in t[1:4]]
         except ValueError as e:
             raise GeometryError(f"expected 'symbol x y z', got {row.strip()!r}", path, ln) from e

@@ -304,3 +304,12 @@ def test_multi_frame_output_without_a_marker_warns_and_uses_the_last(tmp_path):
     assert msgs == []
     _, msgs = caught(read_geometry, p, one_based=True)
     assert 'last (frame 13)' in msgs[0]
+
+
+def test_ecp_footnote_is_not_an_atom_row():
+    # the A.U. table of an ECP run marks the reduced core charge with `25.0000*` and ends with a
+    # `* core charge reduced due to ECP` line
+    geom, warns = caught(read_geometry, INPUTS / 'orca-ecp.out')
+    assert geom.symbols == ('I', 'H')
+    assert geom.coords[1][2] == pytest.approx(1.61)
+    assert not warns

@@ -1,0 +1,20 @@
+                                 *****************
+                                 * O   R   C   A *
+                                 *****************
+                         Program Version 6.1.1  -  RELEASE   -
+---------------------------------
+CARTESIAN COORDINATES (ANGSTROEM)
+---------------------------------
+  I      0.000000    0.000000    0.000000
+  H      0.000000    0.000000    1.610000
+
+----------------------------
+CARTESIAN COORDINATES (A.U.)
+----------------------------
+  NO LB      ZA    FRAG     MASS         X           Y           Z
+   0 I    25.0000*   0   126.900    0.000000    0.000000    0.000000
+   1 H     1.0000    0     1.008    0.000000    0.000000    3.042459
+* core charge reduced due to ECP
+
+Rotational constants in MHz :             0.000000        194957.985254        194957.985254 
+                             ****ORCA TERMINATED NORMALLY****
