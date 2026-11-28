@@ -550,6 +550,9 @@ ERHAM_PLANE_TOL = 0.01
 #deg, and relative |rho|: two tops are symmetry-equivalent when rho_2 = R rho_1 within these
 ERHAM_EQUIV_TOL = 0.01
 ERHAM_EQUIV_RHO_TOL = 1e-4
+#deg, and relative |rho| and I_alpha: a pair this close to equivalent gets a header note when it is not
+ERHAM_NEAR_TOL = 1.0
+ERHAM_NEAR_REL = 1e-2
 #ISCD values erham_block can write; +-4 only when forced
 ERHAM_ISCD = (-4, -2, -1, 1, 2, 3, 4)
 #diagonal operations of the principal-axis frame, as the signs they give (a, b, c)
@@ -721,6 +724,25 @@ def _erham_kinetics(rec, sel, periodicity):
     return [rec.values[_prefix(k) + 'I_alpha'] for k in sel], _erham_periodicity(rec, sel, periodicity)
 
 
+def _erham_near_relation(rhos, ialpha, ns, planar):
+    """(relation, angle in deg) of the auto-eligible equivalent-top relation nearest to
+    rho_2 = R rho_1 when the pair is close to equivalent (angle within ERHAM_NEAR_TOL, |rho| and
+    I_alpha within ERHAM_NEAR_REL, equal N), else None."""
+    n1, n2 = np.linalg.norm(rhos[0]), np.linalg.norm(rhos[1])
+    if (abs(n1 - n2) > ERHAM_NEAR_REL * max(n1, n2) or ns[0] != ns[1]
+            or abs(ialpha[0] - ialpha[1]) > ERHAM_NEAR_REL * max(ialpha)):
+        return None
+    best = None
+    for k, d in _ERHAM_OPS.items():
+        code_nc = _ERHAM_EQUIV.get((k, planar))
+        if not code_nc or abs(code_nc[0]) == 4:
+            continue
+        ang = float(np.degrees(np.arccos(np.clip(np.dot(np.array(d) * rhos[0], rhos[1]) / (n1 * n2), -1, 1))))
+        if best is None or ang < best[1]:
+            best = (k, ang)
+    return best if best and best[1] <= ERHAM_NEAR_TOL else None
+
+
 def erham_symmetry(obj, tops=None, periodicity=None):
     """(ISCD, NC, relation) that erham_block's iscd='auto' resolves to for the selected tops.
     relation is the principal-axis operation ('C2(a)', 'C2(b)', 'sigma(bc)' or 'sigma(ac)') that
@@ -768,6 +790,16 @@ def _erham_block(rec, tops, iscd, periodicity):
         why = (f'non-equivalent tops; rho is {tilt[0]:.6f} and {tilt[1]:.6f} deg out of the ab plane; NC = -1 '
                'makes ERHAM use 180 - BETA2 for top 2')
     head.append(f'input 2 (line 2 of the deck): ISCD = {code}, NC = {nc}; {why}')
+    if two and not equivalent and iscd == 'auto':
+        near = _erham_near_relation(rhos, *_erham_kinetics(rec, sel, periodicity),
+                                    all(t <= ERHAM_PLANE_TOL for t in tilt))
+        if near:
+            if near[1] > ERHAM_EQUIV_TOL:
+                head.append(f'tops 1 and 2 are within {near[1]:.3g} deg of the {near[0]} relation; equivalent-top '
+                            f'ISCD needs {ERHAM_EQUIV_TOL} deg (symmetrize the structure to use it)')
+            else:
+                head.append(f'tops 1 and 2 follow the {near[0]} relation in direction, but |rho|, I_alpha or N '
+                            f'differ more than the {ERHAM_EQUIV_RHO_TOL} relative tolerance of equivalent-top ISCD')
     head.append(f'paste the data lines below as input 3{"a and 3b" if two and not equivalent else "a"} and the '
                 'A B C line of input 4; angles refer to the principal axes z = a, x = b, y = c')
     for n, k in enumerate(sel, 1):

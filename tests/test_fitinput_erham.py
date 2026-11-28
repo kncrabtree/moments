@@ -240,6 +240,37 @@ def test_equivalence_needs_equal_periodicity():
     assert rel(r, np.array(ops) * r, [1.0, 1.0], [3, 2]) == []
 
 
+def rotated_top_two(res, degrees):
+    """The record of res with rho of top 2 turned about c: |rho| and I_alpha stay equal."""
+    rec = rm.to_record(res)
+    t = np.radians(degrees)
+    ra, rb = rec.values['rotor2.rho_a'], rec.values['rotor2.rho_b']
+    rec.values['rotor2.rho_a'] = np.cos(t) * ra - np.sin(t) * rb
+    rec.values['rotor2.rho_b'] = np.sin(t) * ra + np.cos(t) * rb
+    return rec
+
+
+def test_near_symmetric_pair_names_the_relation():
+    rec = rotated_top_two(perox('peroxC2b'), 0.03)
+    assert rm.erham_symmetry(rec)[2] is None
+    text = rm.erham_block(rec)
+    note = [l for l in text.split('\n') if l.startswith('! tops 1 and 2 are within')]
+    assert len(note) == 1 and len(note[0]) <= rm.fitinput.HEADER_MAX
+    m = re.match(r'! tops 1 and 2 are within ([\d.]+) deg of the (C2\(b\)) relation; equivalent-top ISCD needs '
+                 r'0\.01 deg \(symmetrize the structure to use it\)$', note[0])
+    assert m and float(m[1]) == pytest.approx(0.03, rel=0.02)
+    #beyond 1 deg, or equivalent, or forced: no note
+    assert 'tops 1 and 2 are within' not in rm.erham_block(rotated_top_two(perox('peroxC2b'), 2.0))
+    assert 'tops 1 and 2 are within' not in rm.erham_block(perox('peroxC2b'))
+    assert 'tops 1 and 2 are within' not in rm.erham_block(rec, iscd=1)
+    assert 'tops 1 and 2 are' not in rm.erham_block(perox('peroxC1'))
+
+
+def test_pair_differing_only_in_i_alpha_gets_the_direction_note():
+    text = rm.erham_block(unequal_kinetics(1 + 2e-3))
+    assert any(l.startswith('! tops 1 and 2 follow the C2(b) relation in direction') for l in text.split('\n'))
+
+
 def test_ring_methyls_of_35dma_are_resolved_and_printed():
     res = dma()
     for tops in ((1, 2), (1, 3), (2, 3)):
