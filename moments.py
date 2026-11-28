@@ -114,8 +114,7 @@ def vec_align(vec1,vec2):
 
 
 def vec_angle(u,v):
-    """Angle between vectors u and v (rad). atan2 keeps full precision near
-    0 and pi, where arccos of the dot product does not."""
+    """Angle between vectors u and v (rad), accurate over the full range 0 to pi."""
     return np.arctan2(la.norm(np.cross(u,v)),np.dot(u,v))
 
 
