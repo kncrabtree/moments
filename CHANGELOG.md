@@ -26,7 +26,7 @@ Several of these fixes change output values. Rotational constants of every isoto
   - a rotor not joined to the frame by exactly one bond from its first atom, which excludes rings;
   - a first rotor atom that is not the one closest to the frame (an OH given as H,O gave F ≈ 80 GHz);
   - a degenerate rotor, with I_red/I_α below 1e-3.
-  - a linear group such as C≡N or C≡CH, which has no moment of inertia about its own axis (I_α below 1e-3 amu Å²).
+  - a linear or nearly linear group such as C≡N or C≡CH: every rotor atom within 0.15 Å of the rotor axis, or I_α below 1e-3 amu Å².
 - A pytest suite: property tests (invariance to rotation, translation and atom order, symmetric-top limits, textbook rotor kinetics) and golden regression tests against the examples and literature structures.
 
 ### Fixed
