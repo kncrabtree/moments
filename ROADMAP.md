@@ -4,7 +4,7 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 ## Order of work
 
-1. Fitting-program input files and multiple rotors (see Output and Internal rotors).
+1. Remaining fitting-program parameter blocks: BELGI, ERHAM and others (see Output).
 2. Input parsing.
 3. Rendering and figures.
 4. Documentation.
@@ -60,12 +60,12 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 - **Supplementary tables:** Markdown and LaTeX tables, with sensible significant figures per unit.
 - **Unit options:** an output option that rescales the MHz keys to cm⁻¹ on write.
-- **Fitting-program parameter blocks** (the parameter section only, never a complete input file): BELGI `&CSTE`, then ERHAM; also SPFIT/SPCAT `.par` stubs and PGOPHER and RAM36 starting values. Two-top XIAM blocks follow multi-rotor support. Program conventions follow Kisiel's PROSPE (http://info.ifpan.edu.pl/~kisiel/prospe.htm); validate BELGI output against PROSPE's `abc.for` and the BELGI `TAPE5` example.
+- **Fitting-program parameter blocks** (the parameter section only, never a complete input file): BELGI `&CSTE`, then ERHAM; also SPFIT/SPCAT `.par` stubs and PGOPHER and RAM36 starting values.  Program conventions follow Kisiel's PROSPE (http://info.ifpan.edu.pl/~kisiel/prospe.htm); validate BELGI output against PROSPE's `abc.for` and the BELGI `TAPE5` example.
 - **File handling:** an output directory option, consistent naming, no silent overwrites, and verbosity levels instead of only `-q`.
 
 ## Internal rotors
 
-- **Multiple rotors:** coupled kinetics for two or more tops (the I_α matrix, one ρ per top, the F matrix), and two-top input for XIAM, BELGI-2tops and ERHAM, whose relative signs follow the XIAM convention that λ points from the frame toward the rotor.
+- **BELGI-2tops and ERHAM two-top blocks:** settle the f12 sign and factor (BELGI f12 = 2·F(1,2) in magnitude). Tudorie's geometry-derived methyl acetate f12 is +0.6652 cm⁻¹, while rotmoments' frame→rotor convention gives F(1,2) < 0.
 - **3-atom rotors** (two-fold tops such as NO₂, BF₂ or XH₂): benchmark F against a published case, e.g. the ortho-fluoronitrobenzenes (Larsen & Nielsen, J. Mol. Struct. 1071, 111 (2014), doi:10.1016/j.molstruc.2014.04.076) or ethylamine NH₂ (Tsuboi et al., J. Chem. Phys. 63, 5177 (1975), doi:10.1063/1.431300). For planar AB₂ tops every axis definition gives the C₂ axis, so these cases test F, not the axis choice.
 
 ## Documentation
