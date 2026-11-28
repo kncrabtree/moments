@@ -202,7 +202,7 @@ def _strict_frames(lines):
     return frames
 
 
-def _read_xyz_frames(path, units='angstrom'):
+def _read_xyz_frames(path, units='angstrom', one_based=False):
     try:
         with open(path, 'r') as f:
             text = f.read()
@@ -330,7 +330,7 @@ def _orca_frame(lines, a, au_header, path):
         tuple(dropped)
 
 
-def _read_orca_frames(path, units='angstrom'):
+def _read_orca_frames(path, units='angstrom', one_based=False):
     """Every geometry block of an ORCA output, isotopes left to the caller.
 
     Masses printed in the output are average or tabulated masses, not isotope
@@ -355,7 +355,7 @@ def _read_orca_frames(path, units='angstrom'):
                 raise GeometryError(f'ANGSTROEM block at line {a + 1} is malformed or not '
                                     'followed by a complete A.U. block', path, a + 1)
             n = len(frames)
-            rng = f'frames are 0-{n - 1}' if n else 'no complete frame remains'
+            rng = f'frames are {one_based}-{n - 1 + one_based}' if n else 'no complete frame remains'
             warnings.warn(GeometryWarning(
                 f'{path}:{a + 1}: incomplete geometry block at the end of the file was '
                 f'skipped; {rng}'), stacklevel=3)
@@ -392,8 +392,9 @@ def _read_orca_frames(path, units='angstrom'):
 READERS = {'xyz': _read_xyz_frames, 'orca': _read_orca_frames}
 
 
-def read_frames(path, input_format=None, units='angstrom'):
-    """Every frame of `path` as a list of Geometry."""
+def read_frames(path, input_format=None, units='angstrom', one_based=False):
+    """Every frame of `path` as a list of Geometry. `one_based` only sets the
+    base of the frame numbers quoted in warnings; `Geometry.frame` stays 0-based."""
     if units not in UNITS:
         raise ValueError(f'units must be one of {UNITS}, got {units!r}')
     if input_format in (None, 'auto'):
@@ -406,7 +407,7 @@ def read_frames(path, input_format=None, units='angstrom'):
         raise ValueError(f'--bohr applies only to xyz input; {fmt} files state their units')
     if fmt not in READERS:
         _unsupported(fmt, path)
-    return READERS[fmt](path, units)
+    return READERS[fmt](path, units, int(bool(one_based)))
 
 
 def _same_frame(g1, g2):
@@ -416,32 +417,35 @@ def _same_frame(g1, g2):
                                                     atol=_CONVERGED_TOL)
 
 
-def read_geometry(path, input_format=None, frame=None, units='angstrom'):
+def read_geometry(path, input_format=None, frame=None, units='angstrom', one_based=False):
     """One frame of `path` as a Geometry.
 
     `frame` is a 0-based index; negative values count from the end. The default
     is the last frame, with a GeometryWarning when an xyz file holds several. For
     a program output the default frame is compared with the frame at the last
-    convergence marker, with a GeometryWarning if they differ.
+    convergence marker, with a GeometryWarning if they differ. `one_based`
+    only sets the base of the frame numbers in messages; `frame` stays 0-based.
     """
-    frames = read_frames(path, input_format, units)
+    base = int(bool(one_based))
+    frames = read_frames(path, input_format, units, one_based)
     n = len(frames)
     if frame is None:
         k = n - 1
         if n > 1 and frames[0].format == 'xyz':
             warnings.warn(GeometryWarning(
-                f'{path} has {n} frames; using the last (frame {k}). '
+                f'{path} has {n} frames; using the last (frame {k + base}). '
                 'Select another with the frame argument (--frame on the command line).'), stacklevel=2)
     else:
         k = frame + n if frame < 0 else frame
         if not 0 <= k < n:
-            raise GeometryError(f'frame {frame} requested but the file has {n} '
-                                f'frame{"s" if n != 1 else ""} (0-{n - 1})', path)
+            shown = frame + base if frame >= 0 else frame
+            raise GeometryError(f'frame {shown} requested but the file has {n} '
+                                f'frame{"s" if n != 1 else ""} ({base}-{n - 1 + base})', path)
     geom = frames[k]
     ref = geom.converged_frame
     if frame is None and ref is not None and ref != k and not _same_frame(geom, frames[ref]):
         warnings.warn(GeometryWarning(
-            f'{path}: the default frame {k} differs from frame {ref}, the geometry at '
+            f'{path}: the default frame {k + base} differs from frame {ref + base}, the geometry at '
             'the last convergence marker; select one with the frame argument '
             '(--frame on the command line)'), stacklevel=2)
     return geom

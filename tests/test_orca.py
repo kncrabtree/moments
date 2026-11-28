@@ -258,3 +258,19 @@ def test_fixtures_hold_no_paths_or_hosts():
     pattern = re.compile(r'(^|[\s=(])/[A-Za-z0-9_.-]+/|@|Host|Working dir')
     for p in INPUTS.iterdir():
         assert not pattern.search(p.read_text()), p.name
+
+
+def test_one_based_frame_numbers_in_messages(tmp_path):
+    lines = OUT.read_text().splitlines()
+    marker = next(i for i, ln in enumerate(lines) if 'FINAL ENERGY EVALUATION' in ln)
+    text = '\n'.join(lines[:marker] + lines[marker + 1:])
+    p = tmp_path / 'moved.out'
+    p.write_text(text.replace('GEOMETRY OPTIMIZATION CYCLE   1',
+                              'FINAL ENERGY EVALUATION AT THE STATIONARY POINT') + '\n')
+    _, msgs = caught(read_geometry, p, one_based=True)
+    assert any('default frame 3 differs from frame 1' in m for m in msgs)
+    heads = [i for i, ln in enumerate(lines) if 'COORDINATES (ANGSTROEM)' in ln]
+    cut = tmp_path / 'cut.out'
+    cut.write_text('\n'.join(lines[:heads[-1] + 4]) + '\n')
+    _, msgs = caught(read_frames, cut, one_based=True)
+    assert any('frames are 1-2' in m for m in msgs)

@@ -1,4 +1,5 @@
 """Input plumbing: Geometry or path into compute/moments_calc, frames, units, isotope indices."""
+import shutil
 import subprocess
 import sys
 
@@ -128,3 +129,17 @@ def test_cli_unreadable_input_exits_2(tmp_path):
     proc = cli(tmp_path, str(p), '-d', '-s', '-q')
     assert proc.returncode == 2
     assert 'bad.xyz:3' in proc.stderr and 'Traceback' not in proc.stderr
+
+
+def test_cli_one_based_frame_messages(tmp_path):
+    path = multiframe(tmp_path)
+    proc = cli(tmp_path, str(path), '--one-based', '-d', '-s', '-q')
+    assert proc.returncode == 0 and 'using the last (frame 2)' in proc.stderr
+    proc = cli(tmp_path, str(path), '--one-based', '--frame', '5', '-d', '-s', '-q')
+    assert proc.returncode == 2 and 'frame 5 requested but the file has 2 frames (1-2)' in proc.stderr
+
+
+def test_cli_skip_warning_uses_the_chosen_base(tmp_path):
+    shutil.copy(DATA / 'ocs.xyz', tmp_path / 'ocs.xyz')
+    proc = cli(tmp_path, 'ocs.xyz', '--one-based', '-q', '-s', '-m', '1-12', '-bo', 'all.csv')
+    assert 'warning: skipping 1-12: identical to the parent' in proc.stderr

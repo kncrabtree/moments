@@ -21,18 +21,19 @@ def close_figures(figs):
             plt.close(f)
 
 
-def unique_isotopologues(atoms,isotopes):
+def unique_isotopologues(atoms,isotopes,one_based=False):
     """The entries of a batch isotope list that differ from the parent (the
     input file's own isotopes) and from every earlier entry. Each skipped entry
-    is named on stderr."""
+    is named on stderr, with atom numbers in the base the user chose."""
     seen = {isotopologue_label(atoms): 'the parent'}
     keep = []
+    base = int(bool(one_based))
     for iso in isotopes:
         subbed = list(atoms)
         for idx,mn in iso.items():
             subbed[idx] = Atom(atoms[idx].symbol,mn)
         label = isotopologue_label(subbed)
-        spec = ','.join(f'{k}-{v}' for k,v in iso.items())
+        spec = ','.join(f'{k+base}-{v}' for k,v in iso.items())
         if label in seen:
             print(f'warning: skipping {spec}: identical to {seen[label]}',file=sys.stderr)
         else:
@@ -118,7 +119,8 @@ def main(argv=None):
         warnings.simplefilter('always',GeometryWarning)
         try:
             geometry = read_geometry(args.filename,args.input_format,frame,
-                                     units='bohr' if args.bohr else 'angstrom')
+                                     units='bohr' if args.bohr else 'angstrom',
+                                     one_based=args.one_based)
         except ValueError as e:
             parser.error(str(e))
     for w in caught:
@@ -227,7 +229,7 @@ def main(argv=None):
 
     else:
         #generate a list of isotopes, perform calculation for each; collecting output.
-        isotopes = unique_isotopologues(atoms,batch_list)
+        isotopes = unique_isotopologues(atoms,batch_list,args.one_based)
 
         #file names follow the input path, not the molecule name
         basename = Path(args.filename).stem

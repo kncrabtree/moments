@@ -315,3 +315,14 @@ def test_sniffed_program_outputs_not_yet_supported(tmp_path):
     for p, fmt in ((gau, 'gaussian'), (fchk, 'fchk')):
         with pytest.raises(GeometryError, match=f'{fmt} input is not supported yet'):
             read_geometry(p)
+
+
+def test_one_based_frame_numbers_in_messages(tmp_path):
+    p = multi(tmp_path)
+    with pytest.warns(GeometryWarning, match=r'using the last \(frame 3\)'):
+        read_geometry(p, one_based=True)
+    with pytest.raises(GeometryError,
+                       match=r'frame 4 requested but the file has 3 frames \(1-3\)'):
+        read_geometry(p, frame=3, one_based=True)
+    with pytest.raises(GeometryError, match=r'frame -4 requested .* \(1-3\)'):
+        read_geometry(p, frame=-4, one_based=True)
