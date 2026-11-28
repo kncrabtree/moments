@@ -14,6 +14,11 @@ MIN_NORMALIZED_I_RED = 1e-3
 #phenol hydroxyl) has 0.8
 MIN_I_ALPHA = 1e-3
 
+#a top whose atoms all lie within this distance (A) of the rotor axis is a linear group (C#N, C#CH)
+#up to a bend that an optimization can leave; the smallest real top has an atom 0.5 A or more off
+#the axis (the hydroxyl hydrogen)
+MIN_AXIS_OFFSET = 0.15
+
 
 def vec_angle(u,v):
     """Angle between vectors u and v (rad), accurate over the full range 0 to pi."""

@@ -16,7 +16,7 @@ from .geometry import Geometry, read_geometry
 from .plot import plot_result, save_figures
 from .render import DEFAULT_OVERLAYS
 from .report import print_files_written, print_result
-from .rotor import (MIN_I_ALPHA, MIN_NORMALIZED_I_RED, line_angle_a, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
+from .rotor import (MIN_AXIS_OFFSET, MIN_I_ALPHA, MIN_NORMALIZED_I_RED, line_angle_a, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
                     xiam_model_coupling)
 from .symmetry import symmetry_number
 from .tidy import output_paths, to_json, to_table, write_csv
@@ -418,6 +418,14 @@ def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmo
     #angles between the chosen axis and the other definitions (deg)
     axis_angles = {k : np.degrees(np.arctan2(la.norm(np.cross(v[0],rotor_axis)),abs(v[0]@rotor_axis)))
                    for k,v in axes_def.items() if k != axis_def}
+
+    #a linear (or nearly linear) group has no atom off the axis to turn
+    rel = pcoords[rotor_atoms]-axis_point
+    offset = la.norm(rel-np.outer(rel @ rotor_axis,rotor_axis),axis=1)
+    if offset.max() < MIN_AXIS_OFFSET:
+        raise ValueError(f'{label}Every rotor atom lies within {MIN_AXIS_OFFSET:g} A of the rotor axis (largest '
+                         f'offset {offset.max():.3f} A); a linear or nearly linear group such as C#N or C#CH '
+                         'cannot be an internal rotor.')
 
     #exact rigid-rotation kinetics about the chosen line (see rotor_kinetics)
     kinetics = rotor_kinetics(pcoords,m,rotor_atoms,rotor_axis,axis_point)

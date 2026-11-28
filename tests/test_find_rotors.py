@@ -148,10 +148,10 @@ def test_bond_exclusions(name, reason):
 
 def test_nitrile_and_ethynyl_groups_are_rejected_by_validation():
     s = find_rotors(rot('p-cyanophenol-model.xyz'), folds=None)
-    assert any('no moment of inertia' in r for a, r in s.rejected if a == (9, 10))
+    assert any('nearly linear group' in r for a, r in s.rejected if a == (9, 10))
     assert tops(s) == {(6, 13)}
     p = find_rotors(rot('propyne.xyz'), folds=None)
-    assert any('no moment of inertia' in r for _, r in p.rejected)
+    assert any('nearly linear group' in r for _, r in p.rejected)
     assert p.candidates == ()
 
 
