@@ -11,9 +11,12 @@ from rotmoments import (Atom, GeometryError, GeometryWarning, read_frames,
 from rotmoments.elements import parse_atom_token
 
 ROOT = Path(__file__).resolve().parents[1]
-TRACKED_XYZ = sorted(subprocess.run(
+# Reader fixtures (multi-frame files, ORCA ghosts) are beyond readjmol by
+# design, so the bit-for-bit comparison covers every other tracked xyz.
+READER_FIXTURES = 'tests/data/inputs/'
+TRACKED_XYZ = sorted(f for f in subprocess.run(
     ['git', 'ls-files', '*.xyz'], cwd=ROOT, capture_output=True, text=True, check=True
-).stdout.split())
+).stdout.split() if not f.startswith(READER_FIXTURES))
 
 WATER = ['O 0.0 0.0 0.1173', 'H 0.0 0.7572 -0.4692', 'H 0.0 -0.7572 -0.4692']
 
