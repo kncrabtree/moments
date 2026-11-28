@@ -1,5 +1,5 @@
-"""Fitting-program input: parameter blocks for XIAM and BELGI (Kisiel's PROSPE
-page, http://info.ifpan.edu.pl/~kisiel/prospe.htm).
+"""Fitting-program input: parameter blocks for XIAM, BELGI and ERHAM (Kisiel's
+PROSPE page, http://info.ifpan.edu.pl/~kisiel/prospe.htm).
 
 Only what the geometry fixes is written: BJ, BK and B- (GHz) and, for a rotor,
 F0_n (GHz), delta_n and epsil_n (rad), from which XIAM derives F, rho, beta and
@@ -28,7 +28,19 @@ the rotational-constant tensor in a frame whose a axis lies along rho, so that
 F (p - rho Pa)^2 + A Pa^2 + ... reproduces the principal-axis Hamiltonian.
 DAC, DBC and RHO name different operators in BELGI and are never written.
 Header lines start with `! `, which the namelist reader skips.
+
+ERHAM (one or two tops; P. Groner, J. Chem. Phys. 107, 4483 (1997),
+doi:10.1063/1.474810) reads RHO, BETA and ALPHA per top and A, B, C in MHz. They
+are the exact rho = I^-1 L of each top in the principal axes (z = a, x = b,
+y = c); ERHAM derives I_alpha and F itself. ALPHA lies in [-90, 90] deg and BETA
+is signed, because ISCD < 0 silently forces ALPHA = 0. ERHAM decks have no
+comment syntax, so the `! ` header lines must be deleted before pasting.
+Non-equivalent tops use NC = -1, for which ERHAM reads BETA2 as 180 - beta_2.
+Symmetry-equivalent tops give one data line and an (ISCD, NC) pair from which
+ERHAM builds top 2.
 """
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -70,12 +82,12 @@ def _check_options(representation, kinetics):
         raise ValueError(f'unknown kinetics {kinetics!r}; use one of {", ".join(KINETICS)}')
 
 
-def _rotational_constants(rec):
+def _rotational_constants(rec, program='XIAM'):
     """(A, B, C) in MHz; ValueError for a linear molecule."""
     v = rec.values
     abc = np.array([v['A'], v['B'], v['C']])
     if not np.all(np.isfinite(abc)) or abc[0] > 1e12:
-        raise ValueError('XIAM cannot model a linear molecule')
+        raise ValueError(f'{program} cannot model a linear molecule')
     return abc
 
 
@@ -531,3 +543,301 @@ def belgi_blocks(objs, variant='auto', rotor=None, c1_frame='minimal'):
     if not recs:
         raise ValueError('no calculations to write')
     return '\n'.join(_belgi_block(r, variant, rotor, c1_frame) for r in recs)
+
+
+#deg: rho this close to the ab plane lets ERHAM's ISCD < 0 (which forces ALPHA = 0) be written
+ERHAM_PLANE_TOL = 0.01
+#deg, and relative |rho|: two tops are symmetry-equivalent when rho_2 = R rho_1 within these
+ERHAM_EQUIV_TOL = 0.01
+ERHAM_EQUIV_RHO_TOL = 1e-4
+#ISCD values erham_block can write; +-4 only when forced
+ERHAM_ISCD = (-4, -2, -1, 1, 2, 3, 4)
+#diagonal operations of the principal-axis frame, as the signs they give (a, b, c)
+_ERHAM_OPS = {'C2(a)': (1, -1, -1), 'C2(b)': (-1, 1, -1), 'C2(c)': (-1, -1, 1), 'sigma(bc)': (-1, 1, 1),
+              'sigma(ac)': (1, -1, 1), 'sigma(ab)': (1, 1, -1), 'i': (-1, -1, -1)}
+#(relation, rho in the ab plane) -> (ISCD, NC): top 2 as ERHAM builds it from top 1 equals the exact
+#top 2 of rotmoments (frame -> rotor). The +-2 and 3 rows are validated against the exact two-top
+#Hamiltonian; the +-4 rows are used only when forced, because ERHAM's printed derived parameters
+#for them use a different image of top 1 than its Hamiltonian.
+_ERHAM_EQUIV = {('C2(b)', False): (2, -1), ('C2(a)', False): (2, 1), ('sigma(bc)', False): (3, -1),
+                ('sigma(ac)', False): (3, 1),
+                ('C2(b)', True): (-2, -1), ('sigma(bc)', True): (-2, -1),
+                ('C2(a)', True): (-2, 1), ('sigma(ac)', True): (-2, 1),
+                ('i', True): (-4, -1), ('C2(c)', True): (-4, -1),
+                ('i', False): (4, -1), ('C2(c)', False): (4, -1)}
+#ERHAM's deck for one top still needs a second top line; this is its documented placeholder
+_ATOM_MASS_KEY = re.compile(r'^atom\.([A-Z][a-z]?)(\d+)\.mass$')
+_ERHAM_DUMMY_TOP = '1  0.00000001  0  0.00005  0  0.0005  0'
+
+
+def _erham_fmt(x, d):
+    s = f'{x:.{d}f}'
+    return f'{0.0:.{d}f}' if float(s) == 0.0 else s
+
+
+def _wrap180(x):
+    """x in degrees wrapped to (-180, 180]."""
+    x = (x + 180.0) % 360.0 - 180.0
+    return 180.0 if x == -180.0 else x
+
+
+def _erham_select(rec, tops):
+    """The 0-based indices of the rotors an ERHAM block covers, in block order."""
+    n = len(rec.metadata['rotors'])
+    if n == 0:
+        raise ValueError('an ERHAM block needs a rotor')
+    if tops is None:
+        if n > 2:
+            raise ValueError(f'an ERHAM block covers one or two tops; this calculation has {n}: '
+                             'select with tops=(i,) or (i, j), 1-based rotor numbers')
+        return list(range(n))
+    tops = (tops,) if isinstance(tops, (int, np.integer)) and not isinstance(tops, bool) else tuple(tops)
+    if len(tops) not in (1, 2) or any(isinstance(t, bool) or not isinstance(t, (int, np.integer)) for t in tops):
+        raise ValueError(f'tops must be one or two rotor numbers, not {tops!r}')
+    if len(set(tops)) != len(tops) or not all(1 <= t <= n for t in tops):
+        raise ValueError(f'tops {tops!r} must be different rotor numbers from 1 to {n}')
+    return [int(t) - 1 for t in tops]
+
+
+def _erham_check_iscd(iscd):
+    if iscd == 'auto':
+        return
+    if isinstance(iscd, bool) or not isinstance(iscd, (int, np.integer)) or int(iscd) not in ERHAM_ISCD:
+        raise ValueError(f'unknown iscd {iscd!r}; use auto or one of {", ".join(map(str, ERHAM_ISCD))}')
+
+
+def _erham_periodicity(rec, sel, periodicity):
+    """N of each selected top: the given value, or 3 for a methyl-type top (its atoms after the
+    first are three atoms of one element)."""
+    if periodicity is not None:
+        if isinstance(periodicity, bool) or not isinstance(periodicity, (int, np.integer)) or periodicity < 1:
+            raise ValueError(f'periodicity must be a positive integer, not {periodicity!r}')
+        return [int(periodicity)] * len(sel)
+    out = []
+    symbol = {int(m[2]): m[1] for m in (_ATOM_MASS_KEY.match(key) for key in rec.values) if m}
+    for k in sel:
+        atoms = rec.metadata['rotors'][k]['atoms']
+        syms = {symbol[i] for i in atoms[1:]}
+        if len(atoms) != 4 or len(syms) != 1:
+            raise ValueError(f'rotor {k + 1} is not a methyl-type top: give periodicity (N of the torsional '
+                             'potential)')
+        out.append(3)
+    return out
+
+
+def _erham_tilt(rho):
+    """The angle (deg) between rho and the ab plane."""
+    return float(np.degrees(np.arcsin(min(1.0, abs(rho[2]) / np.linalg.norm(rho)))))
+
+
+def _erham_angles(rho, projected):
+    """(|rho|, BETA, ALPHA) with rho = |rho| (cos BETA, sin BETA cos ALPHA, sin BETA sin ALPHA) in
+    (a, b, c): ALPHA = atan(rho_c / rho_b) in [-90, 90] deg and BETA signed by rho_b. projected:
+    rho is replaced by its ab-plane direction (ALPHA = 0), as ERHAM does for ISCD < 0."""
+    r = float(np.linalg.norm(rho))
+    u = np.where(np.abs(rho) < 1e-12 * r, 0.0, rho) / r
+    if projected:
+        return r, float(np.degrees(np.arctan2(u[1], u[0]))), 0.0
+    if u[1] == 0.0:
+        return r, float(np.degrees(np.arccos(np.clip(u[0], -1, 1)))), 90.0 if u[2] >= 0 else -90.0
+    return (r, float(np.degrees(np.arccos(np.clip(u[0], -1, 1))) * np.sign(u[1])),
+            float(np.degrees(np.arctan(u[2] / u[1]))))
+
+
+def _erham_relations(r1, r2):
+    """The diagonal operations R of the principal axes with rho_2 = R rho_1 (angle within
+    ERHAM_EQUIV_TOL, |rho| within ERHAM_EQUIV_RHO_TOL), in _ERHAM_OPS order."""
+    n1, n2 = np.linalg.norm(r1), np.linalg.norm(r2)
+    if abs(n1 - n2) > ERHAM_EQUIV_RHO_TOL * max(n1, n2):
+        return []
+    return [k for k, d in _ERHAM_OPS.items()
+            if np.degrees(np.arccos(np.clip(np.dot(np.array(d) * r1, r2) / (n1 * n2), -1, 1))) <= ERHAM_EQUIV_TOL]
+
+
+def _erham_derived(abc, rhos):
+    """What ERHAM prints from RHO, BETA, ALPHA, A, B, C: I_alpha = |I rho| (amu A^2) and the
+    F-numbers in MHz: F for one top, F1, F2, F' for two."""
+    inertia = amuMHz / np.asarray(abc)
+    ang = [inertia * r for r in rhos]
+    ia = [float(np.linalg.norm(x)) for x in ang]
+    r11 = ia[0] - rhos[0] @ ang[0]
+    if len(rhos) == 1:
+        return ia, [amuMHz / r11]
+    r22 = ia[1] - rhos[1] @ ang[1]
+    r12 = -rhos[0] @ ang[1]
+    det = r11 * r22 - r12 ** 2
+    return ia, [amuMHz * r22 / det, amuMHz * r11 / det, -amuMHz * r12 / det]
+
+
+def _erham_rhos(rec, sel):
+    rhos = [_exact_rho(rec.values, _prefix(k)) for k in sel]
+    for k, r in zip(sel, rhos):
+        if not np.all(np.isfinite(r)) or np.linalg.norm(r) == 0.0:
+            raise ValueError(f'ERHAM needs a nonzero rho; rotor {k + 1} has none')
+    return rhos
+
+
+def _erham_resolve(rhos, iscd):
+    """(ISCD, NC, relation, projected): relation is the symmetry operation of the equivalent-top
+    case (None otherwise); projected is True when ISCD < 0 puts rho into the ab plane."""
+    planar_rho = all(_erham_tilt(r) <= ERHAM_PLANE_TOL for r in rhos)
+    if len(rhos) == 1:
+        code = (-1 if planar_rho else 1) if iscd == 'auto' else int(iscd)
+        if code not in (-1, 1):
+            raise ValueError(f'iscd {code} needs two tops; one top takes -1 or 1')
+        return code, -1, None, code < 0
+    rel = _erham_relations(*rhos)
+    if iscd == 'auto':
+        for k in rel:
+            code_nc = _ERHAM_EQUIV.get((k, planar_rho))
+            if code_nc and abs(code_nc[0]) != 4:
+                return (*code_nc, k, code_nc[0] < 0)
+        code = -1 if planar_rho else 1
+        return code, -1, None, code < 0
+    code = int(iscd)
+    if abs(code) == 1:
+        return code, -1, None, code < 0
+    for k in rel:
+        code_nc = _ERHAM_EQUIV.get((k, code < 0))
+        if code_nc and code_nc[0] == code:
+            return (*code_nc, k, code < 0)
+    raise ValueError(f'iscd {code} needs two symmetry-equivalent tops related by an operation it covers; the '
+                     f'selected tops are related by {"/".join(rel) if rel else "none of the principal-axis operations"}')
+
+
+def erham_symmetry(obj, tops=None):
+    """(ISCD, NC, relation) that erham_block's iscd='auto' resolves to for the selected tops.
+    relation is the principal-axis operation ('C2(a)', 'C2(b)', 'sigma(bc)' or 'sigma(ac)') that
+    maps rho_1 onto rho_2 for symmetry-equivalent tops, which ERHAM builds from top 1 alone, and
+    None for one top and for non-equivalent tops. tops: as for erham_block. Raises ValueError as
+    erham_block does for the selection."""
+    rec = _record(obj)
+    code, nc, rel, _ = _erham_resolve(_erham_rhos(rec, _erham_select(rec, tops)), 'auto')
+    return code, nc, rel
+
+
+def _erham_header(text):
+    text = ''.join(c if ' ' <= c <= '~' else '?' for c in '! ' + text)
+    return text[:HEADER_MAX]
+
+
+def _erham_line(n, r, b, a, ivalp, label):
+    return f'{n}  {_erham_fmt(r, 12)}  1  {_erham_fmt(b, 10)}  1  {_erham_fmt(a, 10)}  {ivalp}   {label}'
+
+
+def _erham_block(rec, tops, iscd, periodicity):
+    _erham_check_iscd(iscd)
+    meta, v = rec.metadata, rec.values
+    sel = _erham_select(rec, tops)
+    abc = _rotational_constants(rec, 'ERHAM')
+    ns = _erham_periodicity(rec, sel, periodicity)
+    rhos = _erham_rhos(rec, sel)
+    code, nc, rel, projected = _erham_resolve(rhos, iscd)
+    tilt = [_erham_tilt(r) for r in rhos]
+    ivalp = 0 if code < 0 else 1
+    two = len(sel) == 2
+    equivalent = abs(code) >= 2
+    p = [_prefix(k) for k in sel]
+
+    head = [f'rotmoments {meta["version"]} ERHAM parameter lines: {meta["molecule"]}, {meta["isotopologue"]}',
+            'not ERHAM input: ERHAM decks have no comment syntax; delete every line that starts with ! '
+            'before pasting']
+    if not two:
+        why = f'one top; rho is {tilt[0]:.6f} deg out of the ab plane'
+    elif equivalent:
+        why = f'equivalent tops: ERHAM builds top 2 from top 1 as its {rel} image'
+    else:
+        why = (f'non-equivalent tops; rho is {tilt[0]:.6f} and {tilt[1]:.6f} deg out of the ab plane; NC = -1 '
+               'makes ERHAM use 180 - BETA2 for top 2')
+    head.append(f'input 2 (line 2 of the deck): ISCD = {code}, NC = {nc}; {why}')
+    head.append(f'paste the data lines below as input 3{"a and 3b" if two and not equivalent else "a"} and the '
+                'A B C line of input 4; angles refer to the principal axes z = a, x = b, y = c')
+    for n, k in enumerate(sel, 1):
+        rotor = meta['rotors'][k]
+        head.append(f'top {n} is rotor {k + 1}: atoms {",".join(map(str, rotor["atoms"]))}, axis '
+                    f'{rotor["axis_definition"]}, N = {ns[n - 1]}; exact rho = RHO (cos BETA, sin BETA cos ALPHA, '
+                    'sin BETA sin ALPHA) in (a, b, c)')
+    lines = []
+    r1, b1, a1 = _erham_angles(rhos[0], projected)
+    lines.append(_erham_line(ns[0], r1, b1, a1, ivalp, 'top 1  N RHO IVRHO BETA IVBET ALPHA IVALP'))
+    if not two:
+        lines.append(_ERHAM_DUMMY_TOP + '   no second top (ERHAM manual section H)')
+    elif not equivalent:
+        r2, b2, a2 = _erham_angles(rhos[1], projected)
+        lines.append(_erham_line(ns[1], r2, _wrap180(180.0 - b2), a2, ivalp, 'top 2  BETA2 = 180 - beta_2'))
+        head.append(f'top 2: the BETA of its exact rho is {_erham_fmt(b2, 6)} deg; the line holds 180 minus it')
+    lines.append(f'{abc[0]:.6f}  {abc[1]:.6f}  {abc[2]:.6f}')
+
+    #ERHAM works with the ab-plane projection of rho (keeping |rho|) when ISCD < 0
+    used = [np.linalg.norm(r) * np.array([r[0], r[1], 0.0]) / np.hypot(r[0], r[1]) if projected else r
+            for r in rhos]
+    ia, fnum = _erham_derived(abc, used)
+    if two:
+        exact_f = _pair_matrices(rec, sel)[1]
+        names = "F1 F2 F'"
+        derived_f = ', '.join(f'{x:.2f}' for x in fnum)
+        exact_txt = ', '.join(f'{x:.2f}' for x in (exact_f[0, 0], exact_f[1, 1], exact_f[0, 1]))
+    else:
+        names, derived_f, exact_txt = 'F', f'{fnum[0]:.2f}', f'{v[p[0] + "F"]:.2f}'
+    if abs(code) != 4:
+        head.append('ERHAM derives: I_alpha ' + ', '.join(f'{x:.6f}' for x in ia) + f' amu A^2; {names} {derived_f} MHz')
+    head.append('rotmoments exact: I_alpha ' + ', '.join(f'{v[q + "I_alpha"]:.6f}' for q in p)
+                + f' amu A^2; {names} {exact_txt} MHz')
+    nrot = len(meta['rotors'])
+    if nrot > len(sel):
+        head.append(f'the {nrot - len(sel)} other rotor{"s" if nrot - len(sel) > 1 else ""} of this calculation '
+                    f'{"are" if nrot - len(sel) > 1 else "is"} frozen in the frame')
+    for k, q in zip(sel, p):
+        angle = v[q + 'rho_model_angle']
+        if angle > SYMMETRIC_TOP_TOL:
+            head.append(f'warning: rotor {k + 1} rho model angle {angle:.4f} deg exceeds {SYMMETRIC_TOP_TOL} deg '
+                        '(not a symmetric top on its own axis): the block is exact, but ERHAM derives I_alpha and F '
+                        'as if it were one, and assumes equivalent minima')
+    if projected and not all(t <= ERHAM_PLANE_TOL for t in tilt):
+        head.append(f'warning: ISCD {code} forces ALPHA = 0 although rho is ' + ' and '.join(f'{t:.6f}' for t in tilt)
+                    + f' deg out of the ab plane (limit {ERHAM_PLANE_TOL}); that component is dropped')
+    if abs(code) == 4:
+        head.append('warning: ISCD +-4: the derived parameters ERHAM prints use a different image of top 1 than '
+                    'its Hamiltonian uses; the levels are right, the printed F is not')
+    head.append('input 4: the last line is A B C in MHz; it follows JMIN JMAX FMN FMX THRES')
+    head.append('not set: distortion constants, tunneling parameters (eps), dipole components')
+    return '\n'.join([_erham_header(h) for h in head] + lines) + '\n'
+
+
+def erham_block(obj, tops=None, iscd='auto', periodicity=None):
+    """ERHAM parameter lines for one calculation, newline-terminated: the data lines of input 3a
+    (and 3b), N RHO IVRHO BETA IVBET ALPHA IVALP per top, and the A B C line of input 4.
+    Header lines start with `! ` and are not ERHAM input: ERHAM decks have no comment syntax, so
+    they must be deleted before the lines are pasted. They state the ISCD and NC for input 2.
+
+    RHO, BETA and ALPHA come from the exact rho vector of each top, rho = RHO (cos BETA,
+    sin BETA cos ALPHA, sin BETA sin ALPHA) in the principal axes z = a, x = b, y = c, with ALPHA
+    in [-90, 90] deg and BETA signed; ERHAM derives F itself, and A, B, C are the rigid values
+    (MHz). RHO and BETA are written as fit parameters, ALPHA only for ISCD > 0 (ISCD < 0 forces
+    ALPHA = 0 in ERHAM). Tunneling parameters, distortion and dipoles are the user's.
+
+    obj: a Result, a Record, a table from to_table, or a record read back from CSV or JSON.
+    tops: 1-based rotor numbers (as in the rotorN keys), (i,) or (i, j) in block order; the other
+        rotors are frozen in the frame. May be omitted for one or two rotors.
+    iscd: 'auto' or a value of ERHAM_ISCD. auto: one top gets -1 when rho lies in the ab plane
+        (ERHAM_PLANE_TOL) and 1 otherwise; two tops get the symmetry-equivalent case (ISCD -2, 2
+        or 3 with NC +-1, one data line) when rho_2 is a principal-axis image of rho_1, else
+        non-equivalent tops (-1 or 1, NC = -1, BETA2 = 180 - beta_2 so that ERHAM's species labels
+        follow rotmoments' frame-to-rotor convention). Forcing -1 on a nonplanar rho warns;
+        forcing an equivalent-top value the tops do not satisfy raises ValueError. +-4 is never
+        chosen by auto and warns when forced.
+    periodicity: N of the torsional potential for every top; omitted, 3 for a methyl-type top
+        (three atoms of one element after the first) and ValueError otherwise.
+    Raises ValueError for an unknown option, no rotor, a linear molecule, a bad selection or more
+    than two rotors without tops."""
+    return _erham_block(_record(obj), tops, iscd, periodicity)
+
+
+def erham_blocks(objs, tops=None, iscd='auto', periodicity=None):
+    """One ERHAM block per calculation, separated by one empty line, with ISCD and NC resolved
+    for each isotopologue under 'auto'. objs: as for xiam_blocks. Raises ValueError for an empty
+    list."""
+    recs = _records(objs)
+    if not recs:
+        raise ValueError('no calculations to write')
+    return '\n'.join(_erham_block(r, tops, iscd, periodicity) for r in recs)
