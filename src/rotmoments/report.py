@@ -31,8 +31,9 @@ def _author():
 def print_header(input_file, input_format, frame, nframes, units, name, isotopologue=None, abundance=None,
                  isotopologues=None, command=None, one_based=False, notes=()):
     """Print the program, author, citation and environment lines, the command as
-    invoked (if given) and the input summary. frame is the 0-based frame index
-    (shown from 1 with one_based). The isotopologue label and abundance belong
+    invoked (if given) and the input summary. frame is the 0-based frame index;
+    it is named, with the range of frame numbers, only for a file of several
+    frames, counted from 1 with one_based. The isotopologue label and abundance belong
     to a single calculation; a batch gives isotopologues, their number."""
     print(f'rotmoments {__version__}')
     print(f'Author:  {_author()}')
@@ -41,12 +42,10 @@ def print_header(input_file, input_format, frame, nframes, units, name, isotopol
     if command is not None:
         print(f'Command: {command}')
     parts = [f'{input_file} ({input_format or "unknown format"})']
-    if frame is not None:
-        text = f'frame {frame + 1 if one_based else frame}'
-        if nframes is not None:
-            text += f' of {nframes}'
-        parts.append(text + ('' if one_based else ' (numbered from 0)'))
-    parts += [f'{units} coordinates', f'molecule {name}']
+    if frame is not None and nframes is not None and nframes > 1:
+        base = int(bool(one_based))
+        parts.append(f'frame {frame + base} of {base}\u2013{nframes - 1 + base}')
+    parts += [f'coordinates in {"A" if units == "angstrom" else units}', f'molecule {name}']
     if isotopologue is not None:
         parts.append(f'isotopologue {isotopologue}')
     if abundance is not None:

@@ -42,7 +42,7 @@ def test_header_single(acet, capsys):
     assert out[2] == 'Cite:    https://zenodo.org/badge/latestdoi/674807150' and CITATION in out[2]
     assert out[3] == f'Python {platform.python_version()}, numpy {np.__version__}'
     assert out[4] == f'Command: {shlex.join(["moments", str(acet), "-r", "1,4,5,6", "-s", "-d"])}'
-    assert out[5] == (f'Input:   {acet} (xyz); frame 0 of 1 (numbered from 0); angstrom coordinates; '
+    assert out[5] == (f'Input:   {acet} (xyz); coordinates in A; '
                       'molecule acetaldehyde; isotopologue Parent; natural abundance 0.975887')
     assert out[6] == '' and out[7].startswith('Atom labels count from 0')
 
@@ -64,10 +64,15 @@ def test_header_isotopologue(acet, capsys):
 def test_header_frame_numbering(tmp_path, capsys):
     p = two_frames(tmp_path)
     zero = next(l for l in cli(capsys, p, '-s', '-d', '--frame', '1').splitlines() if l.startswith('Input:'))
-    assert 'frame 1 of 2 (numbered from 0)' in zero and 'isotopologue H3-2,H4-2,H5-2,H6-2;' in zero
+    assert 'frame 1 of 0\u20131;' in zero and 'isotopologue H3-2,H4-2,H5-2,H6-2;' in zero
     one = next(l for l in cli(capsys, p, '-s', '-d', '--one-based', '--frame', '2').splitlines()
                if l.startswith('Input:'))
-    assert 'frame 2 of 2;' in one and 'numbered from 0' not in one
+    assert 'frame 2 of 1\u20132;' in one
+
+
+def test_header_names_no_frame_for_a_single_frame_file(acet, capsys):
+    line = next(l for l in cli(capsys, acet, '-s', '-d', '--one-based').splitlines() if l.startswith('Input:'))
+    assert 'frame' not in line.replace(str(acet), '')
 
 
 def test_header_batch_once(acet, capsys):
@@ -75,7 +80,7 @@ def test_header_batch_once(acet, capsys):
     assert sum(l.startswith('rotmoments ') for l in out) == 1
     assert sum(l.startswith('Input:') for l in out) == 1
     assert out[4].startswith('Command: moments ') and ' -a H' in out[4]
-    assert out[5].endswith('molecule acetaldehyde; 5 isotopologues')
+    assert out[5].endswith('coordinates in A; molecule acetaldehyde; 5 isotopologues')
     assert out[7] == '1:  Parent'
 
 

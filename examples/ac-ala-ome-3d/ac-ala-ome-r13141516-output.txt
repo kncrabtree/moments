@@ -3,7 +3,7 @@ Author:  Kyle N. Crabtree
 Cite:    https://zenodo.org/badge/latestdoi/674807150
 Python 3.13.2, numpy 2.4.3
 Command: moments ac-ala-ome.xyz -r 13,14,15,16 -3d -o ac-ala-ome-r13141516-moments.csv -p ac-ala-ome-r13141516
-Input:   ac-ala-ome.xyz (xyz); frame 0 of 1 (numbered from 0); angstrom coordinates; molecule ac-ala-ome; isotopologue Parent; natural abundance 0.926115
+Input:   ac-ala-ome.xyz (xyz); coordinates in A; molecule ac-ala-ome; isotopologue Parent; natural abundance 0.926115
 
 Atom labels count from 0, as in the output keys; D and T are 2H and 3H.
 

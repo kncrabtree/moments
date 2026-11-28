@@ -3,7 +3,7 @@ Author:  Kyle N. Crabtree
 Cite:    https://zenodo.org/badge/latestdoi/674807150
 Python 3.13.2, numpy 2.4.3
 Command: moments acetaldehyde.xyz -r 1,4,5,6
-Input:   acetaldehyde.xyz (xyz); frame 0 of 1 (numbered from 0); angstrom coordinates; molecule acetaldehyde; isotopologue Parent; natural abundance 0.975887
+Input:   acetaldehyde.xyz (xyz); coordinates in A; molecule acetaldehyde; isotopologue Parent; natural abundance 0.975887
 
 Atom labels count from 0, as in the output keys; D and T are 2H and 3H.
 

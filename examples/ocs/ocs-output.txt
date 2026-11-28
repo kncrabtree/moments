@@ -3,7 +3,7 @@ Author:  Kyle N. Crabtree
 Cite:    https://zenodo.org/badge/latestdoi/674807150
 Python 3.13.2, numpy 2.4.3
 Command: moments ocs.xyz -t 1e-8
-Input:   ocs.xyz (xyz); frame 0 of 1 (numbered from 0); angstrom coordinates; molecule ocs; 22 isotopologues
+Input:   ocs.xyz (xyz); coordinates in A; molecule ocs; 22 isotopologues
 
 1:  Parent
 2:  C0-13
