@@ -18,7 +18,7 @@ moments.py -h                                                       # full optio
 ./run_examples.sh                                                   # regenerate everything under examples/
 ```
 
-**Regression check:** there are no unit tests. `examples/` holds committed reference outputs (`*-output.txt`, `*-moments.csv`, plots), and `./run_examples.sh` (run from the repo root; it calls `moments` from PATH) regenerates them. Several of those outputs predate recent physics fixes, though, so they are **not** a clean baseline. To check that a change preserves behavior, run `git show HEAD:moments.py` and the working copy on the same inputs in a scratch directory, then `diff -r` the results. PNGs may differ byte-wise even when nothing changed.
+**Regression check:** there are no unit tests yet. `examples/` holds committed reference outputs (`*-output.txt`, `*-moments.csv`, plots). They were regenerated with the current physics on 2026-11-27, so they are a valid baseline. `./run_examples.sh` regenerates them; run it from the repo root, with a `moments` command on PATH that runs this working tree. To check that a change preserves behavior, either regenerate and `git diff examples/`, or run `git show HEAD:moments.py` and the working copy on the same inputs and `diff -r`. PNGs may differ byte-wise even when nothing changed. A useful property test: outputs must be invariant to rigid rotation and translation of the input (relative difference below 1e-8).
 
 ## Layout of `moments.py`
 
@@ -26,16 +26,17 @@ moments.py -h                                                       # full optio
   - `Atom`: looks up mass, abundance, color and vdW radius in the `elements` dict.
   - `readjmol`: parses xyz. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
   - `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`.
-- **`moments_calc()` (~115–680):** all the physics and output in one function. It returns `(df, figs, axes)`. `df` is a long-format DataFrame with columns `param, value, unit, comment`, and the CSV and the batch tables are built from it.
-  - **Principal axes.** Axes are forced right-handed, columns are sorted to (a,b,c), and signs are fixed so that atom 0 has positive a and b.
-  - **Bonds.** Bonds for plotting come from a vdW-radius distance cutoff.
-  - **Rotor block (~404–520).**
-    - Axis: from the rotor's center of mass to the frame atom nearest `rotor_atoms[0]`.
-    - I_α: about that axis.
-    - ρ = λ·I_α/I_g, r = 1 − Σλ²I_α/I_g, F = F0/r.
-    - RAM constants: the rotational-constant tensor rotated so ρ lies along x.
-    - XIAM/CAM quantities (BJ, BK, B−, δ, ε, β, γ): for all six Ir…IIIl representations.
-    - The older "rotor principal (C₃) axis" definition is still there, commented out.
+- **Rotor helpers:** `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red).
+- **`moments_calc()`:** all the physics and output in one function. It returns `(df, figs, axes)`. `df` is a long-format DataFrame with columns `param, value, unit, comment`, and the CSV and the batch tables are built from it.
+  - **Principal axes.** Axes are forced right-handed and columns are ordered (a,b,c). The signs of +a and +b come from the first atom whose a (b) coordinate exceeds 1e-6 Å.
+  - **Bonds.** Bonds for plotting come from a vdW-radius cutoff. The rotor connectivity check uses its own looser criterion.
+  - **Rotor block.** It runs, in order:
+    1. Validate the rotor: ordering and connectivity.
+    2. Build the axis line from parent masses (`-ra`, default `auto`).
+    3. Compute the exact kinetics.
+    4. Compute the RAM constants: the rotational-constant tensor rotated so the ρ line lies along x, with ρ_a ≥ 0.
+    5. Compute the XIAM/CAM quantities (BJ, BK, B−, δ, ε, β, γ) for all six Ir…IIIl representations, using the symmetric-top ρ.
+
   - **Plots.** ab/ac/bc projections, or 3D with `-3d`, saved as `{base}-ab.png` etc.
 - **`elements` dict (~685–4598):** a large isotope-mass and abundance table. It is data, so don't read it in full.
 - **`__main__` (~4599–end):** argparse. In batch modes (`-t/-a/-m/-e/-c`), the isotope dict list is built, `moments_calc` runs once per isotopologue with `quiet=True`, and the per-run DataFrames are merged into `{name}-all.csv`. Per-calc files are written only when `-bf` is given, numbered `{base}1.csv`, `{base}2.csv`, ….
