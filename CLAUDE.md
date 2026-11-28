@@ -85,6 +85,16 @@ moments.py -h                                                       # full optio
     - Header lines start with `! ` (Fortran 95 namelist comments). BELGI keeps the last value of a repeated name, so the block goes after any earlier values.
     - CLI: `--belgi`, `--belgi-out PATH` (`-` = stdout), `--belgi-variant`, `--belgi-rotor N`, `--belgi-c1-frame`. Files follow `--xiam`'s naming with `-belgi.txt`.
     - The optional integration tests run when `ROTMOMENTS_BELGI_CS` / `ROTMOMENTS_BELGI_C1` name BELGI-Cs / BELGI-C1 executables built from PROSPE's sources. Every energy BELGI prints must be an eigenvalue of an independent principal-axis Hamiltonian.
+  - `erham_block(obj, tops=None, iscd='auto', periodicity=None)`, `erham_blocks` and `erham_symmetry` write ERHAM's input lines for one or two tops (Groner, doi:10.1063/1.474810): per top N, RHO, BETA, ALPHA from the exact ρ, and A, B, C in MHz. No ε (it needs the barrier) and no F (ERHAM derives it).
+    - ERHAM's frame is z = a, x = b, y = c with ρ = RHO·(cos BETA, sin BETA cos ALPHA, sin BETA sin ALPHA). ALPHA lies in [−90°, 90°] and BETA carries the sign, because ISCD < 0 forces ALPHA = 0 and XIAM's angle form would flip ρ_b.
+    - Fit flags: RHO and BETA always, ALPHA only when ISCD > 0.
+    - Non-equivalent tops use NC = −1 with BETA2 = 180° − β₂, so ERHAM's species labels and F12 follow rotmoments' frame→rotor convention. NC = +1 with ISCD 1 or 0 is never written: ERHAM's Hamiltonian there disagrees with its manual.
+    - `auto` writes one data line (ERHAM builds top 2) when ρ₂ is a validated principal-axis image of ρ₁ within 0.01° and 1e-4 relative |ρ|, with equal I_α and N: C2(b) → (2, −1), C2(a) → (2, +1), σ(bc) → (3, −1), σ(ac) → (3, +1), planar C2v → (−2, ∓1). Otherwise the non-equivalent block, which is always exact; a header note names a relation missed by less than 1°. ISCD ±4 only when forced, for the inversion image, with a warning (ERHAM's printed derived values for ±4 use another image). ISCD is resolved per isotopologue.
+    - N = 3 for a methyl-type top (four atoms, the last three of one element); otherwise `periodicity` is required.
+    - ERHAM decks have no comment syntax: the `! ` header lines are deleted before pasting. Trailing labels after the seven items of a top line are safe; nothing may follow the A B C line.
+    - ERHAM's own printed I_α and F read ρ as a symmetric top on its own axis, so for other axis definitions they differ from rotmoments' exact values; the block is exact.
+    - CLI: `--erham`, `--erham-out PATH` (`-` = stdout), `--erham-tops i[,j]`, `--erham-iscd`, `--erham-n`; files `-erham.txt`. Options are checked against every isotopologue before anything is written.
+    - The optional integration tests run when `ROTMOMENTS_ERHAM` names an ERHAM binary built from PROSPE's source (recipe in the test docstring): derived parameters, and levels against an independent Hamiltonian for one top, two non-equivalent tops and the equivalent-top cases.
 - `report.py`: `print_result` (the single-calculation report, which also shows cm⁻¹ and GHz) and `print_batch_table`.
   - One rotor keeps the "Rotor atoms:" layout byte for byte.
   - With two or more rotors there is one section per rotor (BJ/BK/B- only in rotor 1's XIAM table), then a "Torsional coupling" section with the I_α, I_red, F and XIAM-model F matrices.

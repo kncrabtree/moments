@@ -4,7 +4,7 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 ## Order of work
 
-1. Remaining fitting-program parameter blocks: ERHAM and others (see Output).
+1. Remaining fitting-program parameter blocks: SPFIT/SPCAT, PGOPHER, RAM36 (see Output).
 2. Input parsing.
 3. Rendering and figures.
 4. Documentation.
@@ -54,13 +54,14 @@ Open work, in the intended order. Keep dependencies minimal: numpy and pandas in
 
 - **Supplementary tables:** Markdown and LaTeX tables, with sensible significant figures per unit.
 - **Unit options:** an output option that rescales the MHz keys to cm⁻¹ on write.
-- **Fitting-program parameter blocks** (the parameter section only, never a complete input file): ERHAM; also SPFIT/SPCAT `.par` stubs and PGOPHER and RAM36 starting values. Program conventions follow Kisiel's PROSPE (http://info.ifpan.edu.pl/~kisiel/prospe.htm).
+- **Fitting-program parameter blocks** (the parameter section only, never a complete input file): SPFIT/SPCAT `.par` stubs and PGOPHER and RAM36 starting values. Program conventions follow Kisiel's PROSPE (http://info.ifpan.edu.pl/~kisiel/prospe.htm).
 - **BELGI Cs/C1 tolerance:** `BELGI_CS_TOL` = 1 MHz bounds the level error at low J only; a dropped 1 MHz D_bc shifts J = 20 levels by 0.4 MHz (acetaldehyde) to 29 MHz (TAPE5). Decide whether to lower it or scale it with the rotational constants or J. A degenerate top (B = C or A = B) that is really Cs is classed C1 (still exact).
 - **File handling:** an output directory option, consistent naming, no silent overwrites, and verbosity levels instead of only `-q`.
 
 ## Internal rotors
 
 - **BELGI-2tops block:** f12 multiplies p₁p₂ and f12 = 2·F(1,2) (Ohashi et al., doi:10.1016/j.jms.2004.04.017); 2·|F_xiam_model(1,2)| reproduces Tudorie's methyl acetate |f12| = 0.6652 cm⁻¹. The sign follows top orientation (Ohashi orients both tops the same way; rotmoments' frame→rotor axes are antiparallel there). Blocked on BELGI-2tops' input format and source, which are not public.
+- **ERHAM ALPHA coverage:** no levels test pins ALPHA for ISCD 1; the C1 test molecule's ρ_b and ρ_c are too small for a sign flip to show above the test tolerance. Add a C1 fixture with larger out-of-plane ρ.
 - **3-atom rotors** (two-fold tops such as NO₂, BF₂ or XH₂): benchmark F against a published case, e.g. the ortho-fluoronitrobenzenes (Larsen & Nielsen, J. Mol. Struct. 1071, 111 (2014), doi:10.1016/j.molstruc.2014.04.076) or ethylamine NH₂ (Tsuboi et al., J. Chem. Phys. 63, 5177 (1975), doi:10.1063/1.431300). For planar AB₂ tops every axis definition gives the C₂ axis, so these cases test F, not the axis choice.
 
 ## Documentation
