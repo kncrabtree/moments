@@ -409,6 +409,13 @@ def read_frames(path, input_format=None, units='angstrom'):
     return READERS[fmt](path, units)
 
 
+def _same_frame(g1, g2):
+    """True for the same atoms at the same coordinates. Frames of different
+    jobs in one output can hold different molecules."""
+    return g1.symbols == g2.symbols and np.allclose(g1.coords, g2.coords, rtol=0,
+                                                    atol=_CONVERGED_TOL)
+
+
 def read_geometry(path, input_format=None, frame=None, units='angstrom'):
     """One frame of `path` as a Geometry.
 
@@ -432,8 +439,7 @@ def read_geometry(path, input_format=None, frame=None, units='angstrom'):
                                 f'frame{"s" if n != 1 else ""} (0-{n - 1})', path)
     geom = frames[k]
     ref = geom.converged_frame
-    if frame is None and ref is not None and ref != k and not np.allclose(
-            geom.coords, frames[ref].coords, rtol=0, atol=_CONVERGED_TOL):
+    if frame is None and ref is not None and ref != k and not _same_frame(geom, frames[ref]):
         warnings.warn(GeometryWarning(
             f'{path}: the default frame {k} differs from frame {ref}, the geometry at '
             'the last convergence marker; select one with the frame argument '

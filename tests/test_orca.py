@@ -174,6 +174,22 @@ def test_default_frame_differing_from_converged_frame_warns(tmp_path):
     assert msgs == []
 
 
+def test_later_job_with_other_atoms_warns(tmp_path):
+    # A compound job whose last job holds another molecule: the converged
+    # frame has other atoms than the default frame, which then differs.
+    lines = OUT.read_text().splitlines()
+    ghost = GHOST.read_text().splitlines()
+    first_au = next(i for i, ln in enumerate(ghost) if 'COORDINATES (A.U.)' in ln)
+    au_end = next(i for i in range(first_au + 2, len(ghost)) if not ghost[i].strip())
+    job2 = ghost[ghost.index('CARTESIAN COORDINATES (ANGSTROEM)') - 1:au_end + 1]
+    term = next(i for i, ln in enumerate(lines) if 'TERMINATED NORMALLY' in ln)
+    p = tmp_path / 'compound.out'
+    p.write_text('\n'.join(lines[:term] + job2 + lines[term:]) + '\n')
+    geom, msgs = caught(read_geometry, p)
+    assert geom.natoms == 3
+    assert any('differs from frame 2' in m for m in msgs)
+
+
 def test_detection():
     assert detect_format(OUT) == 'orca'
     assert detect_format(SCAN) == 'orca'
