@@ -37,6 +37,22 @@
       "value": 6003.866499556456,
       "unit": "MHz"
     },
+    "I_a": {
+      "value": 0.0,
+      "unit": "amu A^2"
+    },
+    "I_b": {
+      "value": 84.17559059194409,
+      "unit": "amu A^2"
+    },
+    "I_c": {
+      "value": 84.17559059194409,
+      "unit": "amu A^2"
+    },
+    "kappa": {
+      "value": -1.0,
+      "unit": ""
+    },
     "Paa": {
       "value": 84.17559059194409,
       "unit": "amu A^2"

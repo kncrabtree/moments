@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from . import render as R
+from .rotor import line_angle_a
 from .render import (BALL_FRACTION, DEFAULT_OVERLAYS, LABEL_MODES, LAYOUTS, MIN_LABEL_FONT, PAD, LABEL_PAD,
                      LIGHT, PLANE_VIEWS, SHADE_LAYERS, SHADINGS, STICK_RADIUS, Scene)
 
@@ -153,11 +154,6 @@ def _rotor_style(n, several):
     return ONE_ROTOR_AXIS, ONE_ROTOR_RHO, 'Rotor axis', r'$\rho$'
 
 
-def _line_angle(u):
-    """Angle in degrees between the line along u and the a axis, in [0, 90]."""
-    return float(np.degrees(np.arccos(min(1.0, abs(u[0]) / np.linalg.norm(u)))))
-
-
 def legend_handles(result, overlays=DEFAULT_OVERLAYS, lw=1.1):
     """Legend handles of the rotor overlays, ordered so that a legend with one column per
     rotor (several rotors) shows the axis above rho. With the 'angles' overlay each entry
@@ -169,11 +165,11 @@ def legend_handles(result, overlays=DEFAULT_OVERLAYS, lw=1.1):
         c_ax, c_rho, l_ax, l_rho = _rotor_style(n, several)
         if 'axis' in overlays:
             if 'angles' in overlays:
-                l_ax += f', ∠(axis, a) = {_line_angle(rot.axis):.1f}°'
+                l_ax += f', ∠(axis, a) = {line_angle_a(rot.axis):.1f}°'
             handles.append(Line2D([], [], color=c_ax, lw=lw, label=l_ax))
         if 'rho' in overlays:
             if 'angles' in overlays:
-                l_rho += rf', ∠($\rho$, a) = {_line_angle(rot.rho_direction):.1f}°'
+                l_rho += rf', ∠($\rho$, a) = {line_angle_a(rot.rho_direction):.1f}°'
             handles.append(Line2D([], [], color=c_rho, lw=lw, ls=RHO_DASH, label=l_rho))
     return handles
 

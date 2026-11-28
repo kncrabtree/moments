@@ -63,6 +63,9 @@ def _build_params():
     p = {}
     for k in 'ABC':
         p[k] = ('MHz', 'PAM rotational constant')
+    for k in ('I_a', 'I_b', 'I_c'):
+        p[k] = ('amu A^2', 'Principal moment of inertia')
+    p['kappa'] = ('', "Ray's asymmetry parameter (2B-A-C)/(A-C); -1 for a linear molecule, NaN for a spherical top")
     for k in ('Paa', 'Pbb', 'Pcc'):
         p[k] = ('amu A^2', 'PAM second moment')
     p['Delta'] = ('amu A^2', 'PAM inertial defect')
@@ -77,10 +80,14 @@ def _build_params():
     for k in 'abc':
         q[f'rho_{k}'] = ('', 'Component of the rho vector')
     q['rho'] = ('', 'Magnitude of the rho vector')
-    q['r'] = ('', 'r parameter for the F calculation')
+    q['I_red'] = ('amu A^2', 'Reduced torsional moment of inertia I_alpha - L.I^-1.L, other tops frozen')
+    q['r'] = ('', 'r parameter for the F calculation, I_red/I_alpha')
     q['F'] = ('MHz', 'Internal-rotation constant F, exact kinetics, other tops frozen')
     q['F_xiam_model'] = ('MHz', 'F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)')
     q['rho_model_angle'] = ('deg', 'Angle between the exact rho and the XIAM-model rho')
+    q['axis_angle_a'] = ('deg', 'Angle between the rotor axis line and the a axis, in [0, 90]')
+    q['rho_angle_a'] = ('deg', 'Angle between the rho line and the a axis, in [0, 90]')
+    q['theta_ram'] = ('deg', 'Angle of the PAM-RAM rotation: arccos(R_aa), the RAM a axis from the PAM a axis')
     for k in ('A_ram', 'B_ram', 'C_ram'):
         q[k] = ('MHz', 'RAM rotational constant')
     for k in ('D_ab', 'D_bc', 'D_ac'):
@@ -191,6 +198,9 @@ def to_record(result):
     v = {}
     for k, x in zip('ABC', result.rotational_constants):
         v[k] = x
+    for k, x in zip(('I_a', 'I_b', 'I_c'), result.principal_moments):
+        v[k] = x
+    v['kappa'] = result.kappa
     for k, x in zip(('Paa', 'Pbb', 'Pcc'), result.second_moments):
         v[k] = x
     v['Delta'] = result.inertial_defect
@@ -206,10 +216,14 @@ def to_record(result):
         for k, x in zip('abc', rot.rho):
             v[f'{p}rho_{k}'] = x
         v[p + 'rho'] = rot.rho_magnitude
+        v[p + 'I_red'] = rot.i_red
         v[p + 'r'] = rot.r
         v[p + 'F'] = rot.F
         v[p + 'F_xiam_model'] = rot.F_xiam_model
         v[p + 'rho_model_angle'] = rot.rho_model_angle
+        v[p + 'axis_angle_a'] = rot.axis_angle_a
+        v[p + 'rho_angle_a'] = rot.rho_angle_a
+        v[p + 'theta_ram'] = rot.theta_ram
         v[p + 'A_ram'] = rot.A_ram
         v[p + 'B_ram'] = rot.B_ram
         v[p + 'C_ram'] = rot.C_ram

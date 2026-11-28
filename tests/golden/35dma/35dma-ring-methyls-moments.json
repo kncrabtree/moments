@@ -136,6 +136,22 @@
       "value": 679.7494957079601,
       "unit": "MHz"
     },
+    "I_a": {
+      "value": 290.39910111299776,
+      "unit": "amu A^2"
+    },
+    "I_b": {
+      "value": 462.55821909497735,
+      "unit": "amu A^2"
+    },
+    "I_c": {
+      "value": 743.4783131526999,
+      "unit": "amu A^2"
+    },
+    "kappa": {
+      "value": -0.22148402297796285,
+      "unit": ""
+    },
     "Paa": {
       "value": 457.8187155673398,
       "unit": "amu A^2"
@@ -208,6 +224,10 @@
       "value": 0.007000302052812911,
       "unit": ""
     },
+    "rotor1.I_red": {
+      "value": 3.1206915741773913,
+      "unit": "amu A^2"
+    },
     "rotor1.r": {
       "value": 0.9930444830098493,
       "unit": ""
@@ -222,6 +242,18 @@
     },
     "rotor1.rho_model_angle": {
       "value": 2.7731503231303557e-13,
+      "unit": "deg"
+    },
+    "rotor1.axis_angle_a": {
+      "value": 78.44255947986244,
+      "unit": "deg"
+    },
+    "rotor1.rho_angle_a": {
+      "value": 71.958042359478,
+      "unit": "deg"
+    },
+    "rotor1.theta_ram": {
+      "value": 71.95804235947799,
       "unit": "deg"
     },
     "rotor1.A_ram": {
@@ -300,6 +332,10 @@
       "value": 0.009273116371155658,
       "unit": ""
     },
+    "rotor2.I_red": {
+      "value": 3.1148933395333374,
+      "unit": "amu A^2"
+    },
     "rotor2.r": {
       "value": 0.9909449902546259,
       "unit": ""
@@ -314,6 +350,18 @@
     },
     "rotor2.rho_model_angle": {
       "value": 1.4316962245993538e-14,
+      "unit": "deg"
+    },
+    "rotor2.axis_angle_a": {
+      "value": 41.5057811005912,
+      "unit": "deg"
+    },
+    "rotor2.rho_angle_a": {
+      "value": 29.054497461442967,
+      "unit": "deg"
+    },
+    "rotor2.theta_ram": {
+      "value": 29.054497461442967,
       "unit": "deg"
     },
     "rotor2.A_ram": {

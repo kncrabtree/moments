@@ -16,9 +16,12 @@ from .geometry import Geometry, read_geometry
 from .plot import plot_result, save_figures
 from .render import DEFAULT_OVERLAYS
 from .report import print_result
-from .rotor import (MIN_NORMALIZED_I_RED, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
+from .rotor import (MIN_NORMALIZED_I_RED, line_angle_a, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
                     xiam_model_coupling)
 from .tidy import output_paths, to_json, to_table, write_csv
+
+#(A - C)/A below this makes a top spherical for Ray's kappa
+SPHERICAL_TOL = 1e-9
 
 #XIAM axis representations: the (x,y,z) axes as indices into (a,b,c)
 REPRESENTATIONS = { 'Ir' : [1,2,0], 'IIr' : [2,0,1], 'IIIr' : [0,1,2], 'Il' : [2,1,0], 'IIl' : [0,2,1], 'IIIl' : [1,0,2] }
@@ -62,6 +65,7 @@ class RotorResult:
     i_alpha: moment of inertia of the rotor about the axis
     F0: h/(8 pi^2 I_alpha) (MHz)
     F: RAM torsion-rotation constant (MHz), exact kinetics with the other tops frozen
+    i_red: reduced moment of inertia I_red = I_alpha - L.I^-1.L (amu A^2)
     r: I_red/I_alpha
     rho: the rho vector
     F_xiam_model: F with rho parallel to lambda_g I_alpha/I_g (XIAM)
@@ -79,6 +83,7 @@ class RotorResult:
     i_alpha: float
     F0: float
     F: float
+    i_red: float
     r: float
     rho: np.ndarray
     F_xiam_model: float
@@ -95,6 +100,22 @@ class RotorResult:
     @property
     def rho_direction(self):
         return rho_direction(self.rho)
+
+    @property
+    def axis_angle_a(self):
+        """Angle (deg, in [0, 90]) between the rotor axis line and the a axis."""
+        return line_angle_a(self.axis)
+
+    @property
+    def rho_angle_a(self):
+        """Angle (deg, in [0, 90]) between the rho line and the a axis."""
+        return line_angle_a(self.rho)
+
+    @property
+    def theta_ram(self):
+        """Angle (deg) of the PAM-to-RAM rotation: arccos of R_aa, the angle between the
+        RAM a axis and the principal a axis."""
+        return float(np.degrees(np.arccos(np.clip(self.ram_rotation[0,0],-1.0,1.0))))
 
     @property
     def A_ram(self):
@@ -193,6 +214,17 @@ class Result:
         """(Paa, Pbb, Pcc) in amu A^2."""
         p = self.principal_moments
         return ((p[1]+p[2]-p[0])/2,(p[2]+p[0]-p[1])/2,(p[0]+p[1]-p[2])/2)
+
+    @property
+    def kappa(self):
+        """Ray's asymmetry parameter (2B - A - C)/(A - C). A linear molecule (A infinite)
+        is the prolate limit -1; a spherical top, whose A - C is round-off, is NaN."""
+        A,B,C = self.rotational_constants
+        if np.isinf(A):
+            return -1.0
+        if A - C <= SPHERICAL_TOL*A:
+            return float('nan')
+        return float((2*B - A - C)/(A - C))
 
     @property
     def inertial_defect(self):
@@ -406,7 +438,7 @@ def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmo
 
     rotor = RotorResult(rotor_atoms=tuple(int(i) for i in rotor_atoms),frame_atom=nearest,axis_definition=axis_def,
                         axis=rotor_axis,axis_point=axis_point,axis_angles=axis_angles,
-                        i_alpha=i_alpha,F0=F0,F=F,r=r,rho=rho,F_xiam_model=F_sym,
+                        i_alpha=i_alpha,F0=F0,F=F,i_red=i_red,r=r,rho=rho,F_xiam_model=F_sym,
                         rho_model_angle=rho_model_angle,ram_rotation=ram_rot_matrix,
                         ram_constants=ram_rc,xiam=xiam,
                         axis_definition_requested=requested_axis_def)

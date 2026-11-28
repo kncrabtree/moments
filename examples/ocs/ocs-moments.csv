@@ -12,6 +12,10 @@ key,value,unit,description
 A,inf,MHz,PAM rotational constant
 B,6003.866499556456,MHz,PAM rotational constant
 C,6003.866499556456,MHz,PAM rotational constant
+I_a,0.0,amu A^2,Principal moment of inertia
+I_b,84.17559059194409,amu A^2,Principal moment of inertia
+I_c,84.17559059194409,amu A^2,Principal moment of inertia
+kappa,-1.0,,"Ray's asymmetry parameter (2B-A-C)/(A-C); -1 for a linear molecule, NaN for a spherical top"
 Paa,84.17559059194409,amu A^2,PAM second moment
 Pbb,0.0,amu A^2,PAM second moment
 Pcc,0.0,amu A^2,PAM second moment

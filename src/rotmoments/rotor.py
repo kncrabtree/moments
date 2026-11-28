@@ -15,6 +15,11 @@ def vec_angle(u,v):
     return np.arctan2(la.norm(np.cross(u,v)),np.dot(u,v))
 
 
+def line_angle_a(u):
+    """Angle in degrees, in [0, 90], between the line along u and the a axis."""
+    return float(np.degrees(np.arccos(min(1.0,abs(u[0])/la.norm(u)))))
+
+
 def xiam_angles(lam,rho,tol=1e-10):
     """
     XIAM/CAM angles for one axis representation.

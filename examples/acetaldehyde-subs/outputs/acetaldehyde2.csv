@@ -12,6 +12,10 @@ key,value,unit,description
 A,55755.72359543602,MHz,PAM rotational constant
 B,10123.182804988799,MHz,PAM rotational constant
 C,9045.728024378392,MHz,PAM rotational constant
+I_a,9.064163745813556,amu A^2,Principal moment of inertia
+I_b,49.92293611316563,amu A^2,Principal moment of inertia
+I_c,55.86935701287366,amu A^2,Principal moment of inertia
+kappa,-0.9538662006948243,,"Ray's asymmetry parameter (2B-A-C)/(A-C); -1 for a linear molecule, NaN for a spherical top"
 Paa,48.36406469011286,amu A^2,PAM second moment
 Pbb,7.505292322760788,amu A^2,PAM second moment
 Pcc,1.5588714230527678,amu A^2,PAM second moment
@@ -30,10 +34,14 @@ rotor1.rho_a,-0.3242650409876676,,Component of the rho vector
 rotor1.rho_b,-0.024902521530194545,,Component of the rho vector
 rotor1.rho_c,1.2814913802849991e-08,,Component of the rho vector
 rotor1.rho,0.3252198523849609,,Magnitude of the rho vector
-rotor1.r,0.6916506337463043,,r parameter for the F calculation
+rotor1.I_red,2.207266204868213,amu A^2,"Reduced torsional moment of inertia I_alpha - L.I^-1.L, other tops frozen"
+rotor1.r,0.6916506337463043,,"r parameter for the F calculation, I_red/I_alpha"
 rotor1.F,228961.5123543863,MHz,"Internal-rotation constant F, exact kinetics, other tops frozen"
 rotor1.F_xiam_model,228961.51235438633,MHz,F with rho parallel to lambda_g*I_alpha/I_g (as XIAM)
 rotor1.rho_model_angle,3.7864985799564365e-15,deg,Angle between the exact rho and the XIAM-model rho
+rotor1.axis_angle_a,22.927188370530153,deg,"Angle between the rotor axis line and the a axis, in [0, 90]"
+rotor1.rho_angle_a,4.391513418438286,deg,"Angle between the rho line and the a axis, in [0, 90]"
+rotor1.theta_ram,4.391513418438203,deg,"Angle of the PAM-RAM rotation: arccos(R_aa), the RAM a axis from the PAM a axis"
 rotor1.A_ram,55488.17221105022,MHz,RAM rotational constant
 rotor1.B_ram,10390.734189374522,MHz,RAM rotational constant
 rotor1.C_ram,9045.728024378464,MHz,RAM rotational constant

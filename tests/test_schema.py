@@ -88,7 +88,8 @@ def test_schema1_single_files_read_upgraded(suffix):
     assert 'rotor1.F0' in rec.values and 'F0' not in rec.values and 'rotor1.xiam.IIl.gamma' in rec.values
     assert 'xiam.IIl.BK' in rec.values
     new = to_record(compute(str(DMSE), rotor_atoms=[1, 2, 3, 4]))
-    assert list(rec.values) == list(new.values)
+    #the schema-1 file predates later keys: its keys are the same keys in the same order, without those
+    assert list(rec.values) == [k for k in new.values if k in rec.values]
     assert all(np.isclose(rec.values[k], new.values[k], rtol=1e-10, atol=1e-8) for k in rec.values)
 
 
