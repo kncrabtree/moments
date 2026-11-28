@@ -184,13 +184,3 @@ def test_printed_batch_table_fits_long_keys(capsys):
     # the key column is as wide as the longest key, so no key runs into its values
     assert all(l[longest] == ' ' and l[longest - 1] != ' ' or len(l.split()[0]) < longest for l in rows)
     assert all(l.split()[1].replace('.', '', 1).replace('-', '', 1).isdigit() for l in rows)
-
-
-def test_xiam_block_needs_at_most_one_rotor():
-    from rotmoments import xiam_block
-    rec = to_record(compute(str(DMSE), rotor_atoms=[1, 2, 3, 4]))
-    two = Record({**rec.metadata, 'rotors': rec.metadata['rotors'] * 2}, rec.values)
-    with pytest.raises(ValueError, match='one rotor'):
-        xiam_block(two)
-    with pytest.raises(ValueError, match='one rotor'):
-        xiam_block(two, representation='Ir')

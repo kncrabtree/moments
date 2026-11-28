@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 import rotmoments as rm
-from conftest import DATA, random_rotation, read_xyz, write_xyz
+from conftest import DATA, ROOT, random_rotation, read_xyz, write_xyz
+from test_multirotor import three_tops  # noqa: F401  (fixture)
 
 ACET = DATA / 'acetaldehyde.xyz'
 ROTOR = [1, 4, 5, 6]
@@ -28,7 +29,7 @@ delta_1         2.740170366  ! rad
 epsil_1         3.141592023  ! rad
 """
 
-VALUE_LINE = re.compile(r'^(BJ|BK|B-|F0_\d|delta_\d|epsil_\d|F_\d|rho_\d|beta_\d|gamma_\d) +(-?\d+\.\d{9})  ! (GHz|rad|dimensionless)$')
+VALUE_LINE = re.compile(r'^(BJ|BK|B-|F0_\d|delta_\d|epsil_\d|F_\d|F12|rho_\d|beta_\d|gamma_\d) +(-?\d+\.\d{9})  ! (GHz|rad|dimensionless)$')
 
 
 def acet(**kw):
@@ -319,6 +320,303 @@ def test_rotation_translation_invariance(tmp_path, rng):
             assert abs(diff) < (1e-5 if k.startswith('epsil') else 5e-9), k
 
 
+# ---- two rotors
+
+DMSE = ROOT / 'tests' / 'golden' / 'dmse' / 'dmse_rs.xyz'
+DMSE_TOPS = [[1, 2, 3, 4], [5, 6, 7, 8]]
+PAIR_MODEL = ['BJ', 'BK', 'B-', 'F0_1', 'delta_1', 'epsil_1', 'F0_2', 'delta_2', 'epsil_2']
+PAIR_EXACT = ['BJ', 'BK', 'B-', 'F_1', 'rho_1', 'beta_1', 'gamma_1', 'F_2', 'rho_2', 'beta_2', 'gamma_2', 'F12']
+
+#dimethyl selenide r_s, both methyls (the block without its version line)
+DMSE_BLOCK = """\
+\\ representation Ir (x=b y=c z=a)
+\\ top 1: rotor atoms 1,2,3,4, axis principal, I_alpha 3.246782 amu A^2
+\\ top 2: rotor atoms 5,6,7,8, axis principal, I_alpha 3.246782 amu A^2
+\\ XIAM derives: F_1 166.082618771 GHz, F_2 166.082618771 GHz, F12 -4.987038103 GHz
+\\ XIAM derives: rho_1 0.063390730, beta_1 0.447915104 rad, gamma_1 3.141592654 rad; rho_2 0.063390730, beta_2 2.693677550 rad, gamma_2 3.141592654 rad
+\\ exact kinetics: F_1 166.082618771 GHz, F_2 166.082618771 GHz, F12 -4.987038103 GHz, rho model angles 0.0000, 0.0000 deg
+\\ not set: V1n_1, V1n_2 (V3, GHz), Vss, Vcc and all distortion, quadrupole and dipole terms
+BJ              5.749381578  ! GHz
+BK              5.529960105  ! GHz
+B-              1.198679519  ! GHz
+F0_1          155.655361696  ! GHz
+delta_1         0.662433544  ! rad
+epsil_1         3.141592654  ! rad
+F0_2          155.655361696  ! GHz
+delta_2         2.479159109  ! rad
+epsil_2         3.141592654  ! rad
+"""
+
+
+def dmse(**kw):
+    return rm.compute(str(DMSE), rotor_atoms=DMSE_TOPS, **kw)
+
+
+def header(text, start):
+    return next(l for l in text.splitlines() if l.startswith('\\ ' + start))
+
+
+def numbers(line):
+    return [float(x) for x in re.findall(r'-?\d+\.\d{9}', line)]
+
+
+def model_rho(v, n):
+    """|rho_n| of XIAM's symmetric-top model: |lambda_g B_g| / F0 (MHz)."""
+    return np.linalg.norm([v[f'rotor{n}.lambda_{c}'] * v[k] for c, k in zip('abc', 'ABC')]) / v[f'rotor{n}.F0']
+
+
+def test_pair_block_text():
+    text = rm.xiam_block(dmse())
+    assert text.split('\n', 1)[1] == DMSE_BLOCK
+    check_grammar(text, PAIR_MODEL)
+
+
+def test_pair_model_values_and_header_match_record():
+    rec = rm.to_record(dmse())
+    v = rec.values
+    text = rm.xiam_block(rec)
+    got = value_lines(text)
+    assert got['BJ'] == pytest.approx(v['xiam.Ir.BJ'] / 1e3, abs=5e-10)
+    for n in (1, 2):
+        assert got[f'F0_{n}'] == pytest.approx(v[f'rotor{n}.F0'] / 1e3, abs=5e-10)
+        assert got[f'delta_{n}'] == pytest.approx(np.radians(v[f'rotor{n}.xiam.Ir.delta']), abs=5e-10)
+        assert got[f'epsil_{n}'] == pytest.approx(np.radians(v[f'rotor{n}.xiam.Ir.epsilon']), abs=5e-10)
+    assert 'F12' not in got
+    derived = numbers(header(text, 'XIAM derives: F_1'))
+    assert derived == pytest.approx([v[f'coupling.F_xiam_model.{k}'] / 1e3 for k in ('1.1', '2.2', '1.2')], abs=5e-10)
+    rho_beta_gamma = numbers(header(text, 'XIAM derives: rho_1'))
+    for n in (1, 2):
+        rho, beta, gamma = rho_beta_gamma[3 * n - 3:3 * n]
+        assert rho == pytest.approx(model_rho(v, n), abs=5e-10)
+        assert beta == pytest.approx(np.radians(v[f'rotor{n}.xiam.Ir.beta']), abs=5e-10)
+        assert gamma == pytest.approx(np.radians(v[f'rotor{n}.xiam.Ir.gamma']), abs=5e-10)
+    exact = numbers(header(text, 'exact kinetics'))
+    assert exact == pytest.approx([v[f'coupling.F.{k}'] / 1e3 for k in ('1.1', '2.2', '1.2')], abs=5e-10)
+
+
+def test_pair_exact_values_and_header():
+    rec = rm.to_record(dmse(isotopes={2: 2, 6: 2}))
+    v = rec.values
+    assert v['rotor1.rho_model_angle'] > 0.1
+    text = rm.xiam_block(rec, 'Ir', 'exact')
+    check_grammar(text, PAIR_EXACT)
+    got = value_lines(text)
+    for n in (1, 2):
+        rho = np.array([v[f'rotor{n}.rho_{c}'] for c in 'abc'])
+        assert got[f'F_{n}'] == pytest.approx(v[f'coupling.F.{n}.{n}'] / 1e3, abs=5e-10)
+        assert got[f'rho_{n}'] == pytest.approx(np.linalg.norm(rho), abs=5e-10)
+        #the written beta and gamma rebuild the exact rho in the representation's axes
+        b, g = got[f'beta_{n}'], got[f'gamma_{n}']
+        rebuilt = got[f'rho_{n}'] * np.array([np.sin(b) * np.cos(g), np.sin(b) * np.sin(g), np.cos(b)])
+        assert rebuilt == pytest.approx(rho[rm.results.REPRESENTATIONS['Ir']], abs=5e-9)
+    assert got['F12'] == pytest.approx(v['coupling.F.1.2'] / 1e3, abs=5e-10)
+    assert numbers(header(text, 'exact kinetics: F12'))[0] == got['F12']
+    #the exact F12 of this asymmetric top is not the model one
+    model_f12 = numbers(header(rm.xiam_block(rec, 'Ir'), 'XIAM derives: F_1'))[2]
+    assert abs(model_f12 - got['F12']) > 1e-6
+
+
+@pytest.mark.parametrize('kinetics', ['model', 'exact'])
+@pytest.mark.parametrize('rep', rm.tidy.REPRESENTATIONS)
+def test_pair_grammar_all_representations(rep, kinetics):
+    names = PAIR_MODEL if kinetics == 'model' else PAIR_EXACT
+    check_grammar(rm.xiam_block(dmse(), rep, kinetics), names)
+
+
+def test_pair_representation_rule():
+    rec = rm.to_record(dmse())
+    assert rm.xiam_representation(rec) == 'Ir'
+    assert rm.xiam_block(rec).split('\n')[1].startswith('\\ representation Ir ')
+    assert rm.xiam_block(rec, 'IIr').split('\n')[1].startswith('\\ representation IIr ')
+    #Ir is the best of the three by a wide margin for both tops
+    v = rec.values
+    ax = rm.results.REPRESENTATIONS
+    rho = lambda n: np.array([v[f'rotor{n}.lambda_{c}'] * v[k] for c, k in zip('abc', 'ABC')])
+    score = {r: min(abs(rho(n)[ax[r][2]]) / np.linalg.norm(rho(n)) for n in (1, 2)) for r in ('Ir', 'IIr', 'IIIr')}
+    assert score['Ir'] > 0.8 and score['Ir'] > max(score['IIr'], score['IIIr'])
+
+
+def test_pair_representation_rule_three_tops(three_tops):
+    #the worst top decides: the representation maximizes the smaller |rho_z| / |rho|
+    path, rotors = three_tops
+    x = rm.compute(path, rotor_atoms=rotors)
+    v = rm.to_record(x).values
+    ax = rm.results.REPRESENTATIONS
+    for kinetics in ('model', 'exact'):
+        for tops in ((1, 2), (1, 3), (2, 3), (3, 1)):
+            def rho(n):
+                if kinetics == 'exact':
+                    return np.array([v[f'rotor{n}.rho_{c}'] for c in 'abc'])
+                return np.array([v[f'rotor{n}.lambda_{c}'] * v[k] for c, k in zip('abc', 'ABC')])
+            score = {r: min(abs(rho(n)[ax[r][2]]) / np.linalg.norm(rho(n)) for n in tops) for r in ('Ir', 'IIr', 'IIIr')}
+            best = max(score.values())
+            want = next(r for r in ('Ir', 'IIr', 'IIIr') if score[r] >= best - 1e-9)
+            assert rm.xiam_representation(x, kinetics, tops) == want, (kinetics, tops)
+
+
+def test_pair_representation_is_decided_by_the_worse_top():
+    #top 1 alone favors IIr and top 2 alone IIIr; the pair favors Ir, the best worst case
+    rec = rm.to_record(dmse())
+    lams = [[-0.08, -0.99, -0.10], [0.18, 0.07, -0.98]]
+    v = dict(rec.values)
+    for n, lam in enumerate(lams, 1):
+        for c, x in zip('abc', lam):
+            v[f'rotor{n}.lambda_{c}'] = x
+    ax = rm.results.REPRESENTATIONS
+    rho = [np.array([v[f'rotor{n}.lambda_{c}'] * v[k] for c, k in zip('abc', 'ABC')]) for n in (1, 2)]
+    frac = lambda r, n: abs(rho[n][ax[r][2]]) / np.linalg.norm(rho[n])
+    best = lambda tops: max(('Ir', 'IIr', 'IIIr'), key=lambda r: (min(frac(r, n) for n in tops), -('Ir', 'IIr', 'IIIr').index(r)))
+    assert (best([0]), best([1]), best([0, 1])) == ('IIr', 'IIIr', 'Ir')
+    assert rm.xiam_representation(rm.tidy.Record(rec.metadata, v)) == 'Ir'
+
+
+@pytest.fixture
+def xylene(tmp_path):
+    """A p-xylene-like geometry file: both methyls on the long (a) axis, top 1 at +a, so delta_1 = epsil_1 = 0
+    in Ir."""
+    syms, xyz = [], []
+    for sgn in (1, -1):
+        c = np.array([sgn * 2.9, 0, 0])
+        syms += ['C', 'H', 'H', 'H']
+        xyz += [c] + methyl(c, [sgn, 0, 0])
+    for k, (x, y) in enumerate([(1.4, 0), (0.7, 1.212), (-0.7, 1.212), (-1.4, 0), (-0.7, -1.212), (0.7, -1.212)]):
+        syms.append('C')
+        xyz.append(np.array([x, y, 0.0]))
+        if k not in (0, 3):
+            syms.append('H')
+            xyz.append(np.array([x, y, 0.0]) * (1 + 1.08 / np.hypot(x, y)))
+    return write_xyz(tmp_path / 'xylene.xyz', syms, np.array(xyz))
+
+
+def test_pair_top1_on_z_warns_adjf(xylene):
+    f = xylene
+    x = rm.compute(f, rotor_atoms=[[0, 1, 2, 3], [4, 5, 6, 7]])
+    warn = '\\ warning: top 1 lies on z; add "adjf 16" to block 2, or XIAM discards delta_2 and epsil_2'
+    text = rm.xiam_block(x)
+    got = value_lines(text)
+    assert got['delta_1'] == 0.0 and got['epsil_1'] == 0.0
+    lines = text.splitlines()
+    assert warn in lines
+    assert lines.index(warn) < next(i for i, l in enumerate(lines) if l.startswith('BJ'))
+    check_grammar(text, PAIR_MODEL)
+    #not when top 1 is off z (another representation), in exact mode, for dmse, or with the tops swapped
+    assert 'adjf' not in rm.xiam_block(x, 'IIr')
+    assert 'adjf' not in rm.xiam_block(x, kinetics='exact')
+    assert 'adjf' not in rm.xiam_block(dmse())
+    swapped = rm.compute(f, rotor_atoms=[[4, 5, 6, 7], [0, 1, 2, 3]])
+    assert value_lines(rm.xiam_block(swapped))['delta_1'] > 3.0 and 'adjf' not in rm.xiam_block(swapped)
+
+
+def test_pair_ch2d_warning():
+    for iso, top in (({2: 2}, 1), ({6: 2}, 2)):
+        x = dmse(isotopes=iso)
+        angle = rm.to_record(x).values[f'rotor{top}.rho_model_angle']
+        assert angle > rm.fitinput.SYMMETRIC_TOP_TOL
+        warns = [l for l in rm.xiam_block(x).splitlines() if l.startswith('\\ warning')]
+        assert len(warns) == 1 and f'top {top} rho model angle {angle:.4f} deg' in warns[0]
+    assert 'warning' not in rm.xiam_block(dmse())
+    assert 'warning' not in rm.xiam_block(dmse(isotopes={0: 77}))
+
+
+def test_pair_all_input_paths_agree(tmp_path):
+    res = dmse(isotopes={2: 2})
+    rm.write_csv(res, tmp_path / 'a.csv')
+    rm.to_json(res, tmp_path / 'a.json')
+    for kinetics in ('model', 'exact'):
+        want = rm.xiam_block(res, kinetics=kinetics)
+        for obj in (rm.to_record(res), rm.to_table(res), rm.read_csv(tmp_path / 'a.csv'),
+                    rm.from_json(tmp_path / 'a.json'), rm.from_json((tmp_path / 'a.json').read_text())):
+            assert rm.xiam_block(obj, kinetics=kinetics) == want
+
+
+def test_pair_batch_input_paths_agree(tmp_path):
+    results = [dmse(), dmse(isotopes={0: 77}), dmse(isotopes={2: 2})]
+    want = rm.xiam_blocks(results)
+    assert want.count('XIAM parameter block') == 3
+    rm.write_csv(results, tmp_path / 'b.csv')
+    rm.to_json(results, tmp_path / 'b.json')
+    for objs in ([rm.to_record(r) for r in results], rm.batch_table([rm.to_record(r) for r in results]),
+                 rm.read_csv(tmp_path / 'b.csv'), rm.from_json(tmp_path / 'b.json')):
+        assert rm.xiam_blocks(objs) == want
+
+
+def test_pair_rotation_translation_invariance(tmp_path, rng):
+    syms, xyz = read_xyz(DMSE)
+    f = write_xyz(tmp_path / 'rot.xyz', syms, xyz @ random_rotation(rng).T + rng.normal(size=3))
+    for kinetics in ('model', 'exact'):
+        want = value_lines(rm.xiam_block(dmse(), kinetics=kinetics))
+        got = value_lines(rm.xiam_block(rm.compute(f, rotor_atoms=DMSE_TOPS), kinetics=kinetics))
+        assert got.keys() == want.keys()
+        for k in want:
+            assert got[k] == pytest.approx(want[k], abs=5e-9), k
+
+
+# ---- three or more rotors
+
+def test_three_tops_need_a_selection(three_tops):
+    path, rotors = three_tops
+    x = rm.compute(path, rotor_atoms=rotors)
+    with pytest.raises(ValueError, match='at most two rotors'):
+        rm.xiam_block(x)
+    with pytest.raises(ValueError, match='at most two rotors'):
+        rm.xiam_representation(x)
+    with pytest.raises(ValueError, match='at most two rotors'):
+        rm.xiam_blocks([x])
+    for tops in ((1,), (1, 2, 3), (1, 1), (0, 1), (1, 4), (1.0, 2), ('1', '2'), (True, 2)):
+        with pytest.raises(ValueError, match='tops'):
+            rm.xiam_block(x, tops=tops)
+
+
+@pytest.mark.parametrize('kinetics', ['model', 'exact'])
+@pytest.mark.parametrize('tops', [(1, 2), (1, 3), (3, 1), (2, 3)])
+def test_tops_selection_equals_the_two_rotor_calculation(three_tops, tops, kinetics):
+    #the unselected rotor is frozen in the frame, as in a calculation that lists only the pair
+    path, rotors = three_tops
+    x3 = rm.compute(path, rotor_atoms=rotors)
+    x2 = rm.compute(path, rotor_atoms=[rotors[t - 1] for t in tops])
+    got = rm.xiam_block(x3, 'Ir', kinetics, tops)
+    want = rm.xiam_block(x2, 'Ir', kinetics)
+    gl, wl = got.splitlines(), want.splitlines()
+    assert [l for l in gl if l.startswith('\\ top')] == [l for l in wl if l.startswith('\\ top')]
+    assert gl[2].startswith(f'\\ top 1: rotor atoms {",".join(map(str, rotors[tops[0] - 1]))}')
+    gv, wv = value_lines(got), value_lines(want)
+    assert gv.keys() == wv.keys() and len(gv) == len(PAIR_MODEL if kinetics == 'model' else PAIR_EXACT)
+    for k in gv:
+        assert gv[k] == pytest.approx(wv[k], abs=5e-9), k
+    assert rm.xiam_representation(x3, kinetics, tops) == rm.xiam_representation(x2, kinetics)
+
+
+def test_tops_order_swaps_top_labels(three_tops):
+    path, rotors = three_tops
+    x = rm.compute(path, rotor_atoms=rotors)
+    a = value_lines(rm.xiam_block(x, 'Ir', 'exact', (1, 3)))
+    b = value_lines(rm.xiam_block(x, 'Ir', 'exact', (3, 1)))
+    for k in ('F', 'rho', 'beta', 'gamma'):
+        assert a[f'{k}_1'] == b[f'{k}_2'] and a[f'{k}_2'] == b[f'{k}_1'], k
+    assert a['F12'] == pytest.approx(b['F12'], abs=1e-12)
+
+
+def test_tops_for_two_rotors():
+    #(1, 2) is the default order of a two-rotor calculation; (2, 1) reverses it
+    x = dmse(isotopes={2: 2})
+    assert rm.xiam_block(x, tops=(1, 2)) == rm.xiam_block(x)
+    rev = value_lines(rm.xiam_block(x, 'Ir', 'exact', (2, 1)))
+    fwd = value_lines(rm.xiam_block(x, 'Ir', 'exact'))
+    assert rev['F_1'] == fwd['F_2'] and rev['rho_2'] == fwd['rho_1'] and rev['F12'] == fwd['F12']
+    with pytest.raises(ValueError, match='tops'):
+        rm.xiam_block(acet(), tops=(1, 2))
+
+
+def test_tops_in_batches(three_tops):
+    path, rotors = three_tops
+    results = [rm.compute(path, rotor_atoms=rotors), rm.compute(path, rotor_atoms=rotors, isotopes={0: 13})]
+    text = rm.xiam_blocks(results, tops=(2, 3))
+    assert text.count('XIAM parameter block') == 2
+    assert text == rm.xiam_blocks([rm.to_record(r) for r in results], tops=(2, 3))
+    with pytest.raises(ValueError, match='at most two'):
+        rm.xiam_blocks(results)
+
+
 # ---- batch and warnings
 
 def test_batch_blocks_and_ch2d_warning():
@@ -407,9 +705,39 @@ V 0
 J 3
 """
 
+#two equivalent-barrier tops of dimethyl selenide (V3 150 cm-1), J up to 2
+PAIR_DECK = """\
+rotmoments xiam two-top block test
+
+ntop 2
+ints 3
+freq_l 0.5
+freq_h 400
+limit 0
+maxm 12
+{control}
+{block}V1n_1 4496.886870000
+V1n_2 4496.886870000
+mu_x 1.0
+mu_y 1.0
+mu_z 1.0
+
+
+S 0 0
+S 0 1
+S 1 0
+S 1 1
+S 1 -1
+
+V 0 0
+
+J 2
+"""
+
 LINE = re.compile(r'^\s*((?:\d+\s+){6})(rigid|S \d+ V \d+ B \d+)\s+(-?\d+\.\d+)')
 CONTINUATION = re.compile(r'^\s+(S \d+)\s+(-?\d+\.\d+)')
-ECHO = re.compile(r'^\s?(\\?)([\w-]+)\s+(-?\d+\.\d+)\s*$')
+#an echoed parameter: its value, and for two tops the value of top 2 in a second column
+ECHO = re.compile(r'^\s?(\\?)([\w-]+)\s+(-?\d+\.\d+)(?:\s+(-?\d+\.\d+))?\s*$')
 
 
 @pytest.fixture(autouse=True)
@@ -418,8 +746,8 @@ def xiam_scratch_dir(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
 
-def run_xiam(block, control=''):
-    deck = DECK.format(block=block, control=control + '\n' if control else '')
+def run_xiam(block, control='', deck=DECK):
+    deck = deck.format(block=block, control=control + '\n' if control else '')
     out = subprocess.run([XIAM_BIN], input=deck, capture_output=True, text=True, timeout=300).stdout
     lines = {}
     qn = None
@@ -437,6 +765,8 @@ def run_xiam(block, control=''):
         m = ECHO.match(line)
         if m:
             echo.setdefault(m.group(1) + m.group(2), float(m.group(3)))
+            if m.group(4):
+                echo.setdefault(m.group(1) + m.group(2) + '#2', float(m.group(4)))
     return out, echo, lines
 
 
@@ -508,3 +838,75 @@ def test_xiam_exact_representations_agree_with_woods_0():
         ref = ref or lines
         assert lines.keys() == ref.keys(), rep
         assert max(abs(lines[k] - ref[k]) for k in ref) < 1e-3, rep
+
+
+def echoed(echo, name, top):
+    """XIAM's echo of a parameter for top 1 or 2 (derived values are echoed with a leading backslash)."""
+    key = name + ('' if top == 1 else '#2')
+    return echo[key] if key in echo else echo['\\' + key]
+
+
+def same_angle(a, b):
+    """Angles equal modulo 2 pi (XIAM echoes +pi as -pi)."""
+    return np.cos(a) == pytest.approx(np.cos(b), abs=1e-8) and np.sin(a) == pytest.approx(np.sin(b), abs=1e-8)
+
+
+@needs_xiam
+def test_xiam_pair_model_block_echo():
+    text = rm.xiam_block(dmse())
+    out, echo, lines = run_xiam(text, deck=PAIR_DECK)
+    assert 'ERROR' not in out and 'STOP' not in out and lines
+    #XIAM derives everything the header promises
+    f1, f2, f12 = numbers(header(text, 'XIAM derives: F_1'))
+    assert (echoed(echo, 'F', 1), echoed(echo, 'F', 2), echoed(echo, 'F12', 1)) == pytest.approx((f1, f2, f12), abs=1e-8)
+    rbg = numbers(header(text, 'XIAM derives: rho_1'))
+    got = value_lines(text)
+    for n in (1, 2):
+        rho, beta, gamma = rbg[3 * n - 3:3 * n]
+        assert echoed(echo, 'rho', n) == pytest.approx(rho, abs=1e-8)
+        assert same_angle(echoed(echo, 'beta', n), beta) and same_angle(echoed(echo, 'gamma', n), gamma)
+        assert echoed(echo, 'F0', n) == pytest.approx(got[f'F0_{n}'], abs=1e-8)
+        assert same_angle(echoed(echo, 'delta', n), got[f'delta_{n}'])
+        assert same_angle(echoed(echo, 'epsil', n), got[f'epsil_{n}'])
+
+
+@needs_xiam
+def test_xiam_pair_exact_block_values_kept():
+    text = rm.xiam_block(dmse(isotopes={2: 2}), 'Ir', 'exact')
+    out, echo, _ = run_xiam(text, deck=PAIR_DECK)
+    assert re.search(r'new adj :\s+0\n', out) and 'ERROR' not in out and 'STOP' not in out
+    got = value_lines(text)
+    assert (echoed(echo, 'F', 1), echoed(echo, 'F', 2), echoed(echo, 'F12', 1)) == pytest.approx(
+        (got['F_1'], got['F_2'], got['F12']), abs=1e-8)
+    for n in (1, 2):
+        assert echoed(echo, 'rho', n) == pytest.approx(got[f'rho_{n}'], abs=1e-8)
+        assert same_angle(echoed(echo, 'beta', n), got[f'beta_{n}'])
+        assert same_angle(echoed(echo, 'gamma', n), got[f'gamma_{n}'])
+
+
+@needs_xiam
+@pytest.mark.parametrize('kinetics', ['model', 'exact'])
+def test_xiam_pair_representations_agree_with_woods_0(kinetics):
+    x = dmse()
+    ref = None
+    for rep in rm.tidy.REPRESENTATIONS:
+        out, _, lines = run_xiam(rm.xiam_block(x, rep, kinetics), 'woods 0', PAIR_DECK)
+        assert 'ERROR' not in out and lines
+        ref = ref or lines
+        assert lines.keys() == ref.keys(), rep
+        assert max(abs(lines[k] - ref[k]) for k in ref) < 1e-3, rep
+    assert any(k[1] == 'rigid' for k in ref) and any(k[1] != 'rigid' for k in ref)
+
+
+@needs_xiam
+def test_xiam_pair_top1_on_z_needs_adjf_16(xylene):
+    #delta_1 = epsil_1 = 0: without adjf 16 XIAM discards delta_2 and epsil_2 and its F12 is wrong
+    text = rm.xiam_block(rm.compute(xylene, rotor_atoms=[[0, 1, 2, 3], [4, 5, 6, 7]]))
+    assert 'adjf 16' in text
+    want = numbers(header(text, 'XIAM derives: F_1'))
+    _, wrong, _ = run_xiam(text, deck=PAIR_DECK)
+    out, fixed, _ = run_xiam(text, 'adjf 16', PAIR_DECK)
+    assert 'ERROR' not in out
+    assert echoed(fixed, 'F12', 1) == pytest.approx(want[2], abs=1e-8)
+    assert (echoed(fixed, 'F', 1), echoed(fixed, 'F', 2)) == pytest.approx(want[:2], abs=1e-8)
+    assert abs(echoed(wrong, 'F12', 1) - want[2]) > 1.0
