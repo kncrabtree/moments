@@ -345,12 +345,18 @@ def test_flat_balls_are_flat_and_sticks_have_a_darker_body_and_a_stripe(acet):
         assert e[3] == 0 and any(np.allclose(f[:3], 0.65 * c + 0.35, atol=1e-6) for c in elem)
 
 
-def test_flat_sticks_are_stroked_on_all_four_sides(acet):
+def test_flat_sticks_are_stroked_on_all_four_sides_except_between_like_atoms(acet):
     parts, n = flat_parts(acet)
-    bodies = [v for v, f, e, w in parts if len(v) in (4, 5) and e[3] > 0]
-    assert bodies
-    for v in bodies:
-        assert len(v) == 5 and np.allclose(v[0], v[-1])       # closed polygon stroked all around
+    quads = [x for x in parts if len(x[0]) in (4, 5)]
+    bodies = quads[0::2]
+    assert all(e[3] > 0 for _, f, e, w in bodies)
+    open_ = [v for v, f, e, w in bodies if len(v) == 4]
+    closed = [v for v, f, e, w in bodies if len(v) == 5]
+    assert closed and all(np.allclose(v[0], v[-1]) for v in closed)   # stroked all around
+    # acetaldehyde's one C-C bond: both halves leave the midpoint cap unstroked
+    assert len(open_) == 2
+    mids = [0.5 * (v[0] + v[-1]) for v in open_]
+    assert np.allclose(mids[0], mids[1], atol=1e-9)
 
 
 def test_flat_stripe_side_follows_the_light(acet):

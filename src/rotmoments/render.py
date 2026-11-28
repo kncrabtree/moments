@@ -158,7 +158,8 @@ def scene_arrays(result, ball_fraction=BALL_FRACTION):
 
 
 class Scene:
-    """Atoms and half-bonds of one view in screen coordinates.
+    """Atoms and half-bonds of one view in screen coordinates. symbols (optional)
+    are the element symbols, used to tell bonds between atoms of one element.
 
     A bond is two half-bonds, one per end atom, each a stick that leaves ball i
     at p_i + sqrt(r_i^2 - rho_s^2) u (rho_s = STICK_RADIUS) and ends at the
@@ -172,11 +173,12 @@ class Scene:
     before i. Balls at a fraction of the vdW radius do not interpenetrate in
     real molecules, so the order is exact for every ball and its own bonds."""
 
-    def __init__(self, pcoords, radii, colors, bonds, R):
+    def __init__(self, pcoords, radii, colors, bonds, R, symbols=None):
         self.R = np.asarray(R, float)
         self.s = np.asarray(pcoords, float) @ self.R.T
         self.r = np.asarray(radii, float)
         self.colors = list(colors)
+        self.symbols = None if symbols is None else list(symbols)
         iu, ju = np.nonzero(np.triu(np.asarray(bonds, bool), 1))
         self.bonds = list(zip(iu.tolist(), ju.tolist()))
         d = self.s[ju] - self.s[iu]

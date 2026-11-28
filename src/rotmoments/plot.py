@@ -86,10 +86,11 @@ def _shaded_disc(center, r, color, shading, edge_lw):
     return out
 
 
-def _stick(p, q, w, color, shading, edge_lw):
-    """A half-bond (p, q are (x, y, depth) screen points) as patches. 'flat': a body slightly
-    darker than the element color, stroked on all four sides, with a lighter stripe displaced
-    toward the lit side by stick_shine. Shaded: a dark body, a color band and a highlight band,
+def _stick(p, q, w, color, shading, edge_lw, cap_end=True):
+    """A half-bond (p, q are (x, y, depth) screen points; q is the bond midpoint) as patches.
+    'flat': a body slightly darker than the element color, stroked on all four sides (without
+    the cap at q when cap_end is False, so a bond between two atoms of one element shows no
+    line at its midpoint), with a lighter stripe displaced toward the lit side by stick_shine. Shaded: a dark body, a color band and a highlight band,
     displaced the same way, using the darkening and lightening amounts of the balls."""
     from matplotlib.patches import PathPatch, Polygon
     from matplotlib.path import Path
@@ -103,7 +104,14 @@ def _stick(p, q, w, color, shading, edge_lw):
         return Polygon([p + lo * nrm, q + lo * nrm, q + hi * nrm, p + hi * nrm], closed=True, fc=fc, ec=ec, lw=lw)
     if shading == 'flat':
         c = FLAT_STRIPE_CENTER * w * (off @ nrm)
-        return [band(-w, w, _mix(color, 'black', FLAT_STICK_DARK), _edge(color), FLAT_STICK_EDGE * edge_lw),
+        body = _mix(color, 'black', FLAT_STICK_DARK)
+        if cap_end:
+            outline = band(-w, w, body, _edge(color), FLAT_STICK_EDGE * edge_lw)
+        else:
+            #an open path is filled as if closed but stroked only along its drawn segments
+            outline = PathPatch(Path([q - w * nrm, p - w * nrm, p + w * nrm, q + w * nrm]),
+                                fc=body, ec=_edge(color), lw=FLAT_STICK_EDGE * edge_lw)
+        return [outline,
                 band(c - FLAT_STRIPE_HALF * w, c + FLAT_STRIPE_HALF * w, _mix(color, 'white', FLAT_STICK_LIGHT))]
     c = off * w                                           # vector from the axis to the lit line
     cn = 0.5 * (c @ nrm)
@@ -126,8 +134,11 @@ def _draw_scene(ax, scene, shading, edge_lw):
             patches += _shaded_disc(scene.s[e, :2], scene.r[e], scene.colors[e], shading, edge_lw)
         else:
             h = e - n
+            nb = len(scene.hb_atom) // 2
+            same = scene.symbols is not None and \
+                scene.symbols[scene.hb_atom[h]] == scene.symbols[scene.hb_atom[(h + nb) % (2 * nb)]]
             patches += _stick(scene.hb_start[h], scene.hb_end[h], STICK_RADIUS,
-                              scene.colors[scene.hb_atom[h]], shading, edge_lw)
+                              scene.colors[scene.hb_atom[h]], shading, edge_lw, cap_end=not same)
     pc = PatchCollection(patches, match_original=True, zorder=2)
     ax.add_collection(pc)
     return pc
@@ -435,7 +446,7 @@ def plot_molecule(result, view='ab', ax=None, *, labels='auto', index_base=0, ov
         mat, name = R.auto_view(pcoords, radii, bonds), None
     else:
         mat, name = _view_matrix(view)
-    scene = Scene(pcoords, radii, colors, bonds, mat)
+    scene = Scene(pcoords, radii, colors, bonds, mat, symbols=[a.symbol for a in result.atoms])
     lo, hi = _extent(scene, mat, pcoords, radii, labels)
     frame = R.plane_name(mat) is not None
     if ax is None:
@@ -508,7 +519,7 @@ def _planes_figures(result, scenes, views, names, layout, labels, overlays, shad
     panels = [_Panel(s, n, xl, yl, k, framed, ax=ax)
               for s, n, (xl, yl), ax in zip(scenes, names, limits, axes)]
     if layout == 'grid':
-        sc = Scene(pcoords, radii, colors, bonds, oblique_view_matrix)
+        sc = Scene(pcoords, radii, colors, bonds, oblique_view_matrix, symbols=[a.symbol for a in result.atoms])
         lo, hi = R.spoke_extent(sc, pcoords, radii, _label_pad(labels))
         x, y, w, h = rects[3]
         lo, hi = R.fit_limits(lo, hi, w, h)
@@ -575,7 +586,7 @@ def plot_result(result, plot3d=False, *, layout=None, oblique=False, preset='dou
     geom = (pcoords, radii)
     names = ['ab', 'ac', 'bc']
     views = [R.oblique_view(*TILT, base=n) if plot3d else PLANE_VIEWS[n] for n in names]
-    scenes = [Scene(pcoords, radii, colors, bonds, v) for v in views]
+    scenes = [Scene(pcoords, radii, colors, bonds, v, symbols=[a.symbol for a in result.atoms]) for v in views]
     if layout is None:
         layout = 'separate' if plot3d else _default_layout(result, scenes, views, geom, labels, overlays, st)
     obl = None
@@ -585,7 +596,7 @@ def plot_result(result, plot3d=False, *, layout=None, oblique=False, preset='dou
                                  st, geom, plot3d, obl, colors, bonds)
     if oblique:
         fig, _ = _oblique_figure(result, labels, overlays, shading, index_base, st, geom,
-                                 Scene(pcoords, radii, colors, bonds, obl))
+                                 Scene(pcoords, radii, colors, bonds, obl, symbols=[a.symbol for a in result.atoms]))
         figs.append(fig)
     return figs, axes
 
