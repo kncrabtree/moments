@@ -2,7 +2,7 @@
 import numpy as np
 import numpy.linalg as la
 
-from .inertia import calc_I, com
+from .inertia import amuMHz, calc_I, com
 
 
 def vec_angle(u,v):
@@ -110,3 +110,77 @@ def rotor_kinetics(coords,masses,rotor_atoms,direction,point):
     rho = la.solve(I,L)
     i_red = i_alpha - L @ rho
     return i_alpha,L,rho,i_red
+
+
+def torsion_displacements(coords,masses,tops):
+    """
+    Displacement of every atom per unit torsion of each top, with the
+    center-of-mass drift removed. tops is a list of (atoms, direction, point);
+    returns an array (len(tops), natoms, 3). Built exactly as in rotor_kinetics.
+    """
+    u = np.zeros((len(tops),)+coords.shape)
+    for t,(atoms,direction,point) in enumerate(tops):
+        u[t][atoms] = np.cross(direction[None,:],coords[atoms]-point[None,:])
+        u[t] -= (masses @ u[t])/np.sum(masses)
+    return u
+
+
+def torsion_coupling(coords,masses,tops,kinetics):
+    """
+    Kinetic coupling of N >= 2 rigid tops, each turning about its own
+    frame-fixed line, with the molecular center of mass fixed.
+
+    tops: list of (atoms, direction, point), the arguments of rotor_kinetics;
+    kinetics: the matching rotor_kinetics tuples (I_alpha, L, rho, I_red).
+    coords must be principal-axis coordinates about the center of mass.
+    Returns (K, S, F) as N x N arrays:
+
+      K_tt'  = sum_i m_i u_ti.u_t'i     (K_tt = I_alpha of top t)
+      S      = K - L^T I^-1 L           (S_tt = I_red of top t, the others frozen)
+      F      = hbar^2/2 S^-1            (MHz)
+
+    For t != t', K_tt' = -P_t.P_t'/M with P_t the momentum of the top's center
+    of mass per unit torsion, so it vanishes for axes through the top's center
+    of mass. The torsion-rotation Hamiltonian is
+    sum_tt' F_tt' (p_t - rho_t.J)(p_t' - rho_t'.J) with rho_t = I^-1 L_t. F_tt
+    exceeds the one-top F of top t (the others frozen); F_12 is XIAM's F12,
+    and BELGI-2tops' f12 is 2 F_12. The diagonals of K and S are taken from
+    `kinetics` unchanged. ValueError if S is singular or ill-conditioned (e.g.
+    two tops on one line with no frame inertia about it, where only the
+    relative torsion exists).
+    """
+    n = len(tops)
+    u = torsion_displacements(coords,masses,tops)
+    K = np.zeros((n,n))
+    S = np.zeros((n,n))
+    for t in range(n):
+        K[t,t] = kinetics[t][0]
+        S[t,t] = kinetics[t][3]
+        for s in range(t+1,n):
+            K[t,s] = K[s,t] = np.sum(masses*np.einsum('ij,ij->i',u[t],u[s]))
+            S[t,s] = S[s,t] = K[t,s]-kinetics[t][1] @ kinetics[s][2]
+    cond = la.cond(S)
+    if not np.isfinite(cond) or cond > 1e12:
+        raise ValueError('The torsional kinetic matrix of the rotors is singular '
+                         f'(condition number {cond:.3g}): the torsions are not independent, e.g. two rotors on one '
+                         'line with no frame inertia about it. Treat the relative torsion as a single rotor.')
+    F = amuMHz*la.inv(S)
+    F = (F+F.T)/2
+    return K,S,F
+
+
+def xiam_model_coupling(rotational_constants,axes,F0):
+    """
+    F matrix (MHz) of XIAM's symmetric-top model for N tops.
+
+    rotational_constants: (A,B,C) in MHz; axes: the (N, 3) rotor directions in
+    the principal axis system; F0: the N values h/(8 pi^2 I_alpha) in MHz.
+    XIAM inverts fmat_tt' = (delta_tt' F0_t - sum_g B_g lambda_tg lambda_t'g)/(F0_t F0_t'),
+    which is the exact S/(hbar^2/2) when each top's L is I_alpha lambda and
+    the displacement drift vanishes.
+    """
+    axes = np.asarray(axes)
+    F0 = np.asarray(F0)
+    fm = (np.diag(F0)-(axes*rotational_constants[None,:]) @ axes.T)/np.outer(F0,F0)
+    F = la.inv(fm)
+    return (F+F.T)/2

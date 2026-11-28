@@ -9,15 +9,15 @@ from .elements import Atom, elements
 from .fitinput import xiam_block, xiam_blocks, xiam_representation
 from .inertia import abc, amu, amuMHz, bohr, calc_I, com, distance, hbar, vec_align
 from .io import readjmol
-from .results import Result, RotorResult, XiamRepresentation, compute, moments_calc
-from .rotor import rotor_axis_definitions, rotor_kinetics, xiam_angles
+from .results import Result, RotorResult, TorsionCoupling, XiamRepresentation, compute, moments_calc
+from .rotor import rotor_axis_definitions, rotor_kinetics, torsion_coupling, xiam_angles
 from .tidy import (PARAMS, ROTOR_PARAMS, Record, atoms_table, batch_table, from_json, read_csv, to_json,
                    to_record, to_table, upgrade_v1, write_csv)
 
 __all__ = ['Atom', 'elements', 'abc', 'amu', 'amuMHz', 'bohr', 'calc_I', 'com',
            'distance', 'hbar', 'vec_align', 'readjmol', 'moments_calc',
-           'compute', 'Result', 'RotorResult', 'XiamRepresentation',
+           'compute', 'Result', 'RotorResult', 'TorsionCoupling', 'XiamRepresentation',
            'PARAMS', 'ROTOR_PARAMS', 'Record', 'atoms_table', 'batch_table', 'from_json', 'read_csv', 'to_json',
            'to_record', 'to_table', 'upgrade_v1', 'write_csv',
            'xiam_block', 'xiam_blocks', 'xiam_representation',
-           'rotor_axis_definitions', 'rotor_kinetics', 'xiam_angles', '__version__']
+           'rotor_axis_definitions', 'rotor_kinetics', 'torsion_coupling', 'xiam_angles', '__version__']

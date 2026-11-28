@@ -12,7 +12,8 @@ from .inertia import bohr as bohr_radius
 from .io import readjmol
 from .plot import plot_result, save_figures
 from .report import print_result
-from .rotor import rotor_axis_definitions, rotor_kinetics, vec_angle, xiam_angles
+from .rotor import (rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
+                    xiam_model_coupling)
 from .tidy import output_paths, to_json, to_table, write_csv
 
 #XIAM axis representations: the (x,y,z) axes as indices into (a,b,c)
@@ -117,6 +118,27 @@ class RotorResult:
 
 
 @dataclass
+class TorsionCoupling:
+    """Kinetic coupling of N >= 2 torsions: rigid tops about their axis lines,
+    molecular center of mass fixed. Indices follow Result.rotors; matrices are
+    N x N and symmetric.
+
+    i_alpha: K, sum_i m_i u_ti.u_t'i (amu A^2); the diagonal is each rotor's i_alpha
+    i_red: S = K - L^T I^-1 L (amu A^2); the diagonal is each rotor's I_red,
+        with the other tops frozen
+    F: hbar^2/2 S^-1 (MHz). The torsion-rotation Hamiltonian is
+        sum_tt' F_tt' (p_t - rho_t.J)(p_t' - rho_t'.J), so F[0,1] is XIAM's F12
+        (BELGI-2tops' f12 is 2*F[0,1]); F[t,t] is the coupled F_t, larger than
+        RotorResult.F, which holds the other tops frozen
+    F_xiam_model: the same matrix from XIAM's symmetric-top model (MHz)
+    """
+    i_alpha: np.ndarray
+    i_red: np.ndarray
+    F: np.ndarray
+    F_xiam_model: np.ndarray
+
+
+@dataclass
 class Result:
     """Geometry and spectroscopic parameters of one isotopologue.
 
@@ -134,6 +156,7 @@ class Result:
     rotors: tuple of RotorResult in input order, empty if no rotor was given
     input_file: the path of the input file as given to compute
     input_units: 'angstrom' or 'bohr', the units of the input coordinates
+    coupling: TorsionCoupling of two or more rotors, else None
     """
     name: str
     atoms: list
@@ -147,6 +170,7 @@ class Result:
     rotors: tuple = ()
     input_file: str = ''
     input_units: str = 'angstrom'
+    coupling: TorsionCoupling = None
 
     @property
     def rotor(self):
@@ -173,10 +197,179 @@ class Result:
         return distance(self.pas_coords[None,:,:],self.pas_coords[:,None,:])
 
 
+def _rotor_lists(rotor_atoms):
+    """The rotors as a list of lists of int: a flat sequence of integers is one
+    rotor, a sequence of such sequences is several. TypeError otherwise."""
+    def is_int(x):
+        return isinstance(x,(int,np.integer)) and not isinstance(x,(bool,np.bool_))
+    seq = list(rotor_atoms)
+    if not seq:
+        raise ValueError('rotor_atoms is empty')
+    if all(is_int(x) for x in seq):
+        return [[int(x) for x in seq]]
+    if all(isinstance(x,(list,tuple,np.ndarray)) and np.ndim(x) == 1 for x in seq):
+        out = []
+        for x in seq:
+            if len(x) == 0:
+                raise ValueError('a rotor has no atoms')
+            if not all(is_int(i) for i in x):
+                raise TypeError(f'rotor atoms must be integers; got {list(x)!r}')
+            out.append([int(i) for i in x])
+        return out
+    raise TypeError('rotor_atoms must be a sequence of integers (one rotor) or a sequence of such sequences; '
+                    f'got {rotor_atoms!r}')
+
+
+def _axis_definitions_per_rotor(rotor_axis_def,n):
+    """One axis definition per rotor from a string (all rotors) or a sequence."""
+    if isinstance(rotor_axis_def,str):
+        return [rotor_axis_def]*n
+    defs = list(rotor_axis_def)
+    if len(defs) != n:
+        raise ValueError(f'rotor_axis_def has {len(defs)} entries for {n} rotor{"s" if n != 1 else ""}')
+    return defs
+
+
+def _check_rotor_set(rotor_lists,natoms):
+    """Reject repeated and out-of-range indices within a rotor, and rotors that
+    share atoms."""
+    multi = len(rotor_lists) > 1
+    for n,rot in enumerate(rotor_lists,1):
+        label = f'Rotor {n}: ' if multi else ''
+        counts = {}
+        for r in rot:
+            counts[r] = counts.get(r,0)+1
+        repeated = sorted(r for r,c in counts.items() if c > 1)
+        if repeated:
+            raise ValueError(f'{label}Rotor atom indices must be unique; repeated: {repeated}')
+        for r in rot:
+            if r < 0 or r >= natoms:
+                raise ValueError(f'{label}Rotor atom index out of range: {r} (the molecule has {natoms} atoms, '
+                                 f'indexed from 0)')
+    for i in range(len(rotor_lists)):
+        for j in range(i+1,len(rotor_lists)):
+            si,sj = set(rotor_lists[i]),set(rotor_lists[j])
+            if si < sj or sj < si:
+                raise ValueError(f'Rotors {i+1} and {j+1} are nested (one is part of the other); '
+                                 'nested rotors are not supported.')
+            if si & sj:
+                raise ValueError(f'Rotors {i+1} and {j+1} share atoms {sorted(si & sj)}; rotors must be disjoint.')
+
+
+def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmoi,rc):
+    """(RotorResult, rotor_kinetics tuple) of rotor n (0-based). The frame is
+    every atom in no rotor, so each rotor is built with the other rotors'
+    atoms excluded from it."""
+    rotor_atoms = rotor_lists[n]
+    multi = len(rotor_lists) > 1
+    label = f'Rotor {n+1}: ' if multi else ''
+    other_idx = frame_idx
+
+    #a rotor whose first atom is bonded to another rotor and not to the frame
+    if multi:
+        first = rotor_atoms[0]
+        if not any(conn[first,j] for j in other_idx):
+            for k,rot in enumerate(rotor_lists):
+                if k != n and any(conn[first,j] for j in rot):
+                    raise ValueError(f'{label}The first rotor atom ({a[first].symbol}{first}) is bonded to rotor {k+1}, '
+                                     'not to the frame; a rotor attached to another rotor is not supported.')
+
+    #the first rotor atom must be the rotor atom closest to the frame
+    frame_dist = [np.min(la.norm(pcoords[other_idx]-pcoords[r],axis=1)) for r in rotor_atoms]
+    if int(np.argmin(frame_dist)) != 0:
+        closest = rotor_atoms[int(np.argmin(frame_dist))]
+        raise ValueError(f'{label}The first rotor atom ({a[rotor_atoms[0]].symbol}{rotor_atoms[0]}) must be the rotor atom '
+                         f'bonded to the frame; {a[closest].symbol}{closest} is closer to the frame. '
+                         f'Reorder the rotor atoms so that {closest} is first.')
+    #frame atom nearest the first (attachment) rotor atom
+    nearest = other_idx[np.argmin(np.sum((pcoords[rotor_atoms[0]]-pcoords[other_idx])**2,axis=1))]
+
+    #rotor connectivity: rotor atoms must form one bonded group, and the
+    #first rotor atom must be bonded to the frame
+    rb = conn[np.ix_(rotor_atoms,rotor_atoms)]
+    seen = {0}
+    stack = [0]
+    while stack:
+        k = stack.pop()
+        for j in np.flatnonzero(rb[k]):
+            if j not in seen:
+                seen.add(j)
+                stack.append(j)
+    if len(seen) != len(rotor_atoms):
+        loose = [f'{a[rotor_atoms[j]].symbol}{rotor_atoms[j]}' for j in range(len(rotor_atoms)) if j not in seen]
+        raise ValueError(f'{label}Rotor atoms {loose} are not bonded to the rest of the rotor.')
+    if not conn[rotor_atoms[0],nearest]:
+        raise ValueError(f'{label}The first rotor atom ({a[rotor_atoms[0]].symbol}{rotor_atoms[0]}) is not bonded to the frame.')
+
+    #candidate rotor axes, each a (unit direction, point on axis) pair.
+    #convention: the axis direction points from the frame toward the rotor.
+    #The axis line is a geometric property of the torsional motion, which
+    #(Born-Oppenheimer) does not depend on isotopes, so it is always built
+    #with the masses of the most abundant isotopes; the isotopologue's own
+    #masses enter only through the kinetic parameters below.
+    axes_def = rotor_axis_definitions(pcoords,m_parent,rotor_atoms,nearest)
+    requested_axis_def = axis_def
+    if axis_def == 'auto':
+        axis_def = 'principal' if len(rotor_atoms) >= 4 else 'com-frame'
+    if axis_def not in axes_def:
+        raise ValueError(f"{label}Rotor axis definition '{axis_def}' is not available for this rotor "
+                         f"(available: {', '.join(axes_def)})")
+    rotor_axis, axis_point = axes_def[axis_def]
+    #zero direction cosines that are only round-off (e.g. lambda_c of a
+    #planar molecule) so their sign cannot flip D_ac, D_bc or the angles
+    rotor_axis = np.where(np.abs(rotor_axis) < 1e-10, 0.0, rotor_axis)
+    rotor_axis /= la.norm(rotor_axis)
+
+    #angles between the chosen axis and the other definitions (deg)
+    axis_angles = {k : np.degrees(np.arctan2(la.norm(np.cross(v[0],rotor_axis)),abs(v[0]@rotor_axis)))
+                   for k,v in axes_def.items() if k != axis_def}
+
+    #exact rigid-rotation kinetics about the chosen line (see rotor_kinetics)
+    kinetics = rotor_kinetics(pcoords,m,rotor_atoms,rotor_axis,axis_point)
+    i_alpha,L_tors,rho,i_red = kinetics
+    rho = np.where(np.abs(rho) < 1e-12, 0.0, rho)
+    F0 = amuMHz/i_alpha
+    r = i_red/i_alpha
+    F = amuMHz/i_red
+
+    #symmetric-top (XIAM) model: rho parallel to lambda_g*I_alpha/I_g.
+    #Report how far the exact rho is from it.
+    rho_sym = rotor_axis*i_alpha/pmoi
+    rho_model_angle = np.degrees(vec_angle(rho,rho_sym))
+    F_sym = amuMHz/(i_alpha*(1-i_alpha*np.sum(rotor_axis**2/pmoi)))
+
+    #the RAM a axis is the line along rho; fix its sign (rho_a >= 0) so the
+    #RAM frame, which is the minimal rotation taking a onto that axis, does
+    #not depend on the sign convention of the rotor axis direction
+    rho_norm = rho_direction(rho)
+    ram_rot_matrix = vec_align([1,0,0],rho_norm)
+    inv_rot_matrix = la.inv(ram_rot_matrix)
+    ram_rc = inv_rot_matrix @ np.eye(3)*rc @ ram_rot_matrix
+
+    xiam = {}
+    for rep,ax in REPRESENTATIONS.items():
+        XYZ_rep = rc[ax]
+        BJ = (XYZ_rep[0]+XYZ_rep[1])/2.
+        BK = XYZ_rep[2]-BJ
+        Bm = (XYZ_rep[0]-XYZ_rep[1])/2.
+        rho_rep = rho_sym[ax] #XIAM model rho; [0] = rho_a, 1=b, 2=c
+        lambda_rep = rotor_axis[ax]
+        delta,epsilon,beta,gamma = xiam_angles(lambda_rep,rho_rep)
+        xiam[rep] = XiamRepresentation(BJ,BK,Bm,delta,epsilon,beta,gamma)
+
+    rotor = RotorResult(rotor_atoms=tuple(int(i) for i in rotor_atoms),frame_atom=nearest,axis_definition=axis_def,
+                        axis=rotor_axis,axis_point=axis_point,axis_angles=axis_angles,
+                        i_alpha=i_alpha,F0=F0,F=F,r=r,rho=rho,F_xiam_model=F_sym,
+                        rho_model_angle=rho_model_angle,ram_rotation=ram_rot_matrix,
+                        ram_constants=ram_rc,xiam=xiam,
+                        axis_definition_requested=requested_axis_def)
+    return rotor,kinetics
+
+
 def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor_axis_def='auto'):
     """
-    Computes spectroscopic parameters from atomic coordinates with up to one
-    internal rotor. Prints nothing, plots nothing and writes no files.
+    Computes spectroscopic parameters from atomic coordinates with any
+    number of internal rotors. Prints nothing, plots nothing and writes no files.
 
     Parameters are those of moments_calc with the same names.
 
@@ -225,124 +418,39 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
     vdw = np.asarray([x.vdw for x in a])
     abundance = np.prod([x.abundance for x in a])
 
-    rotor = None
+    rotors = ()
+    coupling = None
     if rotor_atoms is not None:
-        #reject repeated and out-of-range indices before any use of the rotor atoms
-        rotor_counts = {}
-        for r in rotor_atoms:
-            rotor_counts[int(r)] = rotor_counts.get(int(r),0)+1
-        repeated = sorted(r for r,c in rotor_counts.items() if c > 1)
-        if repeated:
-            raise ValueError(f'Rotor atom indices must be unique; repeated: {repeated}')
-        for r in rotor_atoms:
-            if int(r) < 0 or int(r) >= len(pcoords):
-                raise ValueError(f'Rotor atom index out of range: {int(r)} (the molecule has {len(pcoords)} atoms, '
-                                 f'indexed from 0)')
-
-        #frame atom nearest the first (attachment) rotor atom
-        other_idx = [x for x in range(len(pcoords)) if x not in rotor_atoms]
-        #the first rotor atom must be the rotor atom closest to the frame
-        frame_dist = [np.min(la.norm(pcoords[other_idx]-pcoords[r],axis=1)) for r in rotor_atoms]
-        if int(np.argmin(frame_dist)) != 0:
-            closest = rotor_atoms[int(np.argmin(frame_dist))]
-            raise ValueError(f'The first rotor atom ({a[rotor_atoms[0]].symbol}{rotor_atoms[0]}) must be the rotor atom '
-                             f'bonded to the frame; {a[closest].symbol}{closest} is closer to the frame. '
-                             f'Reorder the rotor atoms so that {closest} is first.')
-        nearest = other_idx[np.argmin(np.sum((pcoords[rotor_atoms[0]]-pcoords[other_idx])**2,axis=1))]
-
-        #rotor connectivity: rotor atoms must form one bonded group, and the
-        #first rotor atom must be bonded to the frame
-        #(covalent-bond test: distance < 0.6*(sum of vdW radii); looser than the
-        #plotting bond test, which misses e.g. Se-C)
+        rotor_lists = _rotor_lists(rotor_atoms)
+        axis_defs = _axis_definitions_per_rotor(rotor_axis_def,len(rotor_lists))
+        _check_rotor_set(rotor_lists,len(pcoords))
+        in_rotor = {i for r in rotor_lists for i in r}
+        frame_idx = [x for x in range(len(pcoords)) if x not in in_rotor]
+        if not frame_idx:
+            raise ValueError('Every atom is in a rotor; the frame needs at least one atom.')
+        #covalent-bond test: distance < 0.6*(sum of vdW radii); looser than the
+        #plotting bond test, which misses e.g. Se-C
         conn = distance_matrix < 0.6*(vdw[None,:]+vdw[:,None])
-        rb = conn[np.ix_(rotor_atoms,rotor_atoms)]
-        seen = {0}
-        stack = [0]
-        while stack:
-            k = stack.pop()
-            for j in np.flatnonzero(rb[k]):
-                if j not in seen:
-                    seen.add(j)
-                    stack.append(j)
-        if len(seen) != len(rotor_atoms):
-            loose = [f'{a[rotor_atoms[j]].symbol}{rotor_atoms[j]}' for j in range(len(rotor_atoms)) if j not in seen]
-            raise ValueError(f'Rotor atoms {loose} are not bonded to the rest of the rotor.')
-        if not conn[rotor_atoms[0],nearest]:
-            raise ValueError(f'The first rotor atom ({a[rotor_atoms[0]].symbol}{rotor_atoms[0]}) is not bonded to the frame.')
-
-        #candidate rotor axes, each a (unit direction, point on axis) pair.
-        #convention: the axis direction points from the frame toward the rotor.
-        #The axis line is a geometric property of the torsional motion, which
-        #(Born-Oppenheimer) does not depend on isotopes, so it is always built
-        #with the masses of the most abundant isotopes; the isotopologue's own
-        #masses enter only through the kinetic parameters below.
         m_parent = np.asarray([Atom(x.symbol).mass for x in a])
-        axes_def = rotor_axis_definitions(pcoords,m_parent,rotor_atoms,nearest)
-        requested_axis_def = rotor_axis_def
-        if rotor_axis_def == 'auto':
-            rotor_axis_def = 'principal' if len(rotor_atoms) >= 4 else 'com-frame'
-        if rotor_axis_def not in axes_def:
-            raise ValueError(f"Rotor axis definition '{rotor_axis_def}' is not available for this rotor "
-                             f"(available: {', '.join(axes_def)})")
-        rotor_axis, axis_point = axes_def[rotor_axis_def]
-        #zero direction cosines that are only round-off (e.g. lambda_c of a
-        #planar molecule) so their sign cannot flip D_ac, D_bc or the angles
-        rotor_axis = np.where(np.abs(rotor_axis) < 1e-10, 0.0, rotor_axis)
-        rotor_axis /= la.norm(rotor_axis)
-
-        #angles between the chosen axis and the other definitions (deg)
-        axis_angles = {k : np.degrees(np.arctan2(la.norm(np.cross(v[0],rotor_axis)),abs(v[0]@rotor_axis)))
-                       for k,v in axes_def.items() if k != rotor_axis_def}
-
-        #exact rigid-rotation kinetics about the chosen line (see rotor_kinetics)
-        i_alpha,L_tors,rho,i_red = rotor_kinetics(pcoords,m,rotor_atoms,rotor_axis,axis_point)
-        rho = np.where(np.abs(rho) < 1e-12, 0.0, rho)
-        F0 = amuMHz/i_alpha
-        r = i_red/i_alpha
-        F = amuMHz/i_red
-
-        #symmetric-top (XIAM) model: rho parallel to lambda_g*I_alpha/I_g.
-        #Report how far the exact rho is from it.
-        rho_sym = rotor_axis*i_alpha/pmoi
-        rho_model_angle = np.degrees(vec_angle(rho,rho_sym))
-        F_sym = amuMHz/(i_alpha*(1-i_alpha*np.sum(rotor_axis**2/pmoi)))
-
-        #the RAM a axis is the line along rho; fix its sign (rho_a >= 0) so the
-        #RAM frame, which is the minimal rotation taking a onto that axis, does
-        #not depend on the sign convention of the rotor axis direction
-        rho_norm = rho_direction(rho)
-        ram_rot_matrix = vec_align([1,0,0],rho_norm)
-        inv_rot_matrix = la.inv(ram_rot_matrix)
-        ram_rc = inv_rot_matrix @ np.eye(3)*rc @ ram_rot_matrix
-
-        xiam = {}
-        for rep,ax in REPRESENTATIONS.items():
-            XYZ_rep = rc[ax]
-            BJ = (XYZ_rep[0]+XYZ_rep[1])/2.
-            BK = XYZ_rep[2]-BJ
-            Bm = (XYZ_rep[0]-XYZ_rep[1])/2.
-            rho_rep = rho_sym[ax] #XIAM model rho; [0] = rho_a, 1=b, 2=c
-            lambda_rep = rotor_axis[ax]
-            delta,epsilon,beta,gamma = xiam_angles(lambda_rep,rho_rep)
-            xiam[rep] = XiamRepresentation(BJ,BK,Bm,delta,epsilon,beta,gamma)
-
-        rotor = RotorResult(rotor_atoms=tuple(int(i) for i in rotor_atoms),frame_atom=nearest,axis_definition=rotor_axis_def,
-                            axis=rotor_axis,axis_point=axis_point,axis_angles=axis_angles,
-                            i_alpha=i_alpha,F0=F0,F=F,r=r,rho=rho,F_xiam_model=F_sym,
-                            rho_model_angle=rho_model_angle,ram_rotation=ram_rot_matrix,
-                            ram_constants=ram_rc,xiam=xiam,
-                            axis_definition_requested=requested_axis_def)
+        built = [_rotor_result(n,rotor_lists,axis_defs[n],frame_idx,a,pcoords,m,m_parent,conn,pmoi,rc)
+                 for n in range(len(rotor_lists))]
+        rotors = tuple(x[0] for x in built)
+        if len(rotors) > 1:
+            tops = [(list(r.rotor_atoms),r.axis,r.axis_point) for r in rotors]
+            K,S,F = torsion_coupling(pcoords,m,tops,[x[1] for x in built])
+            Fx = xiam_model_coupling(rc,[r.axis for r in rotors],[r.F0 for r in rotors])
+            coupling = TorsionCoupling(i_alpha=K,i_red=S,F=F,F_xiam_model=Fx)
 
     return Result(name=name,atoms=list(a),masses=m,coords=c,pas_coords=pcoords,
                   rotational_constants=rc,principal_moments=pmoi,principal_axes=pax,
-                  abundance=abundance,rotors=() if rotor is None else (rotor,),
-                  input_file=str(xyzfile),input_units='bohr' if bohr else 'angstrom')
+                  abundance=abundance,rotors=rotors,
+                  input_file=str(xyzfile),input_units='bohr' if bohr else 'angstrom',coupling=coupling)
 
 
 def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json')):
     """
     Computes spectroscopic parameters from atomic coordinates
-    with up to one internal rotor.
+    with any number of internal rotors.
     
     Prints a report, writes the parameters to csv and/or json files, and
     generates figures showing molecular geometry and rotor axes. The
@@ -352,8 +460,10 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     ----------
     xyzfile : string
         File containing elements and xyz coordinates
-    rotor_atoms : array-like (1D)
-        Indices of rotor atoms.
+    rotor_atoms : array-like (1D) or sequence of them
+        Indices of rotor atoms: a flat sequence for one rotor, a sequence of
+        sequences for several (rotor n is XIAM top n). The rotors must be
+        disjoint, and the frame is every atom in no rotor.
     isotopes : dict
         Dictionary containing nonstandard isotope mass numbers.
         Keys are atom indices, values are desired mass numbers.
@@ -380,8 +490,9 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         If provided, this is used as the molecule name instead of the second
         line of the input file (or the name of the input file if that line is
         blank)
-    rotor_axis_def : string
-        Definition of the internal rotation axis (see rotor_axis_definitions):
+    rotor_axis_def : string or sequence of strings
+        Definition of the internal rotation axis (one string for every rotor,
+        or one per rotor; see rotor_axis_definitions):
         'auto' (default): 'principal' for rotors with 4 or more atoms (e.g.
             methyl), 'com-frame' for smaller rotors (e.g. OH, SH)
         'com-frame': through the rotor center of mass and the frame
