@@ -16,7 +16,7 @@ from .geometry import Geometry, read_geometry
 from .plot import plot_result, save_figures
 from .render import DEFAULT_OVERLAYS
 from .report import print_files_written, print_result
-from .rotor import (MIN_NORMALIZED_I_RED, line_angle_a, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
+from .rotor import (MIN_I_ALPHA, MIN_NORMALIZED_I_RED, line_angle_a, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
                     xiam_model_coupling)
 from .tidy import output_paths, to_json, to_table, write_csv
 
@@ -400,6 +400,10 @@ def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmo
     kinetics = rotor_kinetics(pcoords,m,rotor_atoms,rotor_axis,axis_point)
     i_alpha,L_tors,rho,i_red = kinetics
     rho = np.where(np.abs(rho) < 1e-12, 0.0, rho)
+    if not i_alpha >= MIN_I_ALPHA:
+        raise ValueError(f'{label}The rotor has no moment of inertia about the rotor axis (I_alpha = {i_alpha:.3g} '
+                         f'amu A^2, below {MIN_I_ALPHA:g}); a linear group such as C#N or C#CH cannot be an '
+                         'internal rotor.')
     F0 = amuMHz/i_alpha
     r = i_red/i_alpha
     if not r >= MIN_NORMALIZED_I_RED:

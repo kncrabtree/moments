@@ -9,6 +9,11 @@ from .inertia import amuMHz, calc_I, com
 #rotors score 0.87-0.98
 MIN_NORMALIZED_I_RED = 1e-3
 
+#smallest allowed I_alpha (amu A^2); a top whose atoms all lie on the axis (C#N, C#CH) has
+#round-off inertia, which the relative I_red test cannot catch. The smallest real top (the
+#phenol hydroxyl) has 0.8
+MIN_I_ALPHA = 1e-3
+
 
 def vec_angle(u,v):
     """Angle between vectors u and v (rad), accurate over the full range 0 to pi."""
