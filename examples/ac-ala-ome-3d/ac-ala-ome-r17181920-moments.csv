@@ -7,7 +7,7 @@
 # input_units: "angstrom"
 # isotopologue: "Parent"
 # atoms: [{"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "C", "mass_number": 12}, {"symbol": "N", "mass_number": 14}, {"symbol": "H", "mass_number": 1}, {"symbol": "O", "mass_number": 16}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "C", "mass_number": 12}, {"symbol": "O", "mass_number": 16}, {"symbol": "O", "mass_number": 16}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}]
-# rotors: [{"atoms": [17, 18, 19, 20], "frame_atom": 8, "axis_definition": "principal", "axis_definition_requested": "auto"}]
+# rotors: [{"atoms": [17, 18, 19, 20], "frame_atom": 8, "axis_definition": "principal", "axis_definition_requested": "auto", "type": "methyl"}]
 key,value,unit,description
 A,3014.499681486363,MHz,PAM rotational constant
 B,675.2219152611781,MHz,PAM rotational constant

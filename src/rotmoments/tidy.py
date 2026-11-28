@@ -186,7 +186,8 @@ def to_record(result):
     rotors = list(result.rotors)
     rotors_meta = [{'atoms': [int(i) for i in rot.rotor_atoms], 'frame_atom': int(rot.frame_atom),
                     'axis_definition': rot.axis_definition,
-                    'axis_definition_requested': rot.axis_definition_requested} for rot in rotors]
+                    'axis_definition_requested': rot.axis_definition_requested,
+                    'type': rot.rotor_type} for rot in rotors]
     metadata = {'version': __version__, 'molecule': result.name,
                 'input_file': Path(result.input_file).name, 'input_format': result.input_format,
                 'input_frame': result.input_frame, 'input_units': result.input_units,

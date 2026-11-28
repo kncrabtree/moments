@@ -74,6 +74,7 @@ Delta    -73.100780593 amu A^2   (I_c - I_b - I_a)
 kappa     -0.937283869   (Ray's asymmetry parameter (2B - A - C)/(A - C))
 
 Rotor: atoms C13 H14 H15 H16 (frame atom O12)
+Rotor type: methyl (nominal symmetry number 3, auto axis principal)
 
 Rotor axis definition: principal (requested auto)
   angle to com-frame axis     3.4621 deg

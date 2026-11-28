@@ -7,7 +7,7 @@
 # input_units: "angstrom"
 # isotopologue: "Parent"
 # atoms: [{"symbol": "C", "mass_number": 12}, {"symbol": "C", "mass_number": 12}, {"symbol": "C", "mass_number": 12}, {"symbol": "C", "mass_number": 12}, {"symbol": "C", "mass_number": 12}, {"symbol": "C", "mass_number": 12}, {"symbol": "O", "mass_number": 16}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}]
-# rotors: [{"atoms": [6, 12], "frame_atom": 0, "axis_definition": "com-frame", "axis_definition_requested": "auto"}]
+# rotors: [{"atoms": [6, 12], "frame_atom": 0, "axis_definition": "com-frame", "axis_definition_requested": "auto", "type": "hydroxyl"}]
 key,value,unit,description
 A,5667.363286739595,MHz,PAM rotational constant
 B,2625.954909606688,MHz,PAM rotational constant

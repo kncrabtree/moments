@@ -5,7 +5,7 @@
 # input_format: "xyz"
 # input_frame: 0
 # input_units: "angstrom"
-# rotors: [{"atoms": [0, 1, 2, 3], "frame_atom": 4, "axis_definition": "com-frame", "axis_definition_requested": "com-frame"}]
+# rotors: [{"atoms": [0, 1, 2, 3], "frame_atom": 4, "axis_definition": "com-frame", "axis_definition_requested": "com-frame", "type": "methyl"}]
 # isotopologues: ["Parent", "C0-13", "C4-13", "C8-13", "C10-13", "C13-13", "C17-13"]
 key,unit,Parent,C0-13,C4-13,C8-13,C10-13,C13-13,C17-13
 A,MHz,3014.499681486363,2990.5236428854146,3013.822917076522,3009.6203541331924,3013.150871384627,3011.514797338398,2949.6600527086566

@@ -7,7 +7,7 @@
 # input_units: "angstrom"
 # isotopologue: "Parent"
 # atoms: [{"symbol": "Se", "mass_number": 80}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "C", "mass_number": 12}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}, {"symbol": "H", "mass_number": 1}]
-# rotors: [{"atoms": [1, 2, 3, 4], "frame_atom": 0, "axis_definition": "principal", "axis_definition_requested": "auto"}]
+# rotors: [{"atoms": [1, 2, 3, 4], "frame_atom": 0, "axis_definition": "principal", "axis_definition_requested": "auto", "type": "methyl"}]
 key,value,unit,description
 A,11279.3416828288,MHz,PAM rotational constant
 B,6948.061097274722,MHz,PAM rotational constant

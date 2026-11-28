@@ -64,7 +64,8 @@
         ],
         "frame_atom": 0,
         "axis_definition": "principal",
-        "axis_definition_requested": "auto"
+        "axis_definition_requested": "auto",
+        "type": "methyl"
       },
       {
         "atoms": [
@@ -75,7 +76,8 @@
         ],
         "frame_atom": 2,
         "axis_definition": "principal",
-        "axis_definition_requested": "auto"
+        "axis_definition_requested": "auto",
+        "type": "methyl"
       }
     ]
   },

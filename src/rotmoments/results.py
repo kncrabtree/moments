@@ -18,7 +18,7 @@ from .render import DEFAULT_OVERLAYS
 from .report import print_files_written, print_result
 from .rotor import (MIN_AXIS_OFFSET, MIN_I_ALPHA, MIN_NORMALIZED_I_RED, line_angle_a, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
                     xiam_model_coupling)
-from .symmetry import symmetry_number
+from .rotortypes import UNMATCHED, adjacency, match_rotor_type, symmetry_diagnostic, unmatched_axis, warn_symmetry
 from .tidy import output_paths, to_json, to_table, write_csv
 
 #(A - C)/A below this makes a top spherical for Ray's kappa
@@ -60,6 +60,9 @@ class RotorResult:
     frame_atom: index of the frame atom nearest the first rotor atom
     axis_definition: the axis definition used ('auto' is resolved)
     axis_definition_requested: the definition asked for ('auto' if not given)
+    rotor_type: the matched rotor type name (`rotortypes.PATTERNS`), 'unmatched' for a group of no type
+    rotor_sigma: the type's nominal symmetry number, 0 when unmatched
+    auto_axis_definition: what 'auto' resolves to for this rotor
     axis: unit direction lambda, from the frame toward the rotor
     axis_point: a point on the axis line
     axis_angles: angle (deg) between the chosen axis and each other definition
@@ -93,6 +96,9 @@ class RotorResult:
     ram_constants: np.ndarray
     xiam: dict = field(default_factory=dict)
     axis_definition_requested: str = 'auto'
+    rotor_type: str = UNMATCHED
+    rotor_sigma: int = 0
+    auto_axis_definition: str = ''
 
     @property
     def rho_magnitude(self):
@@ -330,16 +336,11 @@ def covalent_bonds(distance_matrix,vdw):
     return distance_matrix < COVALENT_FACTOR*(vdw[None,:]+vdw[:,None])
 
 
-def auto_axis_definition(coords,symbols,rotor_atoms,axes_def):
-    """What the 'auto' axis definition resolves to: 'com-frame' for fewer than 4 rotor atoms;
-    otherwise 'principal' when the rotor is symmetric about its principal axis (symmetry
-    number 2 or more, with the attached atom on the axis: CH3, SF5, t-Bu, phenyl) and 'bond' when
-    it is not (ethyl, acetyl, a pseudo-symmetric group such as HC(=O)O-)."""
-    if len(rotor_atoms) < 4:
-        return 'com-frame'
-    axis,point = axes_def['principal']
-    sigma,_ = symmetry_number(coords,symbols,rotor_atoms,axis,point,axes_def['bond'][0])
-    return 'principal' if sigma >= 2 else 'bond'
+def auto_axis_definition(symbols,conn,rotor_atoms,frame_atom):
+    """(rotor type, axis definition) that 'auto' resolves to: the matched rotor type's axis rule, else
+    'com-frame' for fewer than 4 rotor atoms and 'bond' for 4 or more. The type is None when unmatched."""
+    t = match_rotor_type(symbols,adjacency(conn),rotor_atoms,rotor_atoms[0],frame_atom)
+    return t,(t.axis if t is not None else unmatched_axis(len(rotor_atoms)))
 
 
 def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmoi,rc):
@@ -405,8 +406,13 @@ def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmo
     #masses enter only through the kinetic parameters below.
     axes_def = rotor_axis_definitions(pcoords,m_parent,rotor_atoms,nearest)
     requested_axis_def = axis_def
+    rtype,auto_def = auto_axis_definition([x.symbol for x in a],conn,rotor_atoms,nearest)
     if axis_def == 'auto':
-        axis_def = auto_axis_definition(pcoords,[x.symbol for x in a],rotor_atoms,axes_def)
+        axis_def = auto_def
+    if rtype is not None and rtype.sigma >= 2:
+        sym_axis,sym_point = axes_def['principal'] if 'principal' in axes_def else axes_def['bond']
+        _,sym_angle = symmetry_diagnostic(pcoords,[x.symbol for x in a],rotor_atoms,sym_axis,sym_point,rtype.sigma)
+        warn_symmetry(f'{label}{rtype.name}',rtype.sigma,sym_angle)
     if axis_def not in axes_def:
         raise ValueError(f"{label}Rotor axis definition '{axis_def}' is not available for this rotor "
                          f"(available: {', '.join(axes_def)})")
@@ -474,7 +480,9 @@ def _rotor_result(n,rotor_lists,axis_def,frame_idx,a,pcoords,m,m_parent,conn,pmo
                         i_alpha=i_alpha,F0=F0,F=F,i_red=i_red,r=r,rho=rho,F_xiam_model=F_sym,
                         rho_model_angle=rho_model_angle,ram_rotation=ram_rot_matrix,
                         ram_constants=ram_rc,xiam=xiam,
-                        axis_definition_requested=requested_axis_def)
+                        axis_definition_requested=requested_axis_def,
+                        rotor_type=rtype.name if rtype is not None else UNMATCHED,
+                        rotor_sigma=rtype.sigma if rtype is not None else 0,auto_axis_definition=auto_def)
     return rotor,kinetics
 
 
@@ -689,15 +697,16 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     rotor_axis_def : string or sequence of strings
         Definition of the internal rotation axis (one string for every rotor,
         or one per rotor; see rotor_axis_definitions):
-        'auto' (default): for rotors with 4 or more atoms, 'principal' when the
-            rotor is symmetric about that axis (methyl, phenyl, SF5) and 'bond'
-            when it is not (ethyl, acetyl); 'com-frame' for smaller rotors
-            (e.g. OH, SH)
+        'auto' (default): the axis rule of the rotor's supported type
+            ('principal' for methyl, CF3, SiH3, t-Bu, SF5 and the other tops
+            with a symmetry axis; 'com-frame' for NO2, OH, SH, SeH); a group
+            of no type (phenyl, NH2, ethyl, acetyl) gets 'com-frame' with
+            fewer than 4 atoms and 'bond' with 4 or more
         'com-frame': through the rotor center of mass and the frame
             atom nearest the first rotor atom
         'principal': the rotor's principal axis most nearly along the bond to
             the frame, through its center of mass (the symmetry axis of a
-            methyl or SF5, the C2 axis of phenyl or NO2; 3 or more rotor atoms)
+            methyl or SF5, the C2 axis of NO2 or phenyl; 3 or more rotor atoms)
         'bond': along the bond from the nearest frame atom to the first rotor
             atom
         'centroid': from the first rotor atom to the centroid of the other

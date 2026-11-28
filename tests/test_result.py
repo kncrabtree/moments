@@ -168,10 +168,11 @@ def test_record_metadata(result):
     assert m['isotopologue'] == 'Parent'
     assert m['atoms'][2] == {'symbol': 'O', 'mass_number': 16}
     assert m['rotors'] == [{'atoms': ROTOR, 'frame_atom': 0, 'axis_definition': 'principal',
-                            'axis_definition_requested': 'auto'}]
+                            'axis_definition_requested': 'auto', 'type': 'methyl'}]
     d = to_record(compute(str(ACET), rotor_atoms=ROTOR, rotor_axis_def='bond', isotopes={4: 2, 1: 13})).metadata
     assert d['isotopologue'] == 'C1-13,H4-2'
     assert d['rotors'][0]['axis_definition'] == d['rotors'][0]['axis_definition_requested'] == 'bond'
+    assert d['rotors'][0]['type'] == 'methyl'
     assert to_record(compute(str(ACET))).metadata['rotors'] == []
 
 
@@ -238,7 +239,7 @@ def test_csv_header_and_read_back(tmp_path, result):
     assert lines[3] == '# input_file: "acetaldehyde.xyz"'
     assert lines[4] == '# input_format: "xyz"' and lines[5] == '# input_frame: 0'
     assert lines[9] == ('# rotors: [{"atoms": [1, 4, 5, 6], "frame_atom": 0, "axis_definition": '
-                        '"principal", "axis_definition_requested": "auto"}]')
+                        '"principal", "axis_definition_requested": "auto", "type": "methyl"}]')
     assert lines[10] == 'key,value,unit,description'
     assert lines[11].startswith('A,56847.187147049255,MHz,')
     back = read_csv(path)

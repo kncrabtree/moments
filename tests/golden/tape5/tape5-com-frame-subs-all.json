@@ -107,7 +107,8 @@
             ],
             "frame_atom": 4,
             "axis_definition": "com-frame",
-            "axis_definition_requested": "com-frame"
+            "axis_definition_requested": "com-frame",
+            "type": "methyl"
           }
         ]
       },
@@ -876,7 +877,8 @@
             ],
             "frame_atom": 4,
             "axis_definition": "com-frame",
-            "axis_definition_requested": "com-frame"
+            "axis_definition_requested": "com-frame",
+            "type": "methyl"
           }
         ]
       },
@@ -1645,7 +1647,8 @@
             ],
             "frame_atom": 4,
             "axis_definition": "com-frame",
-            "axis_definition_requested": "com-frame"
+            "axis_definition_requested": "com-frame",
+            "type": "methyl"
           }
         ]
       },
@@ -2414,7 +2417,8 @@
             ],
             "frame_atom": 4,
             "axis_definition": "com-frame",
-            "axis_definition_requested": "com-frame"
+            "axis_definition_requested": "com-frame",
+            "type": "methyl"
           }
         ]
       },
@@ -3183,7 +3187,8 @@
             ],
             "frame_atom": 4,
             "axis_definition": "com-frame",
-            "axis_definition_requested": "com-frame"
+            "axis_definition_requested": "com-frame",
+            "type": "methyl"
           }
         ]
       },
@@ -3952,7 +3957,8 @@
             ],
             "frame_atom": 4,
             "axis_definition": "com-frame",
-            "axis_definition_requested": "com-frame"
+            "axis_definition_requested": "com-frame",
+            "type": "methyl"
           }
         ]
       },
@@ -4721,7 +4727,8 @@
             ],
             "frame_atom": 4,
             "axis_definition": "com-frame",
-            "axis_definition_requested": "com-frame"
+            "axis_definition_requested": "com-frame",
+            "type": "methyl"
           }
         ]
       },

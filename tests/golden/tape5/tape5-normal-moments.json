@@ -104,7 +104,8 @@
         ],
         "frame_atom": 4,
         "axis_definition": "normal",
-        "axis_definition_requested": "normal"
+        "axis_definition_requested": "normal",
+        "type": "methyl"
       }
     ]
   },

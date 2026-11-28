@@ -104,7 +104,8 @@
         ],
         "frame_atom": 12,
         "axis_definition": "principal",
-        "axis_definition_requested": "auto"
+        "axis_definition_requested": "auto",
+        "type": "methyl"
       }
     ]
   },

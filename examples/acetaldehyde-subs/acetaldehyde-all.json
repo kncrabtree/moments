@@ -51,7 +51,8 @@
             ],
             "frame_atom": 0,
             "axis_definition": "principal",
-            "axis_definition_requested": "auto"
+            "axis_definition_requested": "auto",
+            "type": "methyl"
           }
         ]
       },
@@ -540,7 +541,8 @@
             ],
             "frame_atom": 0,
             "axis_definition": "principal",
-            "axis_definition_requested": "auto"
+            "axis_definition_requested": "auto",
+            "type": "methyl"
           }
         ]
       },
@@ -1029,7 +1031,8 @@
             ],
             "frame_atom": 0,
             "axis_definition": "principal",
-            "axis_definition_requested": "auto"
+            "axis_definition_requested": "auto",
+            "type": "methyl"
           }
         ]
       },
@@ -1518,7 +1521,8 @@
             ],
             "frame_atom": 0,
             "axis_definition": "principal",
-            "axis_definition_requested": "auto"
+            "axis_definition_requested": "auto",
+            "type": "methyl"
           }
         ]
       },
@@ -2007,7 +2011,8 @@
             ],
             "frame_atom": 0,
             "axis_definition": "principal",
-            "axis_definition_requested": "auto"
+            "axis_definition_requested": "auto",
+            "type": "methyl"
           }
         ]
       },
@@ -2496,7 +2501,8 @@
             ],
             "frame_atom": 0,
             "axis_definition": "principal",
-            "axis_definition_requested": "auto"
+            "axis_definition_requested": "auto",
+            "type": "methyl"
           }
         ]
       },
@@ -2985,7 +2991,8 @@
             ],
             "frame_atom": 0,
             "axis_definition": "principal",
-            "axis_definition_requested": "auto"
+            "axis_definition_requested": "auto",
+            "type": "methyl"
           }
         ]
       },
@@ -3474,7 +3481,8 @@
             ],
             "frame_atom": 0,
             "axis_definition": "principal",
-            "axis_definition_requested": "auto"
+            "axis_definition_requested": "auto",
+            "type": "methyl"
           }
         ]
       },

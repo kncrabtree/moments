@@ -70,7 +70,8 @@
         ],
         "frame_atom": 0,
         "axis_definition": "com-frame",
-        "axis_definition_requested": "auto"
+        "axis_definition_requested": "auto",
+        "type": "hydroxyl"
       }
     ]
   },

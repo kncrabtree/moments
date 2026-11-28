@@ -6,7 +6,7 @@ import pytest
 
 import rotmoments.detect as detect
 from rotmoments import compute
-from rotmoments.detect import BondOrders, find_rotors, rotor_spec
+from rotmoments.detect import find_rotors, rotor_spec
 from rotmoments.selection import resolve_atoms
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -119,13 +119,15 @@ def test_fold_filter_is_exact():
         find_rotors(nitro, folds=(0,))
 
 
-def test_rotor_of_one_heavy_atom_is_listed_and_larger_sigma_one_groups_are_not():
-    # ethanol: OH (one heavy atom) and CH3 are listed; the ethyl group of ethylbenzene, CHO of
-    # benzaldehyde and the vinyl group of styrene never are
+def test_only_supported_types_are_listed():
+    # ethanol: OH and CH3 are listed; the ethyl group of ethylbenzene, CHO of benzaldehyde, the vinyl
+    # group of styrene, the phenyl groups of biphenyl and the NH2 of aniline are of no type
     assert tops(find_rotors(rot('ethanol.xyz'), folds=None)) == {(1, 2), (3, 6, 7, 8)}
     assert tops(find_rotors(rot('ethylbenzene.xyz'), folds=None)) == {(7, 10, 11, 12)}
     assert find_rotors(rot('benzaldehyde.xyz'), folds=None).candidates == ()
     assert find_rotors(rot('styrene.xyz'), folds=None).candidates == ()
+    assert find_rotors(rot('biphenyl.xyz'), folds=None).candidates == ()
+    assert find_rotors(rot('aniline.xyz'), folds=None).candidates == ()
 
 
 def test_larger_side_with_threefold_symmetry_is_the_top():
@@ -136,23 +138,30 @@ def test_larger_side_with_threefold_symmetry_is_the_top():
     assert (0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14) in tops(s)
 
 
-@pytest.mark.parametrize('name,reason', [('styrene.xyz', 'multiple bond'), ('fulvene.xyz', 'multiple bond'),
-                                         ('propyne.xyz', 'multiple bond'), ('2-butyne.xyz', 'multiple bond'),
-                                         ('acetamide.xyz', 'amide, ester or acid')])
-def test_bond_exclusions(name, reason):
-    s = find_rotors(rot(name), folds=None)
-    assert any(r.startswith(reason) for _, r in s.rejected)
-    rejected_atoms = {a for a, r in s.rejected if r.startswith(reason)}
-    assert not rejected_atoms & tops(s)
+def test_acid_carbonyl_bond_is_excluded():
+    s = find_rotors(rot('formic-acid.xyz'), folds=None)
+    assert s.candidates == ()
+    assert s.rejected == (((2, 4), 'acid or thioacid C(=O)-X bond'),)
 
 
-def test_nitrile_and_ethynyl_groups_are_rejected_by_validation():
+@pytest.mark.parametrize('name', ['acetamide.xyz', 'aniline.xyz'])
+def test_nh2_gets_an_excluded_line_whatever_the_folds(name):
+    for folds in ((3,), None):
+        s = find_rotors(rot(name), folds=folds)
+        assert [r for _, r in s.rejected] == ['NH2 is not a supported rotor type']
+
+
+def test_nitrile_and_ethynyl_groups_are_not_candidates():
     s = find_rotors(rot('p-cyanophenol-model.xyz'), folds=None)
-    assert any('nearly linear group' in r for a, r in s.rejected if a == (9, 10))
+    assert s.rejected == ()
     assert tops(s) == {(6, 13)}
-    p = find_rotors(rot('propyne.xyz'), folds=None)
-    assert any('nearly linear group' in r for _, r in p.rejected)
-    assert p.candidates == ()
+
+
+def test_linear_frame_methyl_fails_validation():
+    # the methyl of propyne sits on a linear frame: matched, then rejected by compute
+    s = find_rotors(rot('propyne.xyz'), folds=None)
+    assert s.candidates == ()
+    assert len(s.rejected) == 1 and 'degenerate' in s.rejected[0][1]
 
 
 def test_acetamide_keeps_only_the_methyl():
@@ -161,17 +170,15 @@ def test_acetamide_keeps_only_the_methyl():
 
 
 def test_conjugated_bonds_are_listed():
-    for name in ('aniline.xyz', 'nitrobenzene.xyz', 'biphenyl.xyz'):
-        s = find_rotors(rot(name), folds=None)
-        assert [c.bond for c in s.candidates] == ['conjugated']
-    # a ring bond is never a candidate: biphenyl lists the inter-ring bond only
-    assert len(find_rotors(rot('biphenyl.xyz'), folds=None).candidates) == 1
+    s = find_rotors(rot('nitrobenzene.xyz'), folds=None)
+    assert [(c.type, c.bond) for c in s.candidates] == [('nitro', 'conjugated')]
+    # a pi-capable top on a frame atom at its lowest valence is single, as is a top of no lone pair
+    assert [c.bond for c in find_rotors(rot('ethanol.xyz'), folds=None).candidates] == ['single', 'single']
+    phenol = os.path.join(ROOT, 'tests', 'data', 'phenol_rs_larsen1979.xyz')
+    assert [c.bond for c in find_rotors(phenol, folds=None).candidates] == ['conjugated']
 
 
-def test_phenyl_top_axis_and_periodicity():
-    c = find_rotors(rot('biphenyl.xyz'), folds=(2,)).candidates[0]
-    assert c.group == 'C6H5' and c.symmetry_number == 2 and c.axis_definition == 'principal'
-    assert c.axis_bond_angle < 1e-6
+def test_periodicity_of_a_listed_top():
     n = find_rotors(rot('nitrobenzene.xyz'), folds=(2,)).candidates[0]
     assert n.periodicity == 2
 
@@ -198,14 +205,6 @@ def test_same_torsion_is_left_out_of_the_combined_command():
     assert any('same torsion as [1]' in n for n in s.candidates[1].notes)
 
 
-def test_size_cap(monkeypatch):
-    monkeypatch.setattr(detect, 'MAX_TOP_HEAVY', 3)
-    s = find_rotors(rot('tert-butylbenzene.xyz'))
-    assert not any(c.group == 'C4H9' for c in s.candidates)
-    assert any(r.startswith('top of 4 heavy atoms') for _, r in s.rejected)
-    assert len(s.candidates) == 3
-
-
 @pytest.mark.parametrize('name', ['toluene.xyz', 'tert-butylbenzene.xyz', 'ethanol.xyz', 'sf5-benzene.xyz',
                                   'dimethylsulfone.xyz'])
 def test_candidates_invariant_under_permutation_rotation_translation(tmp_path, name):
@@ -229,8 +228,9 @@ def test_candidates_invariant_under_permutation_rotation_translation(tmp_path, n
     assert set(want) == set(have)
     for k, c in want.items():
         d = have[k]
-        assert (d.symmetry_number, d.periodicity, d.bond, d.axis_definition, d.group) == \
-            (c.symmetry_number, c.periodicity, c.bond, c.axis_definition, c.group)
+        assert (d.type, d.symmetry_number, d.periodicity, d.bond, d.axis_definition, d.group) == \
+            (c.type, c.symmetry_number, c.periodicity, c.bond, c.axis_definition, c.group)
+        assert d.symmetry_angle == pytest.approx(c.symmetry_angle, abs=1e-6)
         assert d.i_alpha == pytest.approx(c.i_alpha, rel=1e-9) and d.F == pytest.approx(c.F, rel=1e-9)
     assert {frozenset(new_of_old[a] for a in ref.candidates[k].atoms) for k in ref.combined} == \
         {frozenset(got.candidates[k].atoms) for k in got.combined}
@@ -252,17 +252,8 @@ def test_rotor_spec_format():
     s = find_rotors(rot('sf5-benzene.xyz'), folds=(4,))
     assert rotor_spec(s.symbols, s.candidates[0].atoms) == 'S6,F7-F11'
     assert rotor_spec(s.symbols, s.candidates[0].atoms, one_based=True) == 'S7,F8-F12'
-    bp = find_rotors(rot('biphenyl.xyz'), folds=(2,))
-    assert rotor_spec(bp.symbols, bp.candidates[0].atoms) == 'C0,C1-C5,H6-H10'
-
-
-def test_bond_orders_on_small_graphs():
-    # propene-like C=C-C: CH2=CH-CH3 with H on every carbon
-    syms = ['C', 'C', 'C', 'H', 'H', 'H', 'H', 'H', 'H']
-    adj = [[1, 3, 4], [0, 2, 5], [1, 6, 7, 8], [0], [0], [1], [2], [2], [2]]
-    b = BondOrders(syms, adj)
-    assert b.classify(0, 1, {0, 3, 4}) == 'multiple'
-    assert b.classify(1, 2, {0, 1, 3, 4, 5}) == 'single'
+    syms, _ = read_xyz(rot('biphenyl.xyz'))
+    assert rotor_spec(syms, (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)) == 'C0,C1-C5,H6-H10'
 
 
 def test_geometry_object_and_path_agree():
@@ -301,53 +292,6 @@ def test_equivalent_sides_tie_whatever_the_round_off():
     assert detect._top_first(dict(i_bond=1.0, atoms={1}, attach=9), dict(i_bond=1.1, atoms={1}, attach=0))
 
 
-def graph_class(syms, edges, degrees, u, v):
-    """Classification of the bridge u-v of a heavy-atom graph, hydrogens added to reach `degrees`."""
-    syms, edges = list(syms), list(edges)
-    for i, target in degrees.items():
-        for _ in range(target-sum(1 for e in edges if i in e)):
-            syms.append('H')
-            edges.append((i, len(syms)-1))
-    adj = [[] for _ in syms]
-    for a, b in edges:
-        adj[a].append(b)
-        adj[b].append(a)
-    return BondOrders(syms, adj).classify(u, v, detect.side_of(adj, u, v))
-
-
-RING = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0)]
-THIAZOLE = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 0)]
-BOND_CASES = [
-    # name, symbols, edges, hydrogen-completed degrees, bridge, expected
-    ('4-phenylpyridine N-oxide', ['N', 'C', 'C', 'C', 'C', 'C', 'O']+['C']*6,
-     RING+[(7, 8), (8, 9), (9, 10), (10, 11), (11, 12), (12, 7), (0, 6), (3, 7)],
-     {1: 3, 2: 3, 4: 3, 5: 3, 8: 3, 9: 3, 10: 3, 11: 3, 12: 3}, (3, 7), 'conjugated'),
-    ('biphenyl', ['C']*12, RING+[(6, 7), (7, 8), (8, 9), (9, 10), (10, 11), (11, 6), (0, 6)],
-     {1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 7: 3, 8: 3, 9: 3, 10: 3, 11: 3}, (0, 6), 'conjugated'),
-    ('phosphonic P-OH', ['P', 'O', 'O', 'O', 'C'], [(0, 1), (0, 2), (0, 3), (0, 4)], {2: 2, 3: 2, 4: 4}, (0, 2),
-     'conjugated'),
-    ('sulfonic S-OH', ['S', 'O', 'O', 'O', 'C'], [(0, 1), (0, 2), (0, 3), (0, 4)], {3: 2, 4: 4}, (0, 3), 'single'),
-    ('nitric N-OH', ['N', 'O', 'O', 'O'], [(0, 1), (0, 2), (0, 3)], {3: 2}, (0, 3), 'single'),
-    ('2-hydroxythiazole', ['S', 'C', 'N', 'C', 'C', 'O'], THIAZOLE+[(1, 5)], {3: 3, 4: 3, 5: 2}, (1, 5), 'conjugated'),
-    ('2-aminothiazole', ['S', 'C', 'N', 'C', 'C', 'N'], THIAZOLE+[(1, 5)], {3: 3, 4: 3, 5: 3}, (1, 5), 'conjugated'),
-    ('2-hydroxypyridine', ['N', 'C', 'C', 'C', 'C', 'C', 'O'], RING+[(1, 6)], {2: 3, 3: 3, 4: 3, 5: 3, 6: 2}, (1, 6),
-     'conjugated'),
-    ('amide C-N', ['C', 'O', 'N', 'C'], [(0, 1), (0, 2), (0, 3)], {2: 3, 3: 4}, (0, 2), 'resonance'),
-    ('ester C-O', ['C', 'O', 'O', 'C', 'C'], [(0, 1), (0, 2), (2, 3), (0, 4)], {3: 4, 4: 4}, (0, 2), 'resonance'),
-    ('thioester C-S', ['C', 'O', 'S', 'C', 'C'], [(0, 1), (0, 2), (2, 3), (0, 4)], {3: 4, 4: 4}, (0, 2), 'resonance'),
-    ('methyl nitrite O-N', ['C', 'O', 'N', 'O'], [(0, 1), (1, 2), (2, 3)], {0: 4}, (1, 2), 'conjugated'),
-    ('nitrosamine N-N', ['N', 'N', 'O', 'C', 'C'], [(0, 1), (1, 2), (0, 3), (0, 4)], {3: 4, 4: 4}, (0, 1), 'conjugated'),
-    ('acrylic C-C(=O)', ['C', 'O', 'C', 'C'], [(0, 1), (0, 2), (2, 3)], {0: 3, 2: 3, 3: 4}, (0, 2), 'conjugated'),
-    ('fulvalene-like C=C', ['C']*10, [(0, 1), (1, 2), (2, 3), (3, 4), (4, 0), (5, 6), (6, 7), (7, 8), (8, 9), (9, 5),
-                                      (0, 5)], {1: 3, 2: 3, 3: 3, 4: 3, 6: 3, 7: 3, 8: 3, 9: 3}, (0, 5), 'multiple'),
-]
-
-
-@pytest.mark.parametrize('name,syms,edges,degrees,bridge,expected', BOND_CASES, ids=[c[0] for c in BOND_CASES])
-def test_bond_classification_edge_cases(name, syms, edges, degrees, bridge, expected):
-    assert graph_class(syms, edges, degrees, *bridge) == expected
-
-
 def periodicities(path):
     s = find_rotors(path, folds=None)
     return {(c.group, c.frame_atom): (c.frame_symmetry, c.periodicity) for c in s.candidates+s.other_folds}
@@ -377,11 +321,3 @@ def test_frame_axis_must_follow_the_top_axis(tmp_path):
     xyz[ring] = rotate(xyz[ring], np.array([0.0, 0.0, 1.0]), xyz[0], np.radians(8.0))
     path = write_xyz(tmp_path / 'tilted.xyz', syms, xyz)
     assert periodicities(path) == {('CH3', 0): (1, 3)}
-
-
-def test_radicals_keep_their_double_bonds():
-    # CH3-CH=CH (1-propenyl radical): the lone electron of the sigma radical must not make the
-    # C=C bond 'conjugated'
-    syms, edges, degrees = ['C', 'C', 'C'], [(0, 1), (1, 2)], {0: 4, 1: 3, 2: 2}
-    assert graph_class(syms, edges, degrees, 1, 2) == 'multiple'
-    assert graph_class(syms, edges, degrees, 0, 1) == 'single'

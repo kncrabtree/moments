@@ -104,7 +104,8 @@
         ],
         "frame_atom": 4,
         "axis_definition": "centroid",
-        "axis_definition_requested": "centroid"
+        "axis_definition_requested": "centroid",
+        "type": "methyl"
       }
     ]
   },

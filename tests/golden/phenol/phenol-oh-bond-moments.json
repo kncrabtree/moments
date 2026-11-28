@@ -70,7 +70,8 @@
         ],
         "frame_atom": 0,
         "axis_definition": "bond",
-        "axis_definition_requested": "bond"
+        "axis_definition_requested": "bond",
+        "type": "hydroxyl"
       }
     ]
   },

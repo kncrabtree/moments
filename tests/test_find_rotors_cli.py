@@ -3,7 +3,6 @@ import os
 
 import pytest
 
-import rotmoments.detect as detect
 from rotmoments.cli import main
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -109,29 +108,49 @@ def test_cli_rotor_folds_rejects_bad_values(capsys, bad):
     assert e.value.code == 2
 
 
-def test_cli_size_cap_line(capsys, monkeypatch):
-    monkeypatch.setattr(detect, 'MAX_TOP_HEAVY', 3)
-    out = run(capsys, rot('tert-butylbenzene.xyz'), '--find-rotors').out
-    assert 'excluded: C6,C7-C9,H10-H18: top of 4 heavy atoms (more than 3)' in out
+def test_cli_lists_type_and_symmetry_columns(capsys):
+    out = run(capsys, rot('toluene.xyz'), '--find-rotors').out
+    header = next(l for l in out.splitlines() if l.split()[:3] == ['#', 'group', 'type'])
+    assert header.split()[:7] == ['#', 'group', 'type', 'on', '-r', 'spec', 'n']
+    assert 'dev/deg' in header
+    row = next(l for l in out.splitlines() if l.split()[:1] == ['1'])
+    assert row.split()[1:3] == ['CH3', 'methyl']
+    out = run(capsys, rot('ethanol.xyz'), '--find-rotors', '--rotor-folds=all').out
+    assert out.count(' hydroxyl ') == 1 and out.count(' methyl ') == 1
+
+
+def test_cli_warns_when_a_top_deviates_from_its_symmetry(capsys):
+    out = run(capsys, rot('toluene-h-off20.xyz'), '--find-rotors').out
+    assert 'CH3 deviates 20.6 deg from 3-fold symmetry; check the geometry' in out
+    assert 'deviates' not in run(capsys, rot('toluene.xyz'), '--find-rotors').out
 
 
 def test_cli_lists_every_rejected_candidate(capsys):
-    out = run(capsys, rot('p-cyanophenol-model.xyz'), '--find-rotors', '--rotor-folds=all').out
+    out = run(capsys, rot('formic-acid.xyz'), '--find-rotors', '--rotor-folds=all').out
+    assert 'excluded: O2,H4: acid or thioacid C(=O)-X bond' in out.splitlines()
+    out = run(capsys, rot('propyne.xyz'), '--find-rotors', '--rotor-folds=all').out
     lines = [l for l in out.splitlines() if l.startswith('excluded:')]
-    # the nitrile group, whose reason is cut at its first semicolon
-    assert 'excluded: C9,N10: Every rotor atom lies within 0.15 A of the rotor axis (largest offset 0.000 A)' in lines
+    assert lines == ['excluded: C0,H4-H6: The reduced moment of inertia is degenerate: '
+                     'I_red/I_alpha = 0 (below 0.001)']
 
 
 @pytest.mark.parametrize('name,line', [
-    ('styrene.xyz', 'multiple bond'),
-    ('acetamide.xyz', 'amide, ester or acid C(=O)-X bond'),
+    ('acetamide.xyz', 'NH2 is not a supported rotor type'),
+    ('aniline.xyz', 'NH2 is not a supported rotor type'),
+    ('formic-acid.xyz', 'acid or thioacid C(=O)-X bond'),
 ])
 def test_cli_rejection_lines_name_the_reason(capsys, name, line):
     out = run(capsys, rot(name), '--find-rotors', '--rotor-folds=all').out
     assert any(l.startswith('excluded: ') and l.endswith(': ' + line) for l in out.splitlines())
 
 
-def test_cli_rejections_of_unlisted_folds_are_not_shown(capsys):
-    # the default lists 3-fold tops only: the amide NH2 (2-fold) is not a would-be candidate
+@pytest.mark.parametrize('name', ['styrene.xyz', 'fulvene.xyz', '2-butyne.xyz', 'biphenyl.xyz', 'benzaldehyde.xyz',
+                                  'p-cyanophenol-model.xyz'])
+def test_cli_groups_of_no_type_get_no_excluded_line(capsys, name):
+    assert 'excluded' not in run(capsys, rot(name), '--find-rotors', '--rotor-folds=all').out
+
+
+def test_cli_nh2_line_is_shown_with_the_default_folds(capsys):
     out = run(capsys, rot('acetamide.xyz'), '--find-rotors').out
-    assert 'excluded' not in out
+    assert 'excluded: N2,H4,H5: NH2 is not a supported rotor type' in out
+    assert 'excluded' not in run(capsys, rot('methylamine.xyz'), '--find-rotors').out

@@ -1,8 +1,9 @@
 """Search for internal-rotor candidates in a geometry (suggest only).
 
-A candidate is the group on one side of an acyclic single bond. Its fold is its own symmetry
-number sigma (CH3 3, SF5 4, NO2 2, OH 1), not the periodicity of the torsional potential,
-which also depends on the symmetry of the frame (reported as the estimate V).
+A candidate is the group on one side of an acyclic bond that matches a supported rotor type
+(`rotortypes`). Its fold is the type's nominal symmetry number sigma (CH3 3, SF5 4, NO2 2, OH 1),
+not the periodicity of the torsional potential, which also depends on the symmetry of the frame
+(reported as the estimate V).
 """
 import dataclasses
 import math
@@ -17,10 +18,10 @@ from .geometry import Geometry, read_geometry
 from .inertia import calc_I
 from .results import compute, covalent_bonds
 from .rotor import DependentTorsionsError, rotor_axis_definitions
-from .symmetry import ANGULAR_TOL, AXIS_FLOOR, SYM_TOL, symmetry_number
+from .rotortypes import (CARBONYL_EXCLUDED, PI_CAPABLE, SYMMETRY_WARN_ANGLE, adjacency, is_amino, is_carbonyl,
+                         match_rotor_type, symmetry_diagnostic)
+from .symmetry import AXIS_FLOOR, SYM_TOL, symmetry_number
 
-#heavy (non-H) atoms in a top; a larger group across one bond almost always has torsions of its own
-MAX_TOP_HEAVY = 6
 #a rejection reason longer than this (characters) is cut at its first semicolon in the listing
 SHORT_REASON = 100
 #two moments about a bond that agree to this relative precision are tied, which keeps the choice of the
@@ -32,12 +33,6 @@ SYMMETRIC_TOP_TOL = 1e-6
 VALENCES = {'H': (1,), 'B': (3,), 'C': (4,), 'Si': (4,), 'Ge': (4,), 'N': (3,), 'P': (3, 5), 'As': (3, 5),
             'O': (2,), 'S': (2, 4, 6), 'Se': (2, 4, 6), 'F': (1,), 'Cl': (1, 3, 5, 7), 'Br': (1, 3, 5, 7),
             'I': (1, 3, 5, 7)}
-#a symmetry deviation above this (A) is shown in the listing
-SYMMETRY_NOTE_DEVIATION = 0.05
-#degree at which an atom keeps a lone pair
-LONE_PAIR = {'N': 3, 'P': 3, 'O': 2, 'S': 2, 'Se': 2}
-#donors of a carbonyl resonance
-DONORS = ('N', 'O', 'S')
 
 
 @dataclasses.dataclass(frozen=True)
@@ -45,12 +40,16 @@ class RotorCandidate:
     """One rotor candidate. Atom numbers are 0-based.
 
     atoms: the attached atom first, then the rest ascending (the order `compute` needs)
-    symmetry_number: sigma of the top about its symmetry line (parent masses)
-    symmetry_deviation: worst atom displacement (A) of that rotation
+    type: the rotor type name (`rotortypes.PATTERNS`)
+    symmetry_number: the type's nominal sigma
+    symmetry_deviation: worst atom displacement (A) of the top turned by 2 pi/sigma about its principal
+        axis (parent masses); symmetry_angle: the worst rotation-angle error of that turn (deg). Both
+        are 0 for sigma 1 and informational only.
     frame_symmetry: sigma of the frame about its own principal axis when that axis is the top axis
         (see `frame_symmetry`), else 1
     periodicity: lcm(sigma, frame_symmetry), an estimate of the periodicity of the torsional potential
-    bond: 'single', 'conjugated' or 'undetermined' (valence counting cannot decide)
+    bond: 'conjugated' when a pi-capable top (nitro, hydroxyl, sulfanyl, selanyl) sits on a frame atom short
+        of its lowest valence, 'undetermined' for a frame element outside VALENCES, else 'single'
     axis_definition: what the 'auto' axis resolves to; axis_bond_angle: its angle to the bond (deg)
     i_alpha, F0, F: from `compute` for this top with the isotopologue's masses
     contains, within: list positions (0-based) of nested candidates
@@ -61,8 +60,10 @@ class RotorCandidate:
     atoms: tuple
     frame_atom: int
     group: str
+    type: str
     symmetry_number: int
     symmetry_deviation: float
+    symmetry_angle: float
     frame_symmetry: int
     periodicity: int
     bond: str
@@ -84,8 +85,8 @@ class RotorSearch:
 
     candidates: valid tops whose fold is requested, in list order
     other_folds: valid tops hidden by the fold filter
-    rejected: (atoms, reason) of tops that would be listed but are not: multiple or resonance
-        bond, size cap, failed validation
+    rejected: (atoms, reason) of tops that would be listed but are not: an acid C(=O)-X bond, NH2,
+        failed validation
     combined: positions in `candidates` of the tops that go into one `-r` command together
     folds: the requested folds, None for all
     symbols: the element of every atom
@@ -146,112 +147,6 @@ def side_of(adj, start, cut):
     return seen
 
 
-class BondOrders:
-    """Single or multiple bonds from valence counting on the bond graph, with no distances.
-
-    Each atom takes the lowest allowed valence >= its degree; the shortfall is its unsaturation.
-    An unsaturated atom with exactly one unsaturated neighbor takes a pi bond to it, repeatedly
-    (C=O, vinyl, allene, C#C). Bridges between two atoms that each still need one pi bond are
-    decided by Kekule parity.
-    """
-
-    def __init__(self, symbols, adj):
-        self.symbols = symbols
-        self.adj = adj
-        n = len(symbols)
-        self.unsat = [0]*n
-        self.unknown = set()
-        for i in range(n):
-            vals = VALENCES.get(symbols[i])
-            v = next((x for x in vals if x >= len(adj[i])), None) if vals else None
-            if v is None:
-                self.unknown.add(i)
-            else:
-                self.unsat[i] = v-len(adj[i])
-        self.rem = list(self.unsat)
-        odd = self._odd_systems()
-        if len(odd) % 2 == 0:
-            for comp in odd:
-                for i in comp:
-                    self.rem[i] = 0
-        self.pi = defaultdict(int)
-        changed = True
-        while changed:
-            changed = False
-            for i in range(n):
-                if self.rem[i] <= 0:
-                    continue
-                nb = [j for j in adj[i] if self.rem[j] > 0]
-                if len(nb) == 1:
-                    j = nb[0]
-                    k = min(self.rem[i], self.rem[j])
-                    self.pi[(min(i, j), max(i, j))] += k
-                    self.rem[i] -= k
-                    self.rem[j] -= k
-                    changed = True
-
-    def _odd_systems(self):
-        """The connected groups of unsaturated atoms whose unsaturations sum to an odd number and
-        that touch no atom of unknown valence. An odd number of such groups is a radical; an even
-        number can only be paired up by charge separation (N-oxide, nitro)."""
-        seen = set()
-        out = []
-        for i in range(len(self.symbols)):
-            if self.unsat[i] <= 0 or i in seen:
-                continue
-            comp, stack = {i}, [i]
-            while stack:
-                a = stack.pop()
-                for w in self.adj[a]:
-                    if self.unsat[w] > 0 and w not in comp:
-                        comp.add(w)
-                        stack.append(w)
-            seen |= comp
-            if sum(self.unsat[a] for a in comp) % 2 and not any(w in self.unknown for a in comp for w in self.adj[a]):
-                out.append(comp)
-        return out
-
-    def _pi_capable(self, a):
-        return self.unsat[a] > 0 or a in self.unknown or LONE_PAIR.get(self.symbols[a]) == len(self.adj[a])
-
-    def classify(self, u, v, side_u):
-        """'multiple', 'resonance', 'conjugated', 'single' or 'undetermined' for the bridge u-v;
-        side_u is the set of atoms on u's side.
-
-        resonance: a carbonyl or thiocarbonyl carbon C(=O) or C(=S) bonded to a lone-pair donor N, O or S
-        whose other substituents are H or C (amide, ester, acid, thioester); the barrier is thousands
-        of cm-1. Other donors, such as P(=O)-OH or N-OH, are classified by valence counting alone.
-
-        Pi systems with an odd number of unpaired electrons come in pairs in a closed-shell molecule
-        with charge separation (pyridine N-oxide: the ring and the oxygen); valence counting has no
-        Kekule structure for them, so their bonds are 'conjugated', never 'multiple'. A single such
-        system is a radical and is paired as usual."""
-        key = (min(u, v), max(u, v))
-        if self.pi.get(key, 0) > 0:
-            return 'multiple'
-        unresolved = (u in self.unknown or v in self.unknown or (self.rem[u] > 0 and self.rem[v] > 0))
-        if unresolved and u not in self.unknown and v not in self.unknown and self.rem[u] == 1 and self.rem[v] == 1:
-            #the bridge carries a pi bond in every Kekule structure iff the unpaired pi electrons on one
-            #side are odd in number (atoms with no unsaturated neighbor, e.g. nitro O, cannot pair)
-            pairable = [a for a in side_u if self.rem[a] > 0 and any(self.rem[w] > 0 for w in self.adj[a])]
-            if not any(self.rem[a] > 1 for a in pairable):
-                if sum(self.rem[a] for a in pairable) % 2:
-                    return 'multiple'
-                unresolved = False
-        if unresolved:
-            return 'undetermined'
-        if (self.unsat[u] > 0 or self.unsat[v] > 0) and self._pi_capable(u) and self._pi_capable(v):
-            for a, b in ((u, v), (v, u)):
-                if self.symbols[a] == 'C' and self.symbols[b] in DONORS and all(
-                        self.symbols[x] in ('H', 'C') for x in self.adj[b] if x != a) and \
-                        LONE_PAIR[self.symbols[b]] == len(self.adj[b]):
-                    for w in self.adj[a]:
-                        if w != b and self.pi.get((min(a, w), max(a, w)), 0) > 0 and self.symbols[w] in ('O', 'S'):
-                            return 'resonance'
-            return 'conjugated'
-        return 'single'
-
-
 #the frame has a symmetry axis along the torsion axis when its principal axis nearest the top axis is
 #within FRAME_AXIS_ANGLE (deg) of it and passes within FRAME_ATTACH_TOL (A) of the frame atom bonded to the
 #top; such an axis is a fold of the whole frame, not of its local environment. The benchmark frames
@@ -291,7 +186,20 @@ def frame_symmetry(coords, masses, symbols, frame, top_axis, frame_atom):
     off = xf-c
     if np.all(la.norm(off-np.outer(off @ axis, axis), axis=1) <= AXIS_FLOOR):
         return 1
-    return symmetry_number(coords, symbols, frame, axis, c, angular_tol=0.0, floor=FRAME_TOL)[0]
+    return symmetry_number(coords, symbols, frame, axis, c, FRAME_TOL)
+
+
+def bond_class(symbols, adj, top):
+    """'conjugated' when a pi-capable top sits on a frame atom short of its lowest valence, 'undetermined'
+    for a frame element outside VALENCES, else 'single'."""
+    if top['type'] is None or top['type'].name not in PI_CAPABLE:
+        return 'single'
+    f = top['frame_atom']
+    vals = VALENCES.get(symbols[f])
+    v = next((x for x in vals if x >= len(adj[f])), None) if vals else None
+    if v is None:
+        return 'undetermined'
+    return 'conjugated' if v > len(adj[f]) else 'single'
 
 
 def _top_first(a, b):
@@ -432,12 +340,12 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
     uses parent masses.
 
     A candidate is the top on one side of an acyclic bond between atoms that both have a
-    neighbor (one top per bond). The top is the side with sigma >= 3 when the other has sigma <= 2,
-    otherwise the side with the smaller moment about the bond. Listed are tops with sigma >= 2
-    and tops of one heavy atom (OH, SH, pyramidal NH2), at most MAX_TOP_HEAVY heavy atoms, across a
-    bond that is neither multiple nor an amide, ester or acid C(=O)-X bond, whose kinetics pass
-    the validation of `compute`. Groups of sigma 1 with two or more heavy atoms (CHO, vinyl,
-    acetyl, ethyl) are never listed; they can still be given to `compute`.
+    neighbor (one top per bond). The top is the side that matches a type of sigma >= 3 when the other
+    side does not; otherwise the side with the smaller moment about the bond, listed only if it matches
+    a type. Listed are tops of a supported type (see `rotortypes`) across a bond that is not an acid or
+    thioacid C(=O)-X bond and whose kinetics pass the validation of `compute`. Groups of no type (CHO,
+    vinyl, acetyl, ethyl, aryl, NH2) are never listed; they can still be given to `compute`. An NH2
+    top, the near miss, gets an excluded line.
     """
     folds = _parse_folds(folds)
     geometry = _geometry(geometry, frame, input_format)
@@ -450,18 +358,18 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
     vdw = np.asarray([a.vdw for a in res.atoms])
     conn = covalent_bonds(la.norm(X[:, None]-X[None], axis=2), vdw)
     np.fill_diagonal(conn, False)
-    adj = [[int(j) for j in np.flatnonzero(conn[i])] for i in range(n)]
-    orders = BondOrders(syms, adj)
-    heavy = lambda atoms: sum(1 for a in atoms if syms[a] != 'H')
+    adj = adjacency(conn)
 
     def describe(atoms, attach, frame_atom):
-        """Symmetry line and sigma of a group of atoms hanging from attach."""
+        """Matched type, symmetry line and diagnostic of a group of atoms hanging from attach."""
         order = [attach]+sorted(set(atoms)-{attach})
         defs = rotor_axis_definitions(X, mp, order, frame_atom)
         axis, point = defs['principal'] if 'principal' in defs else defs['bond']
-        sigma, dev = symmetry_number(X, syms, order, axis, point, X[attach]-X[frame_atom])
+        t = match_rotor_type(syms, adj, atoms, attach, frame_atom)
+        dev, ang = symmetry_diagnostic(X, syms, order, axis, point, t.sigma) if t else (0.0, 0.0)
         return dict(attach=attach, frame_atom=frame_atom, atoms=set(atoms), order=order, axis=axis, point=point,
-                    sigma=sigma, deviation=dev)
+                    type=t, sigma=t.sigma if t else 0, deviation=dev, angle=ang,
+                    amino=t is None and is_amino(syms, adj, atoms, attach, frame_atom))
 
     found = []
     for u, v in bridges(adj):
@@ -479,22 +387,20 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
             top, other = (a, b) if a['sigma'] >= 3 else (b, a)
         else:
             top, other = (a, b) if _top_first(a, b) else (b, a)
-        found.append((top, other, orders.classify(u, v, su)))
+        found.append((top, other, bond_class(syms, adj, top)))
 
     rejected = []
     eligible = []
     for top, other, cls in found:
-        if not (top['sigma'] >= 2 or heavy(top['atoms']) == 1):
-            continue
         atoms = tuple(top['order'])
         wanted = folds is None or top['sigma'] in folds
         reason = None
-        if cls == 'multiple':
-            reason = 'multiple bond'
-        elif cls == 'resonance':
-            reason = 'amide, ester or acid C(=O)-X bond'
-        elif heavy(top['atoms']) > MAX_TOP_HEAVY:
-            reason = f'top of {heavy(top["atoms"])} heavy atoms (more than {MAX_TOP_HEAVY})'
+        if top['amino']:
+            reason, wanted = 'NH2 is not a supported rotor type', True
+        elif top['type'] is None:
+            continue
+        elif top['type'].name in CARBONYL_EXCLUDED and is_carbonyl(syms, adj, top['frame_atom']):
+            reason = 'acid or thioacid C(=O)-X bond'
         if reason is None:
             eligible.append((top, other, cls))
         elif wanted:
@@ -528,6 +434,7 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
         top, other, cls, r = t
         sf = sigma_frame(top, other)
         sigma = top['sigma']
+        group = group_formula(syms, top['order'], top['attach'])
         notes = []
         mn = {a: m for a, m in zip(range(n), geometry.mass_numbers) if m is not None}
         mn.update(isotopes or {})
@@ -538,6 +445,8 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
             notes.append('conjugated bond')
         elif cls == 'undetermined':
             notes.append('bond order undetermined')
+        if top['angle'] >= SYMMETRY_WARN_ANGLE:
+            notes.append(f'{group} deviates {top["angle"]:.1f} deg from {sigma}-fold symmetry; check the geometry')
         ang = 0.0 if r.axis_definition == 'bond' else r.axis_angles['bond']
         contains = tuple(j for j, s in enumerate(atom_sets) if j != k and s < atom_sets[k]) if k is not None else ()
         within = tuple(j for j, s in enumerate(atom_sets) if j != k and s > atom_sets[k]) if k is not None else ()
@@ -553,8 +462,9 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
                         break
             equivalent = tuple(eq)
         return RotorCandidate(atoms=tuple(top['order']), frame_atom=top['frame_atom'],
-                              group=group_formula(syms, top['order'], top['attach']), symmetry_number=sigma,
-                              symmetry_deviation=float(top['deviation']), frame_symmetry=sf,
+                              group=group, type=top['type'].name, symmetry_number=sigma,
+                              symmetry_deviation=float(top['deviation']), symmetry_angle=float(top['angle']),
+                              frame_symmetry=sf,
                               periodicity=math.lcm(sigma, sf), bond=cls,
                               axis_definition=r.axis_definition, axis_bond_angle=float(ang), i_alpha=float(r.i_alpha),
                               F0=float(r.F0), F=float(r.F), contains=contains, within=within, equivalent=equivalent,
@@ -629,10 +539,11 @@ def format_rotor_search(search, name, one_based=False):
     combined command."""
     base = int(bool(one_based))
     syms = search.symbols
-    rows = [['#', 'group', 'on', '-r spec', 'n', 'V (est.)', 'bond', 'I_alpha/amu A^2', 'F/GHz', 'axis']]
+    rows = [['#', 'group', 'type', 'on', '-r spec', 'n', 'dev/deg', 'V (est.)', 'bond', 'I_alpha/amu A^2', 'F/GHz', 'axis']]
     for k, c in enumerate(search.candidates, 1):
-        rows.append([str(k), c.group, f'{syms[c.frame_atom]}{c.frame_atom+base}', rotor_spec(syms, c.atoms, one_based),
-                     str(c.symmetry_number), str(c.periodicity), c.bond, f'{c.i_alpha:.3f}', f'{c.F/1e3:.1f}', c.axis_definition])
+        dev = f'{c.symmetry_angle:.1f}' if c.symmetry_number >= 2 else '-'
+        rows.append([str(k), c.group, c.type, f'{syms[c.frame_atom]}{c.frame_atom+base}',
+                     rotor_spec(syms, c.atoms, one_based), str(c.symmetry_number), dev, str(c.periodicity), c.bond, f'{c.i_alpha:.3f}', f'{c.F/1e3:.1f}', c.axis_definition])
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     fmt = lambda r: '  '+'  '.join(x.ljust(w) for x, w in zip(r, widths)).rstrip()
     lines = [f'rotor candidates: {name} ({_fold_words(search.folds)}; atoms numbered from {base})']
@@ -647,8 +558,6 @@ def format_rotor_search(search, name, one_based=False):
                 notes.append('within '+', '.join(f'[{j+1}]' for j in c.within))
             if c.equivalent:
                 notes.append('equivalent to '+', '.join(f'[{j+1}] by {op}' for j, op in c.equivalent))
-            if c.symmetry_deviation > SYMMETRY_NOTE_DEVIATION:
-                notes.append(f'symmetry deviation {c.symmetry_deviation:.3f} A (within {ANGULAR_TOL} rad of rotation)')
             lines += [f'      {x}' for x in notes]
     else:
         lines.append('  none')

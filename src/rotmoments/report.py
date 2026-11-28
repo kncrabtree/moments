@@ -176,6 +176,11 @@ def _print_rotor(result,rot,number=None):
     frame = atom_name(a[rot.frame_atom],rot.frame_atom)
     title = 'Rotor' if number is None else f'Rotor {number}'
     print(f'\n{title}: atoms {atoms} (frame atom {frame})')
+    if rot.rotor_sigma:
+        print(f'Rotor type: {rot.rotor_type} (nominal symmetry number {rot.rotor_sigma}, '
+              f'auto axis {rot.auto_axis_definition})')
+    else:
+        print(f'Rotor type: {rot.rotor_type} (auto axis {rot.auto_axis_definition})')
 
     F0,F = rot.F0,rot.F
     axis,rho = rot.axis,rot.rho
