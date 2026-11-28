@@ -21,7 +21,7 @@ import pandas as pd
 
 from .results import REPRESENTATIONS as REP_AXES
 from .rotor import xiam_angles
-from .tidy import ATOM_KEY, REPRESENTATIONS, Record, _record
+from .tidy import REPRESENTATIONS, Record, _record
 
 XIAM_REPRESENTATIONS = REPRESENTATIONS
 KINETICS = ('model', 'exact')
@@ -29,8 +29,8 @@ KINETICS = ('model', 'exact')
 AUTO_CHOICES = ('Ir', 'IIr', 'IIIr')
 HEADER_MAX = 200
 AXES = 'abc'
-#masses of the non-first rotor atoms must agree to this (amu) for a symmetric top
-MASS_TOL = 1e-6
+#the rho model angle (deg) above which the rotor is not a symmetric top for XIAM
+SYMMETRIC_TOP_TOL = 0.01
 
 
 def _num(x):
@@ -103,14 +103,6 @@ def xiam_representation(obj, kinetics='model'):
     return _resolve(_record(obj), 'auto', kinetics)
 
 
-def _unequal_masses(rec):
-    """True if the non-first rotor atoms do not all have the same mass."""
-    atoms = set(rec.metadata['rotor']['atoms'][1:])
-    masses = [x for k, x in rec.values.items()
-              if (m := ATOM_KEY.match(k)) and m.group(3) == 'mass' and int(m.group(2)) in atoms]
-    return bool(masses) and max(masses) - min(masses) > MASS_TOL
-
-
 def _block(rec, rep, kinetics):
     meta, v = rec.metadata, rec.values
     ax = REP_AXES[rep]
@@ -146,12 +138,16 @@ def _block(rec, rep, kinetics):
         _, _, beta, gamma = xiam_angles(_lambda(v)[ax], rho_vec[ax])
         head.append('exact kinetics: F_1, rho_1, beta_1 and gamma_1 are written; XIAM then derives F0_1, '
                     'delta_1 and epsil_1 from them')
+        head.append(f'geometry: F0_1 {_num(v["F0"] / 1e3)} GHz, delta_1 {_num(np.radians(v[xp + "delta"]))} rad, '
+                    f'epsil_1 {_num(np.radians(v[xp + "epsilon"]))} rad; XIAM derives different values '
+                    'when the rho model angle is nonzero')
         head.append(f'exact kinetics: F_1 {_num(v["F"] / 1e3)} GHz, rho_1 {_num(np.linalg.norm(rho_vec))}, '
                     f'beta_1 {_num(beta)} rad, gamma_1 {_num(gamma)} rad, {angle}')
         body += [_line('F_1', v['F'] / 1e3, 'GHz'), _line('rho_1', np.linalg.norm(rho_vec), 'dimensionless'),
                  _line('beta_1', beta, 'rad'), _line('gamma_1', gamma, 'rad')]
-    if _unequal_masses(rec):
-        head.append('warning: rotor atoms have unequal masses (not a symmetric top); XIAM assumes a C3 top')
+    if v['rho_model_angle'] > SYMMETRIC_TOP_TOL:
+        head.append(f'warning: rho model angle {v["rho_model_angle"]:.4f} deg exceeds {SYMMETRIC_TOP_TOL} deg '
+                    '(not a symmetric top); XIAM assumes a C3 top')
     head.append('not set: V1n_1 (V3, GHz) and all distortion, coupling, quadrupole and dipole terms')
     #informational lines come first; the block ends with a value line
     return '\n'.join([_header(h) for h in head] + body) + '\n'
@@ -177,7 +173,8 @@ def xiam_block(obj, representation='auto', kinetics='model'):
 def _records(objs):
     """Records of a list of Results, Records or tables, or of a batch table
     (as batch_table, read_csv or from_json give it)."""
-    if isinstance(objs, tuple) and len(objs) == 2 and isinstance(objs[0], pd.DataFrame):
+    if (isinstance(objs, tuple) and len(objs) == 2 and isinstance(objs[0], pd.DataFrame)
+            and isinstance(objs[1], dict)):
         objs = objs[0]
     if isinstance(objs, pd.DataFrame) and 'value' not in objs.columns:
         meta = objs.attrs['metadata']

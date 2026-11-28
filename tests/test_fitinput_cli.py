@@ -37,21 +37,36 @@ def test_cli_xiam_default_path(acet_copy, tmp_path, capsys):
 
 def test_cli_xiam_explicit_path_stdout_and_rep(acet_copy, tmp_path, capsys):
     out = tmp_path / 'sub.txt'
-    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q', '--xiam', str(out), '--xiam-rep', 'IIIr')
+    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q', '--xiam-out', str(out), '--xiam-rep', 'IIIr')
     assert out.read_text() == rm.xiam_block(acet(), 'IIIr')
-    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q', '--xiam', '-')
+    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q', '--xiam-out', '-')
     assert capsys.readouterr().out == rm.xiam_block(acet())
-    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q', '--xiam', '-', '--xiam-kinetics', 'exact')
+    cli(str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q', '--xiam-out', '-', '--xiam-kinetics', 'exact')
     assert capsys.readouterr().out == rm.xiam_block(acet(), kinetics='exact')
 
 
 def test_cli_rigid_and_linear(acet_copy, tmp_path, capsys):
-    cli(str(acet_copy), '-s', '-d', '-q', '--xiam', '-')
+    cli(str(acet_copy), '-s', '-d', '-q', '--xiam-out', '-')
     assert capsys.readouterr().out == rm.xiam_block(rm.compute(str(ACET)))
     ocs = tmp_path / 'ocs.xyz'
     ocs.write_text((DATA / 'ocs.xyz').read_text())
-    with pytest.raises(ValueError, match='linear'):
-        cli(str(ocs), '-s', '-d', '-q', '--xiam', '-')
+    for extra in ([], ['-t', '0.01']):
+        with pytest.raises(SystemExit) as e:
+            cli(str(ocs), '-s', *extra, '--xiam')
+        assert e.value.code != 0
+        err = capsys.readouterr().err
+        assert 'linear' in err and 'Traceback' not in err
+        assert sorted(p.name for p in tmp_path.iterdir()) == ['acetaldehyde.xyz', 'ocs.xyz']
+
+
+def test_cli_flags_do_not_take_the_input_file(acet_copy, tmp_path):
+    before = acet_copy.read_text()
+    cli('--xiam', str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q')
+    assert (tmp_path / 'acetaldehyde-xiam.txt').read_text() == rm.xiam_block(acet())
+    out = tmp_path / 'x.txt'
+    cli('--xiam-out', str(out), str(acet_copy), '-r', '1,4,5,6', '-s', '-d', '-q')
+    assert out.read_text() == rm.xiam_block(acet())
+    assert acet_copy.read_text() == before
 
 
 def test_cli_batch(acet_copy, tmp_path, capsys):
@@ -60,12 +75,12 @@ def test_cli_batch(acet_copy, tmp_path, capsys):
     blocks = text.split('\n\n')
     labels = [b.split('\n')[0].rsplit(', ', 1)[1] for b in blocks]
     assert labels[0] == 'Parent' and 'C1-13' in labels
-    assert [l for l, b in zip(labels, blocks) if 'unequal masses' in b] == ['H4-2', 'H5-2', 'H6-2']
+    assert [l for l, b in zip(labels, blocks) if 'warning: rho model angle' in b] == ['C1-13', 'H4-2', 'H5-2', 'H6-2']
     assert text.count('\\ representation Ir (') == len(blocks)
     #the per-calculation files exist only with --batch-folder
     assert not list(tmp_path.glob('*1-xiam.txt'))
     capsys.readouterr()
-    cli(str(acet_copy), '-r', '1,4,5,6', '-a', 'C', '-q', '--xiam', '-')
+    cli(str(acet_copy), '-r', '1,4,5,6', '-a', 'C', '-q', '--xiam-out', '-')
     out = capsys.readouterr().out
     assert out.count('XIAM parameter block') == 3
 

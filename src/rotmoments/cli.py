@@ -9,7 +9,7 @@ from .fitinput import KINETICS, xiam_block, xiam_blocks, xiam_representation
 from .io import readjmol
 from .isotopologues import batch_isotopes
 from .report import print_batch_table
-from .results import moments_calc
+from .results import compute, moments_calc
 from .tidy import REPRESENTATIONS, batch_table, isotopologue_label, output_paths, to_json, write_csv
 from .elements import Atom
 
@@ -61,8 +61,9 @@ def main(argv=None):
     opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of the csv output file for a batch calculation; the json file is written beside it. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
     opt_group.add_argument('-bf','--batch-folder',dest='boutfolder',help='If provided, output files for each individual calculation in a batch will be generated and stored in the indidated folder. The folder will be created if it does not exist')
 
-    xiam_group = parser.add_argument_group('XIAM parameter block','Write the XIAM block-3 parameter lines (BJ BK B- and, for a rotor, F0_1 delta_1 epsil_1). Give the xyz file name before --xiam, which takes an optional PATH.')
-    xiam_group.add_argument('--xiam',dest='xiam',nargs='?',const='',metavar='PATH',help='Write the XIAM parameter block to PATH; "-" prints it to stdout. Default path: {input_filebase}-xiam.txt, or for a batch the batch output name with -xiam.txt in place of .csv (default {input_filebase}-all-xiam.txt). With --batch-folder, each calculation also gets {base}N-xiam.txt. Nothing is written unless this option is given')
+    xiam_group = parser.add_argument_group('XIAM parameter block','Write the XIAM block-3 parameter lines (BJ BK B- and, for a rotor, F0_1 delta_1 epsil_1).')
+    xiam_group.add_argument('--xiam',dest='xiam',action='store_true',help='Write the XIAM parameter block to {input_filebase}-xiam.txt, or for a batch to the batch output name with -xiam.txt in place of .csv (default {input_filebase}-all-xiam.txt). With --batch-folder, each calculation also gets {base}N-xiam.txt. Nothing is written unless this option or --xiam-out is given')
+    xiam_group.add_argument('--xiam-out',dest='xiam_out',metavar='PATH',help='Write the XIAM parameter block to PATH instead of the default path; "-" prints it to stdout. Implies --xiam')
     xiam_group.add_argument('--xiam-rep',dest='xiam_rep',default='auto',choices=['auto',*REPRESENTATIONS],help='Axis representation of the XIAM block. auto (default): the right-handed representation whose z axis is nearest the rho vector (Ir for a rigid molecule); in a batch it is chosen from the parent and used for every isotopologue')
     xiam_group.add_argument('--xiam-kinetics',dest='xiam_kinetics',default='model',choices=KINETICS,help="model (default): write F0_1, delta_1 and epsil_1 and let XIAM derive F, rho, beta and gamma with its symmetric-top model. exact: write the exact F_1, rho_1, beta_1 and gamma_1 instead")
 
@@ -86,6 +87,14 @@ def main(argv=None):
                 output_paths(given,formats)
             except ValueError as e:
                 parser.error(str(e))
+
+    want_xiam = args.xiam or args.xiam_out is not None
+    if want_xiam:
+        #fail before any calculation output or file is written
+        try:
+            xiam_block(compute(args.filename,bohr=args.bohr))
+        except ValueError as e:
+            parser.error(str(e))
 
     def emit_xiam(text,path):
         """Print the block (path '-') or write it to path."""
@@ -126,8 +135,8 @@ def main(argv=None):
                      molname=args.molname)
         close_figures(figs)
 
-        if args.xiam is not None:
-            path = args.xiam or str(Path(args.filename).with_suffix(''))+'-xiam.txt'
+        if want_xiam:
+            path = args.xiam_out or str(Path(args.filename).with_suffix(''))+'-xiam.txt'
             emit_xiam(xiam_block(df,args.xiam_rep,args.xiam_kinetics),path)
             if path != '-' and not args.quiet:
                 print(f'XIAM block written to {path}')
@@ -224,8 +233,8 @@ def main(argv=None):
         if not args.quiet:
             print_batch_table(table)
 
-        if args.xiam is not None:
-            path = args.xiam or str(Path(boutfile).with_suffix(''))+'-xiam.txt'
+        if want_xiam:
+            path = args.xiam_out or str(Path(boutfile).with_suffix(''))+'-xiam.txt'
             emit_xiam(xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics),path)
             if path != '-' and not args.quiet:
                 print(f'XIAM blocks written to {path}')

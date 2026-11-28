@@ -157,9 +157,21 @@ def test_derived_header_matches_record():
     for rep in ('Ir', 'IIr', 'IIIl'):
         line = next(l for l in rm.xiam_block(rec, rep).splitlines() if l.startswith('\\ XIAM derives'))
         nums = [float(x) for x in re.findall(r'-?\d+\.\d{9}', line)]
-        rho = np.linalg.norm([v['rho_a'], v['rho_b'], v['rho_c']])
+        rho = np.linalg.norm(np.array([v['lambda_a'], v['lambda_b'], v['lambda_c']])
+                             * np.array([v['A'], v['B'], v['C']]) / v['F0'])
         assert nums == pytest.approx([v['F_xiam_model'] / 1e3, rho, np.radians(v[f'xiam.{rep}.beta']),
                                       np.radians(v[f'xiam.{rep}.gamma'])], abs=5e-10)
+
+
+def test_exact_header_gives_geometry_values():
+    text = rm.xiam_block(acet(), kinetics='exact')
+    line = next(l for l in text.splitlines() if l.startswith('\\ geometry:'))
+    v = rm.to_record(acet()).values
+    nums = [float(n) for n in re.findall(r'-?\d+\.\d{9}', line)]
+    assert nums == pytest.approx([v['F0'] / 1e3, np.radians(v['xiam.Ir.delta']),
+                                  np.radians(v['xiam.Ir.epsilon'])], abs=5e-10)
+    assert 'rho model angle is nonzero' in line
+    assert 'geometry:' not in rm.xiam_block(acet())
 
 
 def test_exact_kinetics_block():
@@ -180,6 +192,33 @@ def test_exact_kinetics_block():
     model = value_lines(rm.xiam_block(x, rep))
     assert model['F0_1'] == pytest.approx(v['F0'] / 1e3, abs=5e-10)
     assert abs(got['F_1'] - v['F_xiam_model'] / 1e3) > 1e-6
+
+
+def test_derived_header_asymmetric_rotor():
+    #CH2D: the exact rho differs from the symmetric-top model, and the header carries the model
+    rec = rm.to_record(acet(isotopes={5: 2}))
+    v = rec.values
+    assert v['rho_model_angle'] > 0.1
+    model = np.linalg.norm(np.array([v['lambda_a'], v['lambda_b'], v['lambda_c']])
+                           * np.array([v['A'], v['B'], v['C']]) / v['F0'])
+    assert abs(model - v['rho']) > 1e-5
+    line = next(l for l in rm.xiam_block(rec).splitlines() if l.startswith('\\ XIAM derives'))
+    nums = [float(x) for x in re.findall(r'-?\d+\.\d{9}', line)]
+    assert nums[0] == pytest.approx(v['F_xiam_model'] / 1e3, abs=5e-10)
+    assert nums[1] == pytest.approx(model, abs=5e-10)
+
+
+@pytest.mark.parametrize('rep', rm.tidy.REPRESENTATIONS)
+def test_exact_block_rho_vector(rep):
+    #the written beta and gamma rebuild the exact rho in the representation's axes
+    rec = rm.to_record(acet(isotopes={5: 2}))
+    v = rec.values
+    assert v['rho_model_angle'] > 0.1
+    got = value_lines(rm.xiam_block(rec, rep, kinetics='exact'))
+    b, g = got['beta_1'], got['gamma_1']
+    rebuilt = got['rho_1'] * np.array([np.sin(b) * np.cos(g), np.sin(b) * np.sin(g), np.cos(b)])
+    ax = rm.results.REPRESENTATIONS[rep]
+    assert rebuilt == pytest.approx(np.array([v['rho_a'], v['rho_b'], v['rho_c']])[ax], abs=5e-9)
 
 
 # ---- representation
@@ -224,6 +263,12 @@ def test_blocks_resolve_auto_from_first(b_top):
     assert text.count('\\ representation IIr (') == 2
     other = rm.xiam_blocks([acet(), parent])
     assert other.count('\\ representation Ir (') == 2
+
+
+def test_blocks_of_two_tables_is_not_a_batch_table():
+    a, b = acet(), acet(isotopes={0: 13})
+    text = rm.xiam_blocks((rm.to_table(a), rm.to_table(b)))
+    assert text.count('XIAM parameter block') == 2 and text == rm.xiam_blocks([a, b])
 
 
 # ---- input paths
@@ -282,13 +327,36 @@ def test_batch_blocks_and_ch2d_warning():
     blocks = text.split('\n\n')
     assert len(blocks) == 3
     assert [b.split('\n')[0].rsplit(', ', 1)[1] for b in blocks] == ['Parent', 'C0-13', 'H4-2']
-    warn = '\\ warning: rotor atoms have unequal masses (not a symmetric top); XIAM assumes a C3 top'
+    warn = '\\ warning: rho model angle'
     assert [warn in b for b in blocks] == [False, False, True]
-    #the warning is a header line: it precedes the first value line
+    #the warning is a header line: it precedes the first value line and states the measured angle
     lines = blocks[2].splitlines()
-    assert lines.index(warn) < next(i for i, l in enumerate(lines) if l.startswith('BJ'))
+    w = next(i for i, l in enumerate(lines) if l.startswith(warn))
+    assert w < next(i for i, l in enumerate(lines) if l.startswith('BJ'))
+    angle = rm.to_record(results[2]).values['rho_model_angle']
+    assert f'{angle:.4f} deg' in lines[w] and angle > rm.fitinput.SYMMETRIC_TOP_TOL
     check_grammar(blocks[2] + ('' if blocks[2].endswith('\n') else '\n'),
                   ['BJ', 'BK', 'B-', 'F0_1', 'delta_1', 'epsil_1'])
+
+
+def test_symmetric_top_warning(tmp_path):
+    #tert-butanol-like C(CH3)3 top on an O-H frame: C3 symmetric, rho exactly along the axis
+    cq = np.zeros(3)
+    ax = np.array([0, 0, 1.0])
+    syms, coords = ['O', 'H', 'C'], [[0, 0, -1.43], [0.9, 0.0, -1.75], cq]
+    for k in range(3):
+        ph = 2 * np.pi * k / 3
+        cm = 1.53 * (np.cos(np.radians(70.5)) * ax + np.sin(np.radians(70.5)) * np.array([np.cos(ph), np.sin(ph), 0]))
+        syms.append('C')
+        coords.append(cm)
+        syms += ['H'] * 3
+        coords += methyl(cm, (cm - cq) / 1.53)
+    f = write_xyz(tmp_path / 'tbuoh.xyz', syms, np.array(coords))
+    x = rm.compute(f, rotor_atoms=[2] + list(range(3, 15)))
+    assert rm.to_record(x).values['rho_model_angle'] < rm.fitinput.SYMMETRIC_TOP_TOL
+    assert 'warning' not in rm.xiam_block(x)
+    assert 'warning' not in rm.xiam_block(acet())
+    assert 'warning: rho model angle' in rm.xiam_block(acet(isotopes={5: 2}))
 
 
 # ---- errors
@@ -428,3 +496,15 @@ def test_xiam_rigid_lines_agree_across_representations():
         ref = ref or rigid
         assert rigid.keys() == ref.keys()
         assert max(abs(rigid[k] - ref[k]) for k in ref) < 1e-3, rep
+
+
+@needs_xiam
+def test_xiam_exact_representations_agree_with_woods_0():
+    x = acet(isotopes={5: 2})
+    ref = None
+    for rep in rm.tidy.REPRESENTATIONS:
+        out, _, lines = run_xiam(rm.xiam_block(x, rep, kinetics='exact'), 'woods 0')
+        assert 'ERROR' not in out and lines
+        ref = ref or lines
+        assert lines.keys() == ref.keys(), rep
+        assert max(abs(lines[k] - ref[k]) for k in ref) < 1e-3, rep
