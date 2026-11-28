@@ -152,7 +152,8 @@ def test_truncated_last_table_is_skipped_and_a_middle_one_raises(tmp_path):
     frames, msgs = caught(read_frames, p)
     assert len(frames) == 10
     assert any('incomplete geometry block' in m and 'frames are 0-9' in m for m in msgs)
-    bad = lines[:heads[3] + 6] + lines[heads[4]:]
+    # Table 3 loses its closing rule and everything up to the next table's header line.
+    bad = lines[:heads[3] + 6] + lines[heads[4] + 2:]
     p.write_text('\n'.join(bad) + '\n')
     with pytest.raises(GeometryError, match='not closed by a dashed rule'):
         read_frames(p)
@@ -316,3 +317,75 @@ def test_trim_keeps_the_displaced_geometry_markers(tmp_path):
     assert 'List of displaced geometries' in text and 'Summary of displaced coordinates' in text
     assert 'Displaced point' not in text
     assert read_frames(dst)[0].displaced
+
+
+def cfour1_output(path, tables=1, reference=True):
+    """A synthetic CFOUR 1.x layout: geometry tables without the QCOMP title, after the
+    table printed under `@SYMMETRY-I, Reference coordinates` (scaled, so that it is a
+    different geometry). The rows are those of the first table of the 2.x fixture."""
+    lines = OPT.read_text().splitlines()
+    head = next(i for i, ln in enumerate(lines) if 'QCOMP' in ln)
+    last = next(i for i in range(head + 5, len(lines)) if set(lines[i].strip()) == {'-'})
+    table = lines[head + 1:last + 1]
+    ref = list(table)
+    for k in range(4, len(ref) - 1):
+        sym, z, x, y, zz = ref[k].split()
+        ref[k] = (f'     {sym}   {z}   {1.1 * float(x):.8f}  {1.1 * float(y):.8f}'
+                  f'  {1.1 * float(zz):.8f}')
+    out = [lines[0], '                       Version 1.2']
+    if reference:
+        out += [' @SYMMETRY-I, Reference coordinates used for subgroup specification.'] + ref
+    for _ in range(tables):
+        out += ['   Rotational constants (in MHz): ', '   1.0  2.0  3.0'] + table
+    out += ['  The final electronic energy is       -152.0 a.u.']
+    path.write_text('\n'.join(out) + '\n')
+    return path
+
+
+def test_cfour_1x_output_without_qcomp_titles_is_read(tmp_path):
+    p = cfour1_output(tmp_path / 'one.out')
+    frames, msgs = caught(read_frames, p)
+    ref = read_geometry(OPT, frame=0)
+    assert len(frames) == 1 and msgs == [] and frames[0].format == 'cfour'
+    assert frames[0].symbols == ref.symbols and np.array_equal(frames[0].coords, ref.coords)
+    assert not frames[0].displaced
+    assert np.allclose(constants(p), constants(OPT, frame=0), rtol=0, atol=0)
+
+
+def test_cfour_1x_reference_coordinates_table_is_not_a_frame(tmp_path):
+    with_ref = cfour1_output(tmp_path / 'ref.out', tables=2)
+    without = cfour1_output(tmp_path / 'noref.out', tables=2, reference=False)
+    a, b = read_frames(with_ref), read_frames(without)
+    assert len(a) == len(b) == 2
+    assert all(np.array_equal(x.coords, y.coords) for x, y in zip(a, b))
+    g, msgs = caught(read_geometry, with_ref)
+    assert g.frame == 1 and any('no convergence marker' in m for m in msgs)
+
+
+def test_cfour_2x_reads_one_frame_per_qcomp_table():
+    assert len(read_frames(OPT)) == 11
+    lines = OPT.read_text().splitlines()
+    assert sum(ln.split() == ['Z-matrix', 'Atomic', 'Coordinates', '(in', 'bohr)']
+               for ln in lines) == 11
+
+
+def test_trim_keeps_cfour_1x_tables_but_not_the_reference_table(tmp_path):
+    trim = load_trim()
+    src = cfour1_output(tmp_path / 'src.out', tables=2)
+    dst = tmp_path / 'dst.out'
+    assert trim.main([str(src), str(dst), '--format', 'cfour']) == 0
+    text = dst.read_text()
+    assert text.count('Coordinates (in bohr)') == 2 and 'Reference coordinates' not in text
+    assert len(read_frames(dst)) == 2
+    assert trim.main([str(src), str(dst), '--format', 'cfour', '--blocks', '-1']) == 0
+    assert len(read_frames(dst)) == 1
+
+
+def test_cfour_1x_masses_read_from_zmat_are_reported_as_ignored(tmp_path):
+    p = cfour1_output(tmp_path / 'm.out')
+    _, msgs = caught(read_geometry, p)
+    assert msgs == []
+    p.write_text(p.read_text().replace('Version 1.2', 'Version 1.2\n  read masses from ZMAT file '))
+    _, msgs = caught(read_geometry, p)
+    assert len(msgs) == 1 and 'read masses from the ZMAT file' in msgs[0]
+    assert 'does not print them' in msgs[0]

@@ -285,10 +285,12 @@ def _ruled_table(lines, header, rules=3, path=None):
     """Rows of the dashed-rule table whose header line is lines[header].
 
     The table is the header, a rule, column-heading lines, a rule, the rows and
-    a closing rule (`rules` rules in all: CFOUR's QCOMP tables and Gaussian's
-    orientation tables). Returns ([(line number, line)], complete); `complete`
-    is False only when the file ends before the closing rule. Anything but a
-    rule where the first rule belongs is a GeometryError.
+    a closing rule (`rules` = 3, as in Gaussian's orientation tables); with
+    `rules` = 2 the column headings come before the header line, as in CFOUR's
+    geometry tables, whose header is their last heading line. Returns
+    ([(line number, line)], complete); `complete` is False only when the file
+    ends before the closing rule. Anything but a rule where the first rule
+    belongs is a GeometryError.
     """
     n_rules = 0
     rows = []
@@ -464,7 +466,9 @@ def _read_orca_frames(path, units='angstrom', one_based=False):
     return out
 
 
-_CFOUR_QCOMP = 'Coordinates used in calculation (QCOMP)'
+_CFOUR_BOHR_HEADER = ['Z-matrix', 'Atomic', 'Coordinates', '(in', 'bohr)']
+_CFOUR_REFERENCE = '@SYMMETRY-I, Reference coordinates'
+_CFOUR_ZMAT_MASSES = 'read masses from ZMAT file'
 _CFOUR_MASS_HEADER = ['Line', 'Symbol', 'AtNr', 'At.', 'Mass']
 _CFOUR_DONE = 'Convergence criterion satisfied.  Optimization completed.'
 _CFOUR_DISPLACED = ('List of displaced geometries', 'Summary of displaced coordinates')
@@ -473,7 +477,7 @@ _ISOTOPE_MASS_TOL = 1e-3
 
 
 def _cfour_frame(rows, path):
-    """(symbols, coords in bohr, dropped) of one QCOMP table.
+    """(symbols, coords in bohr, dropped) of one geometry table.
 
     Rows are `ZSYM AtNr x y z`. AtNr 0 is a Z-matrix dummy, 998 and 999 are the
     ghosts GX and GH (no nucleus), and 1-118 is the element; the symbol column
@@ -533,7 +537,7 @@ def _nearest_isotope(sym, mass):
 def _cfour_stated_isotopes(masses, symbols, zs_rows):
     """[(atom index, mass number or mass)] for the real atoms whose printed mass
     is not the most abundant isotope's. `zs_rows` are the atomic numbers of the
-    QCOMP rows; the mass table has one row per Z-matrix line, dummies and
+    geometry rows; the mass table has one row per Z-matrix line, dummies and
     ghosts included, and is ignored if it describes another molecule."""
     if masses is None or [z for z, _ in masses] != zs_rows:
         return []
@@ -548,29 +552,43 @@ def _cfour_stated_isotopes(masses, symbols, zs_rows):
     return stated
 
 
+def _cfour_tables(lines):
+    """Indices of the `Z-matrix Atomic Coordinates (in bohr)` header lines.
+
+    CFOUR 2.x prints each geometry under `Coordinates used in calculation
+    (QCOMP)` and CFOUR 1.x without that title; both use this header. CFOUR 1.x
+    also prints the table under `@SYMMETRY-I, Reference coordinates`, which is
+    not a geometry step and is skipped.
+    """
+    return [i for i, ln in enumerate(lines)
+            if ln.split() == _CFOUR_BOHR_HEADER
+            and not (i >= 2 and lines[i - 2].strip().startswith(_CFOUR_REFERENCE))]
+
+
 def _read_cfour_frames(path, units='angstrom', one_based=False):
-    """Every `Coordinates used in calculation (QCOMP)` table of a CFOUR output.
+    """Every geometry table of a CFOUR output (see `_cfour_tables`).
 
     The table is in bohr, in CFOUR's computational frame; `converged_frame` is
     the last frame before the final optimization-completed line, the geometry
     at which the converged gradient was evaluated. A finite-difference job
-    (displaced geometries listed) is flagged `displaced`: its QCOMP tables are
-    the reference followed by the displaced points. Isotopes printed in the
-    mass table are not read (see _stated_isotope_warning).
+    (displaced geometries listed) is flagged `displaced`: its tables are the
+    reference followed by the displaced points. Isotopes printed in the mass
+    table are not read (see _stated_isotope_warning).
     """
     try:
         with open(path, 'r', errors='replace') as f:
             lines = f.read().splitlines()
     except OSError as e:
         raise GeometryError(f'cannot read file ({e.strerror})', path) from e
-    heads = [i for i, ln in enumerate(lines) if ln.strip() == _CFOUR_QCOMP]
+    heads = _cfour_tables(lines)
     frames, starts, first_zs = [], [], None
     for k, a in enumerate(heads):
         stop = heads[k + 1] if k + 1 < len(heads) else len(lines)
-        rows, complete = _ruled_table(lines[:stop], a, path=path)
+        # The column-heading line sits between the header and the rule above the rows.
+        rows, complete = _ruled_table(lines[:stop], a + 1, rules=2, path=path)
         if not complete:
             if k + 1 < len(heads):
-                raise GeometryError(f'QCOMP table at line {a + 1} is not closed by a dashed '
+                raise GeometryError(f'geometry table at line {a + 1} is not closed by a dashed '
                                     'rule', path, a + 1)
             _warn_truncated(path, a + 1, len(frames), one_based, stacklevel=4)
             break
@@ -579,7 +597,8 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
         if first_zs is None:
             first_zs = [int(r.split()[1]) for _, r in rows]
     if not frames:
-        raise GeometryError(f'no geometry found (looked for {_CFOUR_QCOMP!r})', path)
+        raise GeometryError("no geometry found (looked for 'Z-matrix Atomic Coordinates "
+                            "(in bohr)')", path)
     text = '\n'.join(lines)
     done = [i for i, ln in enumerate(lines) if _CFOUR_DONE in ln]
     if ('Summary of Optimization Cycle' in text and not done) or '@GEOPT-F' in text:
@@ -587,9 +606,15 @@ def _read_cfour_frames(path, units='angstrom', one_based=False):
                       stacklevel=3)
     if 'Job has terminated with error flag' in text or 'The final electronic energy is' not in text:
         warnings.warn(GeometryWarning(f'{path}: CFOUR did not terminate normally'), stacklevel=3)
+    masses = _cfour_masses(lines)
     _stated_isotope_warning(path, frames[0][0],
-                            _cfour_stated_isotopes(_cfour_masses(lines), frames[0][0], first_zs),
+                            _cfour_stated_isotopes(masses, frames[0][0], first_zs),
                             one_based, 'CFOUR')
+    if masses is None and any(_CFOUR_ZMAT_MASSES in ln for ln in lines):
+        warnings.warn(GeometryWarning(
+            f'{path}: CFOUR read masses from the ZMAT file but this output does not print '
+            'them; rotmoments takes isotopes only from -i or the input file, so the most '
+            'abundant isotope is used'), stacklevel=3)
     converged = None
     if done:
         before = [k for k, a in enumerate(starts) if a < done[-1]]

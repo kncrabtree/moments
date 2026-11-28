@@ -15,8 +15,10 @@ host names, user names, job settings) survives:
 For `--format cfour` the output holds:
 - the banner line and the `Job Title :` line;
 - the first `Line Symbol AtNr At. Mass` table;
-- each `Coordinates used in calculation (QCOMP)` table with the dashed rule
-  above it, and the nearest preceding `Rotational constants (in MHz):` line
+- each geometry table (the `Z-matrix Atomic Coordinates (in bohr)` header, of
+  CFOUR 1.x and 2.x; not the table under `@SYMMETRY-I, Reference coordinates`)
+  with its dashed rules and the `Coordinates used in calculation (QCOMP)` title
+  above it in CFOUR 2.x, and the nearest preceding `Rotational constants (in MHz):` line
   and the line after it;
 - the `Summary of Optimization Cycle`, `Convergence criterion satisfied`,
   `@GEOPT-F`, `Job has terminated with error flag`, `The final electronic
@@ -50,7 +52,7 @@ For `--format molden` the output holds every `[Section]` header line and the
 rows of `[Title]`, `[Atoms]`, `[FR-COORD]` and `[Pseudo]` only; `--blocks` is
 not accepted.
 
-`--blocks` keeps only the geometry blocks (CFOUR: QCOMP tables) at the given
+`--blocks` keeps only the geometry blocks (CFOUR: geometry tables) at the given
 Python-style indices (negative counts from the end); the default keeps every
 block. The script then
 asserts that no rooted path, `@`, host name or user name is left.
@@ -111,6 +113,8 @@ def trim_orca(lines, blocks=None):
 
 
 CFOUR_QCOMP = 'Coordinates used in calculation (QCOMP)'
+CFOUR_BOHR_HEADER = ['Z-matrix', 'Atomic', 'Coordinates', '(in', 'bohr)']
+CFOUR_REFERENCE = '@SYMMETRY-I, Reference coordinates'
 CFOUR_BANNER = 'CFOUR Coupled-Cluster techniques for Computational Chemistry'
 CFOUR_LINES = ('Summary of Optimization Cycle', 'Convergence criterion satisfied', '@GEOPT-F',
                'Job has terminated with error flag', 'The final electronic energy is',
@@ -135,7 +139,9 @@ def _ruled_end(lines, i, rules=3):
 
 
 def trim_cfour(lines, blocks=None):
-    heads = [i for i, ln in enumerate(lines) if ln.strip() == CFOUR_QCOMP]
+    heads = [i for i, ln in enumerate(lines)
+             if ln.split() == CFOUR_BOHR_HEADER
+             and not (i >= 2 and lines[i - 2].strip().startswith(CFOUR_REFERENCE))]
     n = len(heads)
     keep_blocks = set(range(n)) if blocks is None else {range(n)[b] for b in blocks}
     keep = set()
@@ -154,7 +160,10 @@ def trim_cfour(lines, blocks=None):
     for k, a in enumerate(heads):
         if k not in keep_blocks:
             continue
-        keep.update(range(a - 1, _ruled_end(lines, a)))
+        # The table is a `Z-matrix Atomic Coordinates (in bohr)` header with its column
+        # heading and rules, under a QCOMP title in CFOUR 2.x.
+        top = a - 3 if a >= 3 and lines[a - 2].strip() == CFOUR_QCOMP else a - 1
+        keep.update(range(top, _ruled_end(lines, a, rules=2)))
         prev = [j for j in range(a) if lines[j].strip().startswith('Rotational constants (in MHz)')]
         if prev:
             keep.update((prev[-1], prev[-1] + 1))
