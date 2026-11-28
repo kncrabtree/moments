@@ -125,12 +125,15 @@ def test_two_rotor_batch(dmse, tmp_path):
 def test_two_rotor_plots(dmse, tmp_path, plot3d):
     _, figs, axes = moments_calc(str(dmse), rotor_atoms=TOPS, quiet=True, nooutfile=True, plot3d=plot3d,
                                  plotfile=str(tmp_path / 'p'))
-    assert len(figs) == 3 and len(axes) == 3
-    labels = ['$\\rho_1$', 'Rotor 1 axis', '$\\rho_2$', 'Rotor 2 axis']
+    assert len(axes) == 3
+    assert len(figs) == (3 if plot3d else 1)
+    labels = ['Rotor 1 axis', '$\\rho_1$', 'Rotor 2 axis', '$\\rho_2$']
+    legend = figs[0].legends[0]
+    assert [t.get_text() for t in legend.get_texts()] == labels
     for ax in axes:
-        assert ax.get_legend_handles_labels()[1] == labels
-        colors = {ln.get_label(): ln.get_color() for ln in ax.get_lines() if ln.get_label() in labels}
-        assert colors['Rotor 1 axis'] != colors['Rotor 2 axis']
-        assert colors['Rotor 1 axis'] == colors['$\\rho_1$']
-    for s in ('ab', 'ac', 'bc'):
+        colors = {ln.get_gid(): ln.get_color() for ln in ax.get_lines() if ln.get_gid()}
+        assert colors['rotor1.axis'] != colors['rotor2.axis']
+        assert colors['rotor1.axis'] == colors['rotor1.rho']
+    names = ('ab', 'ac', 'bc') if plot3d else ('planes',)
+    for s in names:
         assert (tmp_path / f'p-{s}.png').stat().st_size > 0

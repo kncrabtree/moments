@@ -118,8 +118,7 @@ def test_batch_folder_plot_names(tmp_path):
     cmd = [sys.executable, str(ROOT / 'moments.py'), 'ocs.xyz', '-q', '-m', '2-34', '-bf', 'out']
     subprocess.run(cmd, cwd=tmp_path, check=True, capture_output=True)
     names = sorted(p.name for p in (tmp_path / 'out').iterdir())
-    assert names == ['ocs1-ab.png', 'ocs1-ac.png', 'ocs1-bc.png', 'ocs1.csv', 'ocs1.json',
-                     'ocs2-ab.png', 'ocs2-ac.png', 'ocs2-bc.png', 'ocs2.csv', 'ocs2.json']
+    assert names == ['ocs1-planes.png', 'ocs1.csv', 'ocs1.json', 'ocs2-planes.png', 'ocs2.csv', 'ocs2.json']
 
 
 def test_default_output_name_from_dotted_folder(tmp_path):

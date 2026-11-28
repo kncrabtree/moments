@@ -14,6 +14,7 @@ from .inertia import abc, amuMHz, com, distance, vec_align
 from .inertia import bohr as bohr_radius
 from .geometry import Geometry, read_geometry
 from .plot import plot_result, save_figures
+from .render import DEFAULT_OVERLAYS
 from .report import print_result
 from .rotor import (MIN_NORMALIZED_I_RED, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
                     xiam_model_coupling)
@@ -529,7 +530,7 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
                   input_format=geometry.format,input_frame=int(geometry.frame),coupling=coupling)
 
 
-def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None):
+def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False):
     """
     Computes spectroscopic parameters from atomic coordinates
     with any number of internal rotors.
@@ -555,7 +556,8 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     noplots : bool
         If true, no figures are generated
     plot3d : bool
-        If true, generate 3D plots
+        If true, tilt every panel (azimuth -15, elevation 20 degrees); the
+        panels are then separate figures unless plot_layout says otherwise
     nooutfile : bool
         If true, no output data files are generated
     outfile : string
@@ -566,7 +568,30 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     formats : iterable of str
         Data files to write: any of 'csv', 'json' (default both)
     plotfile : string
-        If provided, the output plot files will be named [plotfile]-ab.png etc
+        If provided, the output plot files will be named [plotfile]-planes.png,
+        [plotfile]-ab.png etc, and [plotfile]-oblique.png
+    plot_layout : str
+        'row' (default): ab, ac and bc panels in one figure; 'grid':
+        third-angle arrangement with the oblique view in the fourth cell;
+        'separate': one figure per panel
+    plot_oblique : bool or (azim, elev)
+        Also draw an oblique view: the automatic one for True, else the ab
+        view turned by azim and elev (degrees)
+    plot_formats : iterable of str
+        Plot file formats: any of 'png', 'pdf', 'svg' (default png)
+    plot_preset : str
+        'single', 'double' (default) or 'screen': figure width and fonts
+    plot_labels : str
+        Atom labels: 'auto' (default; crowded labels dropped, every atom
+        labeled in at least one panel), 'all', 'inside' or 'none'
+    plot_overlays : str or iterable
+        From principal, axis, rho, com, angles; default principal, axis, rho
+    plot_index_base : int
+        Number the atom labels from this base (1 for one-based labels)
+    plot_dpi : int
+        Resolution of PNG files
+    plot_transparent : bool
+        Transparent figure background
     bohr : bool
         If true, coordinates in xyzfile are converted from Bohr to Angstrom.
         Only xyz input can be in Bohr; a Geometry carries its own units, and
@@ -606,9 +631,10 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         Table from to_table: index key, columns value, unit, description;
         the metadata is in df.attrs['metadata']
     list
-        List containing the three Figure objects. If noplots is True, list is empty
+        The Figure objects: one ('planes') for the default layout, three for
+        separate panels, plus one for an oblique view. Empty if noplots is True
     list
-        List containing the three Axes objects. If noplots is True, list is empty
+        The ab, ac and bc Axes objects. Empty if noplots is True
     """
     
     unknown = set(formats)-{'csv','json'}
@@ -622,13 +648,14 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         print_result(result)
     figs,axes = [],[]
     if not noplots:
-        figs,axes = plot_result(result,plot3d)
+        figs,axes = plot_result(result,plot3d,layout=plot_layout,oblique=plot_oblique,preset=plot_preset,
+                                labels=plot_labels,index_base=plot_index_base,overlays=plot_overlays)
     df = to_table(result)
 
     if not noplots:
         if plotfile is None:
             plotfile = str(Path(input_path).with_suffix(''))
-        save_figures(figs,plotfile)
+        save_figures(figs,plotfile,plot_formats,plot_dpi,plot_transparent)
 
     if not nooutfile:
         if csv_path:

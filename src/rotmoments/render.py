@@ -26,6 +26,7 @@ PAD = 0.35                  # angstrom of margin around the drawn atoms
 LABEL_PAD = 0.55            # extra margin that holds labels placed beside the balls
 MIN_AXIS_ANGLE = 20.0       # degrees: the automatic oblique view keeps this far from a, b and c
 SPOKE_LABEL_OFFSET = 0.22   # angstrom between a spoke's + end and its label
+LIGHT = np.array([-0.45, 0.55])   # screen direction the light comes from (upper left)
 COINCIDENT_TOL = 0.12       # angstrom: atoms closer than this in projection share a label
 
 OVERLAYS = ('principal', 'axis', 'rho', 'com', 'angles')
@@ -212,6 +213,21 @@ class Scene:
         return (xy - self.r[:, None]).min(0) - pad, (xy + self.r[:, None]).max(0) + pad
 
 
+def highlight_normal(p, q):
+    """Unit screen normal of the 2D stick p-q on the lit side. The sign is set by the light
+    direction, not by the order of p and q, so both halves of a bond and every bond of a
+    figure are lit from the same side. None for a zero-length stick."""
+    d = np.asarray(q, float)[:2] - np.asarray(p, float)[:2]
+    ln = np.hypot(*d)
+    if ln < 1e-9:
+        return None
+    n = np.array([-d[1], d[0]]) / ln
+    dot = n @ LIGHT
+    if abs(dot) < 1e-12:
+        dot = n[0] + n[1] * 1e-3      # a stick along the light direction: still order independent
+    return n if dot > 0 else -n
+
+
 def principal_spokes(scene, pcoords, radii):
     """Spokes through the center of mass along a, b and c, for views that show no frame.
     Returns (ends, labels): ends (3, 2, 3) are the -end and +end of each spoke in screen
@@ -237,30 +253,57 @@ def spoke_extent(scene, pcoords, radii, pad):
     return lo, hi
 
 
-def line_runs(scene, point, direction, xlim, ylim, step=0.01):
-    """Infinite line (principal-axis point and direction) clipped to the panel limits and cut
-    into runs of constant visibility. Returns a list of (xy (n, 2), hidden) runs, [] for a
-    line that misses the panel, and a single one-point run for a line along the view direction."""
+def _clip(scene, point, direction, xlim, ylim):
+    """Screen point p, screen direction u and the parameter range [tmin, tmax] of the line
+    inside the panel limits; None when the line misses the panel or runs along the view
+    direction (then it is a point, p with u = 0)."""
     p = scene.R @ np.asarray(point, float)
     u = scene.R @ (np.asarray(direction, float) / np.linalg.norm(direction))
     if np.linalg.norm(u[:2]) < 1e-9:
-        inside = xlim[0] <= p[0] <= xlim[1] and ylim[0] <= p[1] <= ylim[1]
-        return [(p[None, :2], False)] if inside else []
+        return p, u, None, None
     tmin, tmax = -1e3, 1e3
     for k, (lo, hi) in enumerate((xlim, ylim)):
         if abs(u[k]) < 1e-12:
             if not lo <= p[k] <= hi:
-                return []
+                return None
             continue
         t1, t2 = sorted(((lo - p[k]) / u[k], (hi - p[k]) / u[k]))
         tmin, tmax = max(tmin, t1), min(tmax, t2)
-    if tmax <= tmin:
+    return (p, u, tmin, tmax) if tmax > tmin else None
+
+
+def clip_segment(scene, point, direction, xlim, ylim):
+    """Endpoints (2, 2) of the line inside the panel limits, or None if it misses the panel
+    or runs along the view direction."""
+    c = _clip(scene, point, direction, xlim, ylim)
+    if c is None or c[2] is None:
+        return None
+    p, u, tmin, tmax = c
+    return np.array([p[:2] + tmin * u[:2], p[:2] + tmax * u[:2]])
+
+
+def line_runs(scene, point, direction, xlim, ylim, step=0.01):
+    """Infinite line (principal-axis point and direction) clipped to the panel limits, sampled
+    every step angstrom and cut into runs of constant visibility. Returns a list of
+    (xy (n, 2), hidden) runs, [] for a line that misses the panel, and a single one-point run
+    for a line along the view direction."""
+    c = _clip(scene, point, direction, xlim, ylim)
+    if c is None:
         return []
+    p, u, tmin, tmax = c
+    if tmin is None:
+        inside = xlim[0] <= p[0] <= xlim[1] and ylim[0] <= p[1] <= ylim[1]
+        return [(p[None, :2], False)] if inside else []
     t = np.arange(tmin, tmax + step, step)
     pts = p[None, :] + t[:, None] * u[None, :]
     hid = scene.hidden(pts)
     edges = np.flatnonzero(np.diff(hid.astype(int))) + 1
     return [(pts[run, :2], bool(hid[run[0]])) for run in np.split(np.arange(len(t)), edges) if len(run) >= 2]
+
+
+def tick_step(span):
+    """Tick spacing in angstrom: 1, or 2 when the largest panel span exceeds 9."""
+    return 1.0 if span <= 9 else 2.0
 
 
 # --------------------------------------------------------------------- labels
@@ -403,8 +446,8 @@ def select_labels(plans, natoms, drop_cost=LABEL_DROP_COST):
     return keep
 
 
-def overlay_segments(scene, result, principal=True):
-    """Long 2D segments of the overlay lines, for label avoidance."""
+def overlay_segments(scene, result, overlays=DEFAULT_OVERLAYS):
+    """Long 2D segments of the drawn overlay lines, for label avoidance."""
     segs = []
 
     def add(p, u):
@@ -413,23 +456,30 @@ def overlay_segments(scene, result, principal=True):
         if np.linalg.norm(u) > 1e-6:
             u = u / np.linalg.norm(u)
             segs.append((p - 50 * u, p + 50 * u))
-    if principal:
+    if 'principal' in overlays:
         for e in np.eye(3):
             add(np.zeros(3), e)
     for rot in result.rotors:
-        add(rot.axis_point, rot.axis)
-        add(np.zeros(3), rot.rho_direction)
+        if 'axis' in overlays:
+            add(rot.axis_point, rot.axis)
+        if 'rho' in overlays:
+            add(np.zeros(3), rot.rho_direction)
     return segs
 
 
 # -------------------------------------------------------------------- layouts
-def margins(font, legend_rows):
+def margins(font, legend_rows, frame=True):
     """Figure margins in inches from the base font size (points): a text line is 1.2 em.
-    left holds the tick labels and the y label; the bottom holds the tick labels, the x label
-    and the legend rows; gap separates panels (room for the next panel's y label)."""
+    With a frame, left holds the tick labels and the y label, the bottom holds the tick labels,
+    the x label and the legend rows, and gap separates panels (room for the next panel's y
+    label). Frameless panels need only a margin and a title line."""
     line = font * 1.2 / 72
-    return dict(left=3.2 * line, right=0.5 * line, top=0.5 * line,
-                bottom=2.6 * line + 1.3 * line * legend_rows, gap=3.2 * line, vgap=2.4 * line)
+    legend = 1.3 * line * legend_rows
+    if frame:
+        return dict(left=3.2 * line, right=0.5 * line, top=0.5 * line, bottom=2.6 * line + legend,
+                    gap=3.2 * line, vgap=2.4 * line)
+    return dict(left=0.5 * line, right=0.5 * line, top=1.5 * line, bottom=0.5 * line + legend,
+                gap=0.5 * line, vgap=1.5 * line)
 
 
 def fit_limits(lo, hi, width, height):

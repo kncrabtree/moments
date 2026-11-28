@@ -27,7 +27,7 @@ def mol(request):
 
 def test_importing_the_renderer_does_not_import_matplotlib():
     code = (f'import sys; sys.path.insert(0, {str(ROOT / "src")!r})\n'
-            'import rotmoments, rotmoments.render\n'
+            'import rotmoments, rotmoments.render, rotmoments.plot\n'
             "assert 'matplotlib' not in sys.modules\n")
     subprocess.run([sys.executable, '-c', code], check=True)
 
@@ -284,3 +284,24 @@ def test_fit_limits_gives_equal_scale():
     assert hi - lo == pytest.approx([4, 4])
     lo, hi = R.fit_limits([0, 0], [1, 4], 2.0, 1.0)
     assert (hi - lo)[0] / (hi - lo)[1] == pytest.approx(2.0)
+
+
+def test_stick_highlight_side_follows_the_light_not_the_atom_order(mol, rng):
+    res, pc, radii, colors, bonds = mol
+    n = len(pc)
+    for _ in range(3):
+        view = random_rotation(rng)
+        sc = R.Scene(pc, radii, colors, bonds, view)
+        m = len(sc.hb_atom) // 2
+        for h in range(m):
+            first = R.highlight_normal(sc.hb_start[h], sc.hb_end[h])
+            second = R.highlight_normal(sc.hb_start[h + m], sc.hb_end[h + m])
+            assert first == pytest.approx(second, abs=1e-9)
+            assert first @ R.LIGHT >= -1e-12
+        # reversing the atom order of the bond (swapping which half starts where) changes nothing
+        perm = np.arange(n)[::-1]
+        sc2 = R.Scene(pc[perm], radii[perm], [colors[i] for i in perm], bonds[np.ix_(perm, perm)], view)
+        m2 = len(sc2.hb_atom) // 2
+        got = sorted(tuple(np.round(R.highlight_normal(sc2.hb_start[h], sc2.hb_end[h]), 9)) for h in range(2 * m2))
+        want = sorted(tuple(np.round(R.highlight_normal(sc.hb_start[h], sc.hb_end[h]), 9)) for h in range(2 * m))
+        assert np.allclose(got, want, atol=1e-8)
