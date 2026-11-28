@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 import moments
-from conftest import DATA, calc, get, values, write_xyz
+from conftest import DATA, ROOT, calc, get, values, write_xyz
 
 M = {s: moments.Atom(s).mass for s in ('H', 'C', 'N', 'O', 'F', 'S', 'Ar')}
 MHZ = moments.amuMHz        # B (MHz) = MHZ / I (amu A^2)
@@ -235,6 +235,38 @@ def test_rotor_not_bonded_to_frame(tmp_path):
 def test_rotor_disconnected(tmp_path):
     with pytest.raises(ValueError, match='not bonded to the rest of the rotor'):
         calc(water_argon(tmp_path, second_ar=True), rotor_atoms=[1, 2, 3, 4])
+
+
+def test_rotor_single_atom_error():
+    with pytest.raises(ValueError, match=r'at least 2 atoms'):
+        calc(DATA / 'phenol_rs_larsen1979.xyz', rotor_atoms=[6])
+
+
+def test_rotor_incomplete_methyl_error():
+    """Se plus one methyl H leaves the other methyl H atoms in the frame."""
+    with pytest.raises(ValueError, match=r'exactly one bond.*found 3.*C5-Se0'):
+        calc(ROOT / 'tests' / 'golden' / 'dmse' / 'dmse_rs.xyz', rotor_atoms=[5, 6])
+
+
+def test_rotor_ring_error(tmp_path):
+    """A rotor closed into a ring with the frame is bonded to it twice."""
+    path = write_xyz(tmp_path / 'ring.xyz', ['C', 'C', 'C', 'C'],
+                     [[0, 0, 0], [1.5, 0, 0], [2.2, 1.3, 0], [0.6, 1.9, 0]])
+    with pytest.raises(ValueError, match=r'exactly one bond.*found 2.*C1-C0, C2-C3'):
+        calc(path, rotor_atoms=[1, 2])
+
+
+
+def test_rotor_axial_methyl_degenerate_kinetics(tmp_path):
+    """CH3-C#C-H with the methyl on the molecular axis: I_red = 0."""
+    c1 = np.array([0, 0, 0.0])
+    c2 = np.array([0, 0, 1.46])
+    c3 = np.array([0, 0, 2.66])
+    h = np.array([0, 0, 3.72])
+    path = write_xyz(tmp_path / 'propyne.xyz', ['C', 'H', 'H', 'H', 'C', 'C', 'H'],
+                     [c1, *methyl(c1, [0, 0, -1]), c2, c3, h])
+    with pytest.raises(ValueError, match=r'I_red/I_alpha = [0-9.e+-]+'):
+        calc(path, rotor_atoms=[0, 1, 2, 3])
 
 
 def nitrobenzene(tmp_path, twist_deg=0.0):
