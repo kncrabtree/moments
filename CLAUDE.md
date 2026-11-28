@@ -32,7 +32,7 @@ moments.py -h                                                       # full optio
 - `io.py`: `readjmol`. Line 2 is the molecule name. Atoms named `X`/`x` (dummies) are dropped. An optional 5th column gives the mass number.
 - `inertia.py`: CODATA 2022 constants (`amuMHz`, `bohr`), `calc_I`, `com`, `abc` (principal moments → rotational constants in MHz plus the axes), `vec_align`, `rx/ry/rz`.
 - `rotor.py`: `xiam_angles` (XIAM δ, ε, β, γ), `rotor_axis_definitions` (candidate axis lines) and `rotor_kinetics` (exact I_α, L, ρ, I_red).
-- `results.py`: `moments_calc()` holds all the physics plus the printed single-calculation report, returning `(df, figs, axes)`. `df` is a long-format DataFrame with columns `param, value, unit, comment`, and the CSV and the batch tables are built from it.
+- `results.py`: `compute()` holds all the physics and returns a `Result` (with a `RotorResult`, holding one `XiamRepresentation` per axis representation, when a rotor is given). It prints nothing, plots nothing, writes nothing and does not import matplotlib. Values are stored in internal units (MHz, amu Å², Å, rad); unit conversions happen in the output functions. `to_dataframe(result)` builds the long-format table (`param, value, unit, comment`) that the CSV and the batch tables use. `moments_calc()` is the compatibility wrapper: compute, print, plot, write the CSV, returning `(df, figs, axes)`.
   - **Principal axes.** Axes are forced right-handed and columns are ordered (a,b,c). The signs of +a and +b come from the first atom whose a (b) coordinate exceeds 1e-6 Å.
   - **Bonds.** Bonds for plotting come from a vdW-radius cutoff. The rotor connectivity check uses its own looser criterion.
   - **Rotor block.** It runs, in order:
@@ -42,9 +42,9 @@ moments.py -h                                                       # full optio
     4. Compute the RAM constants: the rotational-constant tensor rotated so the ρ line lies along x, with ρ_a ≥ 0.
     5. Compute the XIAM/CAM quantities (BJ, BK, B−, δ, ε, β, γ) for all six Ir…IIIl representations, using the symmetric-top ρ.
 
-- `plot.py`: `plot_molecule` (ab/ac/bc projections, or 3D with `-3d`), `plot_rotor` (adds the ρ and rotor axes) and `save_figures` (`{base}-ab.png` etc). matplotlib is imported lazily.
+- `plot.py`: `plot_result` (molecule plus rotor overlays), built on `plot_molecule` (ab/ac/bc projections, or 3D with `-3d`) and `plot_rotor` (the ρ and rotor axes); `save_figures` writes `{base}-ab.png` etc. matplotlib is imported lazily.
 - `isotopologues.py`: the isotopologue lists for the batch modes `-a/-m/-e/-c/-t`.
-- `report.py`: the printed batch table.
+- `report.py`: `print_result` (the single-calculation report) and the printed batch table.
 - `cli.py`: argparse `main()`. In batch modes, `moments_calc` runs once per isotopologue with `quiet=True`, and the per-run DataFrames are merged into `{name}-all.csv`. Per-calc files are written only when `-bf` is given, numbered `{base}1.csv`, `{base}2.csv`, ….
 
 Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI is `.github/workflows/tests.yml` (Python 3.10–3.13); `release.yml` publishes to PyPI by trusted publishing when a GitHub release is published.
@@ -53,7 +53,7 @@ Packaging: `pyproject.toml` (hatchling + hatch-vcs; version from git tags). CI i
 
 - Atom indices are 0-based everywhere: CLI, isotope specs and rotor lists. The first rotor atom must be the one bonded to the frame.
 - Units are MHz internally. cm⁻¹ values divide by 29979.2458. XIAM values are reported in GHz.
-- When adding output parameters, add them both to `df` (so the CSV and batch tables pick them up) and to the `if not quiet:` print block.
+- When adding output parameters, add the value to `Result`/`RotorResult` in `compute`, then to `to_dataframe` (so the CSV and batch tables pick it up) and to `report.print_result`.
 
 ## Rotor axis definitions
 
