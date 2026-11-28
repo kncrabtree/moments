@@ -201,6 +201,25 @@ def plot_rotor(axes,state,rho_norm,rotor_axis,axis_point,plot3d=False):
 
 
 
+def bond_matrix(atoms,distance_matrix):
+    """Boolean matrix of plotted bonds: distance below the larger vdW radius."""
+    vdw = np.asarray([x.vdw for x in atoms])
+    return distance_matrix < np.maximum(vdw[None,:],vdw[:,None])
+
+
+def plot_result(result,plot3d=False):
+    """Draw the molecule, and the rho and rotor axes if the Result has a rotor.
+    Returns (figs, axes)."""
+    distance_matrix = result.distance_matrix
+    figs,axes,state = plot_molecule(result.atoms,result.pas_coords,
+                                    bond_matrix(result.atoms,distance_matrix),
+                                    distance_matrix,plot3d)
+    rot = result.rotor
+    if rot is not None:
+        plot_rotor(axes,state,rot.rho_direction,rot.axis,rot.axis_point,plot3d)
+    return figs,axes
+
+
 def save_figures(figs,plotfile):
     for fig,suffix in zip(figs,['ab','ac','bc']):
         fig.savefig(plotfile+f"-{suffix}.png",bbox_inches='tight')
