@@ -67,7 +67,6 @@ POSITIVE = [
     (('S', ['H']), 'sulfanyl', 1, 'com-frame'),
     (('Se', ['H']), 'selanyl', 1, 'com-frame'),
 ]
-PHENYL = ('C', [('C', ['H', ('C', ['H', ('C', ['H', ('C', ['H', ('C', ['H'])])])])])])
 NEGATIVE = {
     'CBr3': x3('C', 'Br'), 'CI3': x3('C', 'I'), 'TeH': ('Te', ['H']),
     'SiMe3': ('Si', [x3('C', 'H')]*3), 'GeMe3': ('Ge', [x3('C', 'H')]*3), 'SnMe3': ('Sn', [x3('C', 'H')]*3),
@@ -81,7 +80,6 @@ NEGATIVE = {
     'C(CF3)3': ('C', [x3('C', 'F')]*3), 'NMe3+': ('N', [x3('C', 'H')]*3),
     'SF4': ('S', ['F']*4), 'SF6': ('S', ['F']*6), 'NO3': ('N', ['O']*3), 'SO2': ('S', ['O']*2),
     'OOH': ('O', [('O', ['H'])]), 'isopropyl': ('C', ['H', x3('C', 'H'), x3('C', 'H')]),
-    'phenyl': PHENYL,
 }
 
 
@@ -164,7 +162,7 @@ def test_tert_butyl_and_its_methyls_are_listed_together():
                                   'pentafluorobiphenyl.xyz', '4-cyanobiphenyl.xyz', 'biphenyl.xyz',
                                   'aniline-tau0.xyz', 'aniline-tau42.xyz', 'benzaldehyde.xyz', 'styrene.xyz',
                                   'fulvene.xyz'])
-def test_groups_of_no_type_are_never_listed(name):
+def test_groups_of_no_type_and_aryl_groups_are_never_listed(name):
     assert find_rotors(os.path.join(DATA, name), folds=None).candidates == ()
 
 
@@ -276,3 +274,84 @@ def test_cli_prints_the_symmetry_warning_once_per_run(capsys):
     main([path, '-r', '11,12,13,14', '-d', '-s', '-a', 'H'])
     err = capsys.readouterr().err
     assert err.count('warning: methyl deviates 20.6 deg from 3-fold symmetry; check the geometry') == 1
+
+
+# ---- aryl: axis-only -----------------------------------------------------------------------------------
+
+def ring(ortho=('H', 'H'), meta=('H', 'H'), para='H', n_para='C'):
+    """(symbols, adjacency, group atoms, attached atom, frame atom) of a six-ring attached through ring atom 1
+    to frame atom 0. ortho, meta: substituents of the ring atoms next to and two from the attachment; para: a
+    terminal element, or 'CN' for a C#N chain, or 'CH3' for a methyl; n_para: the para ring atom's element."""
+    syms = ['C', 'C', 'C', 'C', n_para, 'C', 'C']
+    edges = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 1)]
+    for atom, x in ((2, ortho[0]), (6, ortho[1]), (3, meta[0]), (5, meta[1])):
+        if x is not None:
+            syms.append(x)
+            edges.append((atom, len(syms)-1))
+    if n_para == 'C' and para is not None:
+        if para == 'CN':
+            syms += ['C', 'N']
+            edges += [(4, len(syms)-2), (len(syms)-2, len(syms)-1)]
+        elif para == 'CH3':
+            syms += ['C', 'H', 'H', 'H']
+            edges += [(4, len(syms)-4)]+[(len(syms)-4, len(syms)-i) for i in (1, 2, 3)]
+        else:
+            syms.append(para)
+            edges.append((4, len(syms)-1))
+    adj = [[] for _ in syms]
+    for a, b in edges:
+        adj[a].append(b)
+        adj[b].append(a)
+    return syms, adj, set(range(1, len(syms))), 1, 0
+
+
+@pytest.mark.parametrize('kw', [
+    {}, {'para': 'F'}, {'para': 'Cl'}, {'para': 'CN'}, {'ortho': ('F', 'F')}, {'meta': ('Cl', 'Cl')},
+    {'ortho': ('F', 'F'), 'meta': ('F', 'F'), 'para': 'F'}, {'n_para': 'N', 'para': None}],
+    ids=['phenyl', 'p-F', 'p-Cl', 'p-CN', '2,6-F2', '3,5-Cl2', 'C6F5', '4-pyridyl'])
+def test_symmetric_aryl_matches(kw):
+    syms, adj, atoms, attach, fr = ring(**kw)
+    t = match_rotor_type(syms, adj, atoms, attach, fr)
+    assert (t.name, t.sigma, t.axis) == ('aryl', 2, 'principal')
+    assert match_rotor_type(syms, adj, atoms, attach, fr, detectable=True) is None
+
+
+@pytest.mark.parametrize('kw', [
+    {'ortho': ('F', 'H')}, {'meta': ('F', 'H')}, {'para': 'CH3'}, {'ortho': ('F', 'Cl')}, {'meta': ('H', None)},
+    {'para': None}],
+    ids=['o-F', 'm-F', 'p-tolyl', 'o-F,Cl', 'm-missing', 'p-missing-on-C'])
+def test_asymmetric_or_unsupported_aryl_is_unmatched(kw):
+    syms, adj, atoms, attach, fr = ring(**kw)
+    assert match_rotor_type(syms, adj, atoms, attach, fr) is None
+
+
+RINGS = [
+    # file, ring atoms (attached atom first)
+    ('biphenyl.xyz', list(range(11))),
+    ('biphenyl.xyz', list(range(11, 22))),
+    ('pentafluorobiphenyl.xyz', list(range(11, 22))),
+    ('4-cyanobiphenyl.xyz', list(range(11, 23))),
+    ('4-phenylpyridine.xyz', list(range(11, 21))),
+    ('4-phenylpyridine.xyz', list(range(11))),
+]
+
+
+@pytest.mark.parametrize('name,atoms', RINGS)
+def test_explicit_aryl_takes_the_principal_axis(name, atoms):
+    path = os.path.join(DATA, name)
+    r = compute(path, rotor_atoms=atoms).rotor
+    assert (r.rotor_type, r.rotor_sigma, r.auto_axis_definition, r.axis_definition) == ('aryl', 2, 'principal', 'principal')
+    assert r.axis_angles['bond'] == pytest.approx(0, abs=1e-3)
+    rec = to_record(compute(path, rotor_atoms=atoms))
+    assert rec.metadata['rotors'][0]['type'] == 'aryl'
+    assert find_rotors(path, folds=None).candidates == ()
+
+
+def test_the_unsymmetric_ring_of_2_phenylpyridine_is_unmatched():
+    r = compute(os.path.join(DATA, '2-phenylpyridine.xyz'), rotor_atoms=list(range(11, 21))).rotor
+    assert (r.rotor_type, r.axis_definition) == (UNMATCHED, 'bond')
+
+
+def test_the_report_marks_aryl_as_not_auto_detected(capsys):
+    main([os.path.join(DATA, 'biphenyl.xyz'), '-r', ','.join(map(str, range(11))), '-d'])
+    assert 'Rotor type: aryl (nominal symmetry number 2, auto axis principal, not auto-detected)' in capsys.readouterr().out

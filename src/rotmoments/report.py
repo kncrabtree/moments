@@ -177,8 +177,9 @@ def _print_rotor(result,rot,number=None):
     title = 'Rotor' if number is None else f'Rotor {number}'
     print(f'\n{title}: atoms {atoms} (frame atom {frame})')
     if rot.rotor_sigma:
+        note = ', not auto-detected' if rot.rotor_type == 'aryl' else ''
         print(f'Rotor type: {rot.rotor_type} (nominal symmetry number {rot.rotor_sigma}, '
-              f'auto axis {rot.auto_axis_definition})')
+              f'auto axis {rot.auto_axis_definition}{note})')
     else:
         print(f'Rotor type: {rot.rotor_type} (auto axis {rot.auto_axis_definition})')
 

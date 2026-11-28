@@ -4,8 +4,14 @@ A type is matched on the bond graph and the elements only (never on masses, bond
 the type, its nominal symmetry number and its axis rule are the same for every isotopologue and every
 orientation. A group is listed by `find_rotors` only if it matches a type, and each type is in the table
 because the literature analyzes that group as an internal rotor (IAM, PAM, RAM, XIAM, BELGI, ERHAM or a
-sixfold-top model). Groups that match no type, such as NH2, aryl groups, CHO, vinyl or ethyl, can still be
-given to `compute` with `-r`; their `auto` axis is `unmatched_axis`.
+sixfold-top model). Groups that match no type, such as NH2, CHO, vinyl, ethyl or an aryl group of lower
+symmetry, can still be given to `compute` with `-r`; their `auto` axis is `unmatched_axis`.
+
+The aryl type is axis-only: `find_rotors` never lists it, but an explicit `-r` group that matches it gets the
+type name `aryl`, sigma 2 and the `principal` axis (the principal axis nearest the bond line, which for a ring
+symmetric between its two ortho and its two meta positions is the ring's C2 axis). The literature analyzes
+phenyl tops as internal rotors (diphenyl ether, 10.1039/d0cp04104a; phenyl formate, 10.1016/j.jms.2017.04.017);
+that no ring is auto-detected is a design decision.
 """
 import dataclasses
 import itertools
@@ -97,6 +103,10 @@ PATTERNS = (
     ('sulfanyl', 1, 'com-frame', G(('S',), (T(('H',)),))),
     ('selanyl', 1, 'com-frame', G(('Se',), (T(('H',)),))),
 )
+#ring atoms of a six-membered aryl top: element -> degree within the molecule
+ARYL_RING = {'C': 3, 'N': 2}
+#terminal ring substituents of an aryl top
+ARYL_SUBST = ('H', 'F', 'Cl', 'Br', 'I')
 UNMATCHED = 'unmatched'
 #types whose attached atom has a lone pair or an empty p orbital that can conjugate with the frame
 PI_CAPABLE = ('nitro', 'hydroxyl', 'sulfanyl', 'selanyl')
@@ -105,13 +115,67 @@ CARBONYL_EXCLUDED = ('hydroxyl', 'sulfanyl', 'selanyl')
 _AMINO = G(('N',), (T(('H',)),)*2)
 
 
-def match_rotor_type(symbols, adj, atoms, attach, frame):
+def _aryl(sym, adj, attach, frame, atoms):
+    """True when `atoms` are a six-membered aromatic ring (C of degree 3 or N of degree 2) attached through
+    the ring carbon `attach`, with terminal H or halogen substituents or a para C#N or C#C-X chain, that
+    is symmetric under the exchange of its two ortho and of its two meta positions (the topological C2
+    about the attach-para line): phenyl, p-X, 2,6-X2, 3,5-X2, C6F5, 4-pyridyl."""
+    if sym[attach] != 'C' or len(adj[attach]) != 3:
+        return False
+    r = [w for w in adj[attach] if w != frame]
+    if len(r) != 2 or any(w not in atoms for w in r):
+        return False
+    ring = [attach, r[0]]
+    for _ in range(3):
+        nxt = [w for w in adj[ring[-1]] if w != ring[-2] and w in atoms and w not in ring
+               and sym[w] in ARYL_RING and len(adj[w]) == ARYL_RING[sym[w]] and len(adj[w]) > 1]
+        if len(nxt) != 1:
+            return False
+        ring.append(nxt[0])
+    if r[1] not in adj[ring[-1]]:
+        return False
+    ring.append(r[1])
+    if len(set(ring)) != 6 or any(len(adj[w]) != ARYL_RING.get(sym[w], -1) for w in ring):
+        return False
+    used = set(ring)
+    subst = {}
+    for k, w in enumerate(ring[1:], 1):
+        ex = [x for x in adj[w] if x not in ring]
+        if not ex:
+            subst[k] = None
+            continue
+        x = ex[0]
+        if len(adj[x]) == 1 and sym[x] in ARYL_SUBST:
+            subst[k] = sym[x]
+            used.add(x)
+        elif k == 3:
+            chain, prev, cur = [], w, x
+            while sym[cur] == 'C' and len(adj[cur]) == 2:
+                chain.append(cur)
+                prev, cur = cur, next(y for y in adj[cur] if y != prev)
+            if not chain or len(adj[cur]) != 1:
+                return False
+            chain.append(cur)
+            subst[k] = ''.join(sym[c] for c in chain)
+            used |= set(chain)
+        else:
+            return False
+    if used != set(atoms):
+        return False
+    e = [sym[w] for w in ring]
+    return e[1] == e[5] and e[2] == e[4] and subst[1] == subst[5] and subst[2] == subst[4]
+
+
+def match_rotor_type(symbols, adj, atoms, attach, frame, detectable=False):
     """The RotorType of the group `atoms` (a set containing attach) bonded to the atom `frame` through
-    `attach`, or None. adj: adjacency lists of the whole molecule."""
+    `attach`, or None. adj: adjacency lists of the whole molecule. With detectable=True the axis-only
+    type (aryl) does not match."""
     atoms = set(atoms)
     for name, sigma, axis, p in PATTERNS:
         if _match(p, attach, frame, symbols, adj) == atoms:
             return RotorType(name, sigma, axis)
+    if not detectable and _aryl(symbols, adj, attach, frame, atoms):
+        return RotorType('aryl', 2, 'principal')
     return None
 
 

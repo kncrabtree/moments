@@ -365,7 +365,7 @@ def find_rotors(geometry, folds=(3,), isotopes=None, frame=None, input_format=No
         order = [attach]+sorted(set(atoms)-{attach})
         defs = rotor_axis_definitions(X, mp, order, frame_atom)
         axis, point = defs['principal'] if 'principal' in defs else defs['bond']
-        t = match_rotor_type(syms, adj, atoms, attach, frame_atom)
+        t = match_rotor_type(syms, adj, atoms, attach, frame_atom, detectable=True)
         dev, ang = symmetry_diagnostic(X, syms, order, axis, point, t.sigma) if t else (0.0, 0.0)
         return dict(attach=attach, frame_atom=frame_atom, atoms=set(atoms), order=order, axis=axis, point=point,
                     type=t, sigma=t.sigma if t else 0, deviation=dev, angle=ang,

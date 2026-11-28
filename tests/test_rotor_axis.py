@@ -13,7 +13,7 @@ DATA = os.path.join(os.path.dirname(__file__), 'data', 'rotors')
 PHENYL = [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16]
 CASES = [
     # file, rotor atoms, expected type, expected nominal sigma, expected auto definition
-    ('sf5-benzene.xyz', PHENYL, 'unmatched', 0, 'bond'),
+    ('sf5-benzene.xyz', PHENYL, 'aryl', 2, 'principal'),
     ('sf5-benzene.xyz', [6, 7, 8, 9, 10, 11], 'pentafluorosulfanyl', 4, 'principal'),
     ('toluene.xyz', [6, 7, 8, 9], 'methyl', 3, 'principal'),
     ('ch3sf5.xyz', [1, 2, 3, 4, 5, 6], 'pentafluorosulfanyl', 4, 'principal'),
@@ -62,16 +62,16 @@ def test_explicit_axis_keeps_the_type_and_the_auto_resolution():
     assert (r.rotor_type, r.axis_definition, r.auto_axis_definition) == ('methyl', 'bond', 'principal')
 
 
-def test_phenyl_is_unmatched_and_takes_the_bond_line_through_its_c2_axis():
+def test_phenyl_is_aryl_and_takes_the_principal_axis_along_its_c2_axis():
     r = compute(os.path.join(DATA, 'sf5-benzene.xyz'), rotor_atoms=PHENYL).rotor
-    assert r.rotor_type == 'unmatched' and r.axis_definition == 'bond'
+    assert r.rotor_type == 'aryl' and r.axis_definition == 'principal'
     # the ring's C2 axis is the x axis (y = z = 0 by symmetry), which is also its principal axis nearest the bond
-    assert r.axis_angles['principal'] < 1e-6
+    assert r.axis_angles['bond'] < 1e-6
     syms, xyz = read('sf5-benzene.xyz')
     expected = i_about_line(syms, xyz, PHENYL, np.array([1.0, 0, 0]), np.zeros(3))
     assert r.i_alpha == pytest.approx(expected, rel=1e-9)
-    principal = compute(os.path.join(DATA, 'sf5-benzene.xyz'), rotor_atoms=PHENYL, rotor_axis_def='principal').rotor
-    assert r.i_alpha == pytest.approx(principal.i_alpha, rel=1e-9)
+    bond = compute(os.path.join(DATA, 'sf5-benzene.xyz'), rotor_atoms=PHENYL, rotor_axis_def='bond').rotor
+    assert r.i_alpha == pytest.approx(bond.i_alpha, rel=1e-9)
 
 
 def test_asymmetric_rotor_uses_the_bond_line():
