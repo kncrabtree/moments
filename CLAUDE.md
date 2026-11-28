@@ -74,6 +74,17 @@ moments.py -h                                                       # full optio
   - Top order sets the sign of F12 and the labels of the (1,1) and (1,−1) EE species.
   - CLI: `--xiam`, `--xiam-out PATH` (`-` = stdout), `--xiam-rep`, `--xiam-kinetics` and `--xiam-tops i,j`.
   - The optional XIAM integration tests run when `ROTMOMENTS_XIAM` names a XIAM binary.
+  - `belgi_block(obj, variant='auto', rotor=None, c1_frame='minimal')`, `belgi_blocks` and `belgi_variant` write one-top BELGI `&CSTE` lines in cm⁻¹ (MHz/29979.2458, for a `CM-1` units line): `OA B C DAB RHORHO F`, plus `DACI DBCI` for BELGI-C1.
+    - `DAC`, `DBC` and `RHO` are never written: in BELGI they name torsion-dependent operators, not the static tensor elements.
+    - `F` is `rotorN.F` (exact kinetics) and `RHORHO` is |ρ|. The tensor is built from the record's `A B C` and `rotorN.rho_*`, in a frame with a along ρ. Barrier and distortion terms are never written.
+    - Cs blocks use the plane-adapted frame: c along the principal axis nearest perpendicular to ρ, b = c × a. For a Cs molecule whose plane is ab, this is the RAM frame and `DAB = rotorN.D_ab`. The minimal-rotation RAM frame would be wrong here when the plane is not ab.
+    - `auto` chooses C1 when the D_ac or D_bc that the Cs frame drops exceeds `BELGI_CS_TOL` = 1.0 MHz, per isotopologue in a batch. A forced `cs` on a C1 molecule adds a warning line naming the dropped terms.
+    - C1 blocks use `c1_frame='minimal'` (the RAM frame, all three D's, of which a fit determines two) or `'reduced'` (turned about a so that DBCI = 0). The tensor is fixed only up to a rotation about a, so both give the same levels.
+    - The rho-model-angle warning appears as for XIAM, because BELGI assumes a C3v top.
+    - Several rotors: `rotor=n` selects one top, the others frozen; without it, ValueError. BELGI-2tops is not written.
+    - Header lines start with `! ` (Fortran 95 namelist comments). BELGI keeps the last value of a repeated name, so the block goes after any earlier values.
+    - CLI: `--belgi`, `--belgi-out PATH` (`-` = stdout), `--belgi-variant`, `--belgi-rotor N`, `--belgi-c1-frame`. Files follow `--xiam`'s naming with `-belgi.txt`.
+    - The optional integration tests run when `ROTMOMENTS_BELGI_CS` / `ROTMOMENTS_BELGI_C1` name BELGI-Cs / BELGI-C1 executables built from PROSPE's sources. Every energy BELGI prints must be an eigenvalue of an independent principal-axis Hamiltonian.
 - `report.py`: `print_result` (the single-calculation report, which also shows cm⁻¹ and GHz) and `print_batch_table`.
   - One rotor keeps the "Rotor atoms:" layout byte for byte.
   - With two or more rotors there is one section per rotor (BJ/BK/B- only in rotor 1's XIAM table), then a "Torsional coupling" section with the I_α, I_red, F and XIAM-model F matrices.
