@@ -1,6 +1,7 @@
 """Command-line interface (rotmoments / moments)."""
 import argparse
 import dataclasses
+import json
 import re
 import shlex
 import sys
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from .fitinput import (BELGI_C1_FRAMES, BELGI_MIRROR_TOL, ERHAM_ISCD, ERHAM_PLANE_TOL, KINETICS, belgi_block, belgi_blocks,
                        erham_block, erham_blocks, xiam_block, xiam_blocks, xiam_representation)
-from .detect import combined_command, find_rotors, format_rotor_search
+from .detect import combined_command, find_rotors, format_rotor_search, search_to_json
 from .geometry import INPUT_FORMATS, GeometryError, GeometryWarning, read_geometry
 from .isotopologues import batch_isotopes
 from .report import print_batch_table, print_files_written, print_header
@@ -121,17 +122,18 @@ def main(argv=None):
     opt_group.add_argument('--input-format',dest='input_format',default='auto',choices=INPUT_FORMATS,help='Input file format. Default auto: from the file extension, else from the contents. cclib (never chosen automatically) reads the outputs of programs without a native reader and needs the optional cclib package')
     opt_group.add_argument('--one-based',dest='one_based',action='store_true',help='Atom numbers in -r, -i, -m, -e and -c (bare or in labels such as C5) and --frame count from 1 instead of 0. Output keys stay 0-based. --xiam-tops is unaffected: it holds rotor numbers')
     opt_group.add_argument('--distances',dest='distances',action='store_true',help='Print the full interatomic distance matrix in the report. Without it the matrix is printed only for molecules of at most 15 atoms; the bonded distances are always printed')
-    opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files')
+    opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files (see also --json)')
     opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Tilt every plot panel (azimuth -15, elevation 20 degrees) instead of the exact plane views. The panels are written as separate files {base}-ab, -ac and -bc unless --plot-layout says otherwise')
+    opt_group.add_argument('--json',dest='json',action='store_true',help='Print the result as one JSON document on stdout and nothing else: schema rotmoments-result/2 for one calculation (the same text as the -f json file), rotmoments-batch/2 for a batch, rotmoments-rotor-search/1 with --find-rotors. Implies -q. Warnings are also listed in the document, and requested --xiam, --belgi and --erham blocks are embedded under fit_blocks (batch: one block per isotopologue label). Writes no data files, plots or fit-block files unless an option names them: -o, -f or -bo for data files; -p, -3d, -bf or a plot option for plots; --xiam-out, --belgi-out or --erham-out PATH for fit blocks (- is not accepted with --json). -d and -s still win. Warnings and errors go to stderr; on an error stdout is empty and the exit status is 2')
     opt_group.add_argument('-s','--no-plots',dest='noplots',action='store_true',help='Do not generate atomic coordinate plots')
     opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not write data files (csv, json)')
-    opt_group.add_argument('-f','--format',dest='formats',default='csv,json',help='Comma-separated data file formats to write: csv, json, or csv,json (default)')
+    opt_group.add_argument('-f','--format',dest='formats',default=None,help='Comma-separated data file formats to write: csv, json, or csv,json (default)')
     opt_group.add_argument('-n','--name',dest='molname',help='Molecule name (optional, if omitted it is read from line 2 of the input file or the input filename)')
     opt_group.add_argument('-r','--rotor',dest='rotor_atoms',type=str,action='append',help='Atoms of the rotor, as numbers, element labels, or inclusive ranges of either; atoms are indexed from 0 (--one-based: from 1). Example: -r 0,2,3,4 or -r C0,H2-H4 (a label such as H2 asserts that atom 2 is hydrogen; a label range asserts every atom in it). First atom must be the rotor atom closest to the rest of the molecular frame. Repeat the option for several rotors, e.g. -r 1,2,3,4 -r 5,6,7,8 (rotor n is the nth -r); the rotors must not share atoms, and the torsional coupling between them is reported.')
     opt_group.add_argument('-ra','--rotor-axis',dest='rotor_axis_def',action='append',default=None,choices=['auto','com-frame','principal','bond','centroid','normal'],help='Definition of the internal rotation axis. auto (default): the axis rule of the type of the rotor (principal for methyl, CF3, SiH3, t-Bu, SF5 and the other tops with a symmetry axis; com-frame for NO2, OH, SH, SeH, TeH); a group of no supported type (phenyl, NH2, ethyl, acetyl) gets com-frame with fewer than 4 atoms and bond with 4 or more. com-frame: through the rotor center of mass and the frame atom nearest the first rotor atom. principal: the principal axis of the rotor atoms through their center of mass that lies nearest the bond to the frame (the symmetry axis of a methyl or SF5, the C2 axis of NO2 or phenyl; 3 or more rotor atoms). bond: along the bond between the nearest frame atom and the first rotor atom. centroid: from the first rotor atom to the centroid of the other rotor atoms (BELGI MOMENTS). normal: normal to the plane of the other rotor atoms (e.g. the H3 plane), through their centroid. The axis line is always built with the masses of the most abundant isotopes, so it is the same for all isotopologues. The angles between the chosen axis and the other definitions are also reported. Give the option once to use one definition for every rotor, or once per rotor, in the order of the -r options (e.g. -ra principal -ra bond); any other count is an error. Default: auto.')
-    opt_group.add_argument('--find-rotors',dest='find_rotors',action='store_true',help='List the internal-rotor candidates of the geometry and exit; nothing is computed or written. A candidate is the group on one side of an acyclic bond that matches a supported rotor type (methyl, trifluoromethyl, trichloromethyl, silyl, germyl, stannyl, trifluorosilyl, ammonio (NH3), boranyl (BH3), tert-butyl, SF5, NO2, OH, SH, SeH, TeH); the listing gives its type, -r option, nominal symmetry number n, the deviation of the group from that symmetry (dev/deg, with a warning from 10 degrees), the estimated periodicity V (est.) of its torsional potential, bond type, I_alpha, F and axis, one line for each would-be candidate that was rejected (an NH2 top, an acid C(=O)-X bond, a failed validation), and the -r options that put the tops together in one calculation. Groups of no type (CHO, vinyl, acetyl, ethyl, phenyl, NH2) are never listed; give them with -r. Allowed with -i, --frame, --input-format, -b, --one-based, -q (print only the combined -r options), -n and --rotor-folds; not with -r, -ra, -o, -p, -s, -d, -f, the plot options, -bo, -bf, the batch modes or the fit-block options.')
+    opt_group.add_argument('--find-rotors',dest='find_rotors',action='store_true',help='List the internal-rotor candidates of the geometry and exit; nothing is computed or written. A candidate is the group on one side of an acyclic bond that matches a supported rotor type (methyl, trifluoromethyl, trichloromethyl, silyl, germyl, stannyl, trifluorosilyl, ammonio (NH3), boranyl (BH3), tert-butyl, SF5, NO2, OH, SH, SeH, TeH); the listing gives its type, -r option, nominal symmetry number n, the deviation of the group from that symmetry (dev/deg, with a warning from 10 degrees), the estimated periodicity V (est.) of its torsional potential, bond type, I_alpha, F and axis, one line for each would-be candidate that was rejected (an NH2 top, an acid C(=O)-X bond, a failed validation), and the -r options that put the tops together in one calculation. Groups of no type (CHO, vinyl, acetyl, ethyl, phenyl, NH2) are never listed; give them with -r. Allowed with -i, --frame, --input-format, -b, --one-based, -q (print only the combined -r options), --json, -n and --rotor-folds; not with -r, -ra, -o, -p, -s, -d, -f, the plot options, -bo, -bf, the batch modes or the fit-block options.')
     opt_group.add_argument('--rotor-folds',dest='rotor_folds',metavar='N[,M]|all',type=rotor_folds,default=(3,),help='With --find-rotors, the top symmetry numbers to list: a comma list (3 = CH3, CF3, CCl3, SiH3, GeH3, SnH3, SiF3, NH3, BH3, t-Bu; 4 = SF5; 2 = NO2; 1 = OH, SH, SeH, TeH) or all. The fold is the nominal symmetry number of the type of the top, not the periodicity of the torsional potential, which also depends on the frame (V (est.)). Default: 3.')
-    opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of the csv output file; the json file is written beside it (.csv replaced by .json, .json appended, or the name itself if it ends in .json). If not specified, will use {input_filebase}-moments.csv')
+    opt_group.add_argument('-o','--outfile',dest='outfile',help='Name of the csv output file; the json file is written beside it (.csv replaced by .json, .json appended, or the name itself if it ends in .json). If not specified, will use {input_filebase}-moments.csv. A single - is not accepted: use --json to print on stdout')
     opt_group.add_argument('-p','--plotfile',dest='plotfile',help='Base filename for atomic coordinate plots. If not specified, will use {input_filebase}-planes.png, etc. A trailing .png, .pdf or .svg is stripped and sets the format (unless --plot-format is given)')
     plot_group = parser.add_argument_group('Plot options','Appearance of the plots (not allowed with -s).')
     plot_group.add_argument('--plot-format',dest='plot_format',metavar='LIST',help='Comma-separated plot file formats: png, pdf, svg. Default: png')
@@ -144,26 +146,26 @@ def main(argv=None):
     plot_group.add_argument('--oblique-view',dest='oblique_view',metavar='AZ,EL',help='Also write an oblique view to {base}-oblique, the ab view turned by AZ about the screen y axis, then by EL about the screen x axis (degrees). A negative azimuth may be written with a space or an equals sign: --oblique-view -30,25')
     plot_group.add_argument('--plot-labels',dest='plot_labels',choices=list(LABEL_MODES),help='Atom labels: auto (crowded labels dropped, every atom labeled in at least one panel; default), all, inside (on the ball) or none')
     plot_group.add_argument('--plot-overlays',dest='plot_overlays',metavar='LIST',help='Comma-separated overlays from principal, axis, rho, com (rotor center of mass) and angles (line angles in the legend), or none. Default: principal,axis,rho')
-    opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of the csv output file for a batch calculation; the json file is written beside it. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated')
+    opt_group.add_argument('-bo','--batch-outfile',dest='boutfile',help='Name of the csv output file for a batch calculation; the json file is written beside it. If not specified, will use {input_filebase}-all.csv. This argument has no effect if only a single isotopologue is calculated. A single - is not accepted: use --json to print on stdout')
     opt_group.add_argument('-bf','--batch-folder',dest='boutfolder',help='If provided, output files for each individual calculation in a batch will be generated and stored in the indidated folder. The folder will be created if it does not exist')
 
     xiam_group = parser.add_argument_group('XIAM parameter block','Write the XIAM block-3 parameter lines (BJ BK B- and, for a rotor, F0_1 delta_1 epsil_1).')
     xiam_group.add_argument('--xiam',dest='xiam',action='store_true',help='Write the XIAM parameter block to {input_filebase}-xiam.txt, or for a batch to the batch output name with -xiam.txt in place of .csv (default {input_filebase}-all-xiam.txt). With --batch-folder, each calculation also gets {base}N-xiam.txt. Nothing is written unless this option or --xiam-out is given')
-    xiam_group.add_argument('--xiam-out',dest='xiam_out',metavar='PATH',help='Write the XIAM parameter block to PATH instead of the default path; "-" prints it to stdout. Implies --xiam')
+    xiam_group.add_argument('--xiam-out',dest='xiam_out',metavar='PATH',help='Write the XIAM parameter block to PATH instead of the default path; "-" prints it to stdout (not with --json). Implies --xiam')
     xiam_group.add_argument('--xiam-rep',dest='xiam_rep',default='auto',choices=['auto',*REPRESENTATIONS],help='Axis representation of the XIAM block. auto (default): the right-handed representation whose z axis is nearest the rho vector (Ir for a rigid molecule); in a batch it is chosen from the parent and used for every isotopologue')
     xiam_group.add_argument('--xiam-kinetics',dest='xiam_kinetics',default='model',choices=KINETICS,help="model (default): write F0_1, delta_1 and epsil_1 and let XIAM derive F, rho, beta and gamma with its symmetric-top model. exact: write the exact F_1, rho_1, beta_1 and gamma_1 instead")
     xiam_group.add_argument('--xiam-tops',dest='xiam_tops',metavar='I,J',type=xiam_tops,help='For three or more rotors, the pair of rotors (rotor numbers, always counted from 1 whatever --one-based says, in the order given to -r) written as top 1 and top 2 of the XIAM block; the other rotors are frozen')
 
     belgi_group = parser.add_argument_group('BELGI parameter block','Write the BELGI &CSTE parameter lines (OA B C DAB RHORHO F, and DACI DBCI for BELGI-C1) in cm-1 for one rotor. Needs -r.')
     belgi_group.add_argument('--belgi',dest='belgi',action='store_true',help='Write the BELGI parameter block to {input_filebase}-belgi.txt, or for a batch to the batch output name with -belgi.txt in place of .csv (default {input_filebase}-all-belgi.txt). With --batch-folder, each calculation also gets {base}N-belgi.txt. Nothing is written unless this option or --belgi-out is given')
-    belgi_group.add_argument('--belgi-out',dest='belgi_out',metavar='PATH',help='Write the BELGI parameter block to PATH instead of the default path; "-" prints it to stdout. Implies --belgi')
+    belgi_group.add_argument('--belgi-out',dest='belgi_out',metavar='PATH',help='Write the BELGI parameter block to PATH instead of the default path; "-" prints it to stdout (not with --json). Implies --belgi')
     belgi_group.add_argument('--belgi-variant',dest='belgi_variant',default='auto',choices=['auto','cs','c1'],help=f'BELGI-Cs or BELGI-C1 block. auto (default): Cs when the isotopologue (with its own masses) has a mirror plane containing the top axis, every atom within {BELGI_MIRROR_TOL} A of the mirror image of a like atom; C1 otherwise. Decided separately for each isotopologue')
     belgi_group.add_argument('--belgi-rotor',dest='belgi_rotor',metavar='N',type=int,help='The rotor (rotor number, always counted from 1 whatever --one-based says, in the order given to -r) the block covers; the other rotors are frozen. Required with two or more -r')
     belgi_group.add_argument('--belgi-c1-frame',dest='belgi_c1_frame',default='reduced',choices=BELGI_C1_FRAMES,help='Frame of a C1 block. reduced (default): a along rho, rotated about a so that DBCI is zero; minimal: the RAM frame, writing DAB, DACI and DBCI')
 
     erham_group = parser.add_argument_group('ERHAM parameter lines','Write the ERHAM input lines RHO, BETA and ALPHA per top (one or two tops) and A B C in MHz. Needs -r. ERHAM decks have no comment syntax: delete the header lines that start with ! before pasting.')
     erham_group.add_argument('--erham',dest='erham',action='store_true',help='Write the ERHAM parameter lines to {input_filebase}-erham.txt, or for a batch to the batch output name with -erham.txt in place of .csv (default {input_filebase}-all-erham.txt). With --batch-folder, each calculation also gets {base}N-erham.txt. Nothing is written unless this option or --erham-out is given')
-    erham_group.add_argument('--erham-out',dest='erham_out',metavar='PATH',help='Write the ERHAM parameter lines to PATH instead of the default path; "-" prints them to stdout. Implies --erham')
+    erham_group.add_argument('--erham-out',dest='erham_out',metavar='PATH',help='Write the ERHAM parameter lines to PATH instead of the default path; "-" prints them to stdout (not with --json). Implies --erham')
     erham_group.add_argument('--erham-tops',dest='erham_tops',metavar='I[,J]',type=erham_tops,help='The rotor (I) or pair of rotors (I,J) written as top 1 and top 2 (rotor numbers, always counted from 1 whatever --one-based says, in the order given to -r); the other rotors are frozen. Required with three or more -r')
     erham_group.add_argument('--erham-iscd',dest='erham_iscd',metavar='ISCD',default='auto',type=erham_iscd,help=f'ISCD of input 2: auto (default) or one of {", ".join(map(str,ERHAM_ISCD))}. auto: for one top -1 when rho lies in the ab plane (within {ERHAM_PLANE_TOL} deg) and 1 otherwise; for two tops the symmetry-equivalent case (-2, 2, 3) when rho_2 is a principal-axis image of rho_1, else the non-equivalent -1 or 1. Decided separately for each isotopologue. +-4 is never chosen automatically')
     erham_group.add_argument('--erham-n',dest='erham_n',metavar='N',type=int,help='Periodicity N of the torsional potential written for every top. Default: 3 for a methyl-type top (first atom plus three atoms of one element); any other top needs this option')
@@ -199,7 +201,17 @@ def main(argv=None):
         if refused:
             parser.error(f'--find-rotors only lists candidates and cannot be combined with {", ".join(refused)}')
 
-    formats = tuple(x.strip() for x in args.formats.split(','))
+    for name,given in (('-o',args.outfile),('-bo',args.boutfile)):
+        if given == '-':
+            parser.error(f'{name} -: use --json to print the result on stdout')
+    if args.json:
+        for name,given in (('--xiam-out',args.xiam_out),('--belgi-out',args.belgi_out),('--erham-out',args.erham_out)):
+            if given == '-':
+                parser.error(f'--json prints the result on stdout; {name} - would print there too: give a file')
+        args.quiet = True
+    #with --json, a data output exists only when an option names one
+    data_named = args.outfile is not None or args.boutfile is not None or args.formats is not None
+    formats = tuple(x.strip() for x in (args.formats or 'csv,json').split(','))
     if not formats or set(formats) - {'csv','json'}:
         parser.error(f'--format must be csv, json or csv,json (got {args.formats!r})')
     for given in (args.outfile,args.boutfile):
@@ -247,6 +259,7 @@ def main(argv=None):
         parser.error('--plot-layout grid needs exact plane views and cannot be combined with -3d')
     if args.noplots and plot_given:
         parser.error('plot options are not allowed with -s: '+', '.join('--'+n.replace('_','-') for n in plot_given))
+    plots_named = args.plotfile is not None or args.plot3d or bool(plot_given)
     plotfile,ext_format = split_plot_name(args.plotfile) if args.plotfile else (None,None)
     if args.plot_format is not None:
         plot_formats = tuple(x.strip() for x in args.plot_format.split(','))
@@ -309,7 +322,7 @@ def main(argv=None):
                 isotopes = dict(resolve_isotopes(args.isotopes,geometry.symbols,args.one_based))
         except SelectionError as e:
             parser.error(f'-i: {e}')
-        told = set()
+        told = {}
         try:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter('always',IsotopeWarning)
@@ -319,11 +332,13 @@ def main(argv=None):
         for w in caught:
             if issubclass(w.category,IsotopeWarning):
                 if str(w.message) not in told:
-                    told.add(str(w.message))
+                    told[str(w.message)] = None
                     print(f'warning: {w.message}',file=sys.stderr)
             else:
                 warnings.showwarning(w.message,w.category,w.filename,w.lineno)
-        if args.quiet:
+        if args.json:
+            sys.stdout.write(search_to_json(search,geometry,args.molname,isotopes,args.one_based,[*run_warnings,*told]))
+        elif args.quiet:
             cmd = combined_command(search,args.one_based)
             if cmd:
                 print(cmd)
@@ -348,6 +363,19 @@ def main(argv=None):
         else:
             Path(path).write_text(text)
             written.append(path)
+
+    fit_blocks = {}
+
+    def fit_output(name,out,default,text,embedded=None):
+        """Deliver a fit block. With --json it goes into the document (embedded, else text) and its
+        file is written only for an explicit --NAME-out PATH; otherwise the file is the default path
+        or PATH. Returns whether the files are written."""
+        if args.json:
+            fit_blocks[name] = text if embedded is None else embedded
+        if args.json and out is None:
+            return False
+        emit_text(text,out or default)
+        return True
 
     #resolve every atom selection against the geometry before any calculation
     symbols = geometry.symbols
@@ -462,10 +490,10 @@ def main(argv=None):
                      rotor_axis_def=axis_defs,
                      isotopes=isotopes,
                      outfile=args.outfile,
-                     nooutfile=args.nocsv,
+                     nooutfile=args.nocsv or (args.json and not data_named),
                      formats=formats,
                      quiet=args.quiet,
-                     noplots=args.noplots,
+                     noplots=args.noplots or (args.json and not plots_named),
                      molname=args.molname,
                      command=command,
                      one_based=args.one_based,
@@ -475,17 +503,17 @@ def main(argv=None):
                      **plot_kw)
         close_figures(figs)
 
+        stem = str(Path(args.filename).with_suffix(''))
         if want_xiam:
-            path = args.xiam_out or str(Path(args.filename).with_suffix(''))+'-xiam.txt'
-            emit_text(xiam_block(df,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
+            fit_output('xiam',args.xiam_out,stem+'-xiam.txt',xiam_block(df,args.xiam_rep,args.xiam_kinetics,args.xiam_tops))
 
         if want_belgi:
-            path = args.belgi_out or str(Path(args.filename).with_suffix(''))+'-belgi.txt'
-            emit_text(belgi_block(df,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),path)
+            fit_output('belgi',args.belgi_out,stem+'-belgi.txt',
+                       belgi_block(df,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame))
 
         if want_erham:
-            path = args.erham_out or str(Path(args.filename).with_suffix(''))+'-erham.txt'
-            emit_text(erham_block(df,args.erham_tops,args.erham_iscd,args.erham_n),path)
+            fit_output('erham',args.erham_out,stem+'-erham.txt',erham_block(df,args.erham_tops,args.erham_iscd,args.erham_n))
+        document = df
 
     else:
         #generate a list of isotopes, perform calculation for each; collecting output.
@@ -501,6 +529,8 @@ def main(argv=None):
 
         nocsv = args.nocsv
         noplots = args.noplots
+        #with --json the batch files, unlike the per-calculation files of -bf, need an option that names them
+        no_batch_files = args.nocsv or (args.json and not data_named)
 
         if args.boutfolder is None:
             nocsv = True
@@ -559,7 +589,7 @@ def main(argv=None):
 
         table = batch_table(out_dfs)
 
-        if not args.nocsv:
+        if not no_batch_files:
             csv_path,json_file = output_paths(boutfile,formats)
             if csv_path:
                 write_csv(out_dfs,csv_path)
@@ -574,29 +604,40 @@ def main(argv=None):
                          one_based=args.one_based,notes=notes)
             print_batch_table(table)
 
+        #a batch document embeds one block per isotopologue label, each the text of that calculation's own
+        #-bf file: the joined file text of a batch cannot be split by a program
+        labels = [d.attrs['metadata']['isotopologue'] for d in out_dfs]
+        bstem = str(Path(boutfile).with_suffix(''))
         if want_xiam:
-            path = args.xiam_out or str(Path(boutfile).with_suffix(''))+'-xiam.txt'
-            emit_text(xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),path)
-            if ofbase:
-                rep = xiam_representation(out_dfs[0],args.xiam_kinetics,args.xiam_tops) if args.xiam_rep == 'auto' else args.xiam_rep
-                for n,d in enumerate(out_dfs):
-                    emit_text(xiam_block(d,rep,args.xiam_kinetics,args.xiam_tops),str(p / f'{ofname}{n+1}-xiam.txt'))
+            rep = xiam_representation(out_dfs[0],args.xiam_kinetics,args.xiam_tops) if args.xiam_rep == 'auto' else args.xiam_rep
+            each = [xiam_block(d,rep,args.xiam_kinetics,args.xiam_tops) for d in out_dfs]
+            if fit_output('xiam',args.xiam_out,bstem+'-xiam.txt',
+                          xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),dict(zip(labels,each))) and ofbase:
+                for n,text in enumerate(each):
+                    emit_text(text,str(p / f'{ofname}{n+1}-xiam.txt'))
 
         if want_belgi:
-            path = args.belgi_out or str(Path(boutfile).with_suffix(''))+'-belgi.txt'
-            emit_text(belgi_blocks(out_dfs,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),path)
-            if ofbase:
-                for n,d in enumerate(out_dfs):
-                    emit_text(belgi_block(d,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),str(p / f'{ofname}{n+1}-belgi.txt'))
+            each = [belgi_block(d,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame) for d in out_dfs]
+            if fit_output('belgi',args.belgi_out,bstem+'-belgi.txt',
+                          belgi_blocks(out_dfs,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),dict(zip(labels,each))) and ofbase:
+                for n,text in enumerate(each):
+                    emit_text(text,str(p / f'{ofname}{n+1}-belgi.txt'))
 
         if want_erham:
-            path = args.erham_out or str(Path(boutfile).with_suffix(''))+'-erham.txt'
-            emit_text(erham_blocks(out_dfs,args.erham_tops,args.erham_iscd,args.erham_n),path)
-            if ofbase:
-                for n,d in enumerate(out_dfs):
-                    emit_text(erham_block(d,args.erham_tops,args.erham_iscd,args.erham_n),str(p / f'{ofname}{n+1}-erham.txt'))
+            each = [erham_block(d,args.erham_tops,args.erham_iscd,args.erham_n) for d in out_dfs]
+            if fit_output('erham',args.erham_out,bstem+'-erham.txt',
+                          erham_blocks(out_dfs,args.erham_tops,args.erham_iscd,args.erham_n),dict(zip(labels,each))) and ofbase:
+                for n,text in enumerate(each):
+                    emit_text(text,str(p / f'{ofname}{n+1}-erham.txt'))
+        document = out_dfs
 
-    if not args.quiet:
+    if args.json:
+        #one document, printed only after every calculation has succeeded
+        text = to_json(document)
+        if fit_blocks:
+            text = json.dumps({**json.loads(text),'fit_blocks':fit_blocks},indent=2,allow_nan=False)+'\n'
+        sys.stdout.write(text)
+    elif not args.quiet:
         print_files_written(written)
 
 
