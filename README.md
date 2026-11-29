@@ -59,6 +59,29 @@ The modes provided are:
 
 See below for further details about these options.
 
+### Scripting
+
+`--json` prints the result as one JSON document on stdout and nothing else. The report is suppressed, and warnings and errors go to stderr. An error exits with status 2 and leaves stdout empty. No files are written unless an option names one (`-o`, `-f`, `-bo`, `-p`, `-bf`, ...).
+
+```bash
+moments.py examples/acetaldehyde/acetaldehyde.xyz -r 1,4,5,6 --json | jq '.parameters["rotor1.F"].value'
+moments.py examples/acetaldehyde/acetaldehyde.xyz -r 1,4,5,6 -a H --json | jq '.isotopologues[].metadata.isotopologue'
+```
+
+```python
+import subprocess
+from rotmoments import from_json
+out = subprocess.run(['rotmoments', 'geom.xyz', '-r', '1,4,5,6', '--json'],
+                     capture_output=True, text=True, check=True).stdout
+record = from_json(out)   # the same Record as from_json of the -f json file
+```
+
+The document is the text of the `-f json` file: schema `rotmoments-result/2`, or `rotmoments-batch/2` for a batch. Two keys can be added to it:
+- `warnings`, a list, when the run issued warnings;
+- `fit_blocks`, when `--xiam`, `--belgi` or `--erham` was given: one string per block, and for a batch one string per isotopologue label.
+
+With `--find-rotors` the document has schema `rotmoments-rotor-search/1`; in Python, `rotmoments.search_to_json` gives the same document.
+
 ### Usage - Details
 
 ```
