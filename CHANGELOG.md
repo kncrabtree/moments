@@ -45,6 +45,12 @@ Rotational constants agree with v4.2.1 at the printed precision (physical consta
 - **Report.** Every report starts with a header (program version, author, citation, Python and numpy versions, the command as invoked, and an input summary of file, format, frame, units, molecule, isotopologue and abundance). It then runs structure, constants, then one section per rotor (type, axis, kinetics, ρ, RAM frame with its convention, XIAM table) and the coupling. Bonded distances are always printed, the full distance matrix for at most 15 atoms or with `--distances`; the report ends with the files written.
 - **New output keys.** Molecule level: `I_a`, `I_b`, `I_c` (amu Å²) and `kappa` (Ray's asymmetry parameter). Per rotor: `rotorN.I_red`, `rotorN.axis_angle_a` and `rotorN.theta_ram` (the angle between a and the ρ line, which fixes the RAM rotation). Metadata: `input_format`, `input_frame`, `input_units` and the rotor `type`.
 - **`-t` uses the natural-abundance parent**; see Changed.
+- **`--json`.** Prints one JSON document on stdout and nothing else, for pipelines (`rotmoments geom.xyz -r C1,H4-H6 --json | jq .parameters.A.value`) and for `json.loads(subprocess.run(...).stdout)`.
+  - The document is the `rotmoments-result/2` or `rotmoments-batch/2` text of a `-f json` file. With `--find-rotors` it is a new `rotmoments-rotor-search/1` document, also available from `rotmoments.search_to_json`.
+  - It writes no data files, plots or fit-block files unless an option names them (`-o`, `-f`, `-bo`; `-p`, `-3d`, `-bf` or a plot option; `--xiam-out`, `--belgi-out` or `--erham-out` PATH), and never imports matplotlib. `-d` and `-s` still win.
+  - Requested `--xiam`, `--belgi` and `--erham` blocks are embedded under a top-level `fit_blocks` object (for a batch, one block per isotopologue label). `-o -`, `-bo -` and `--*-out -` with `--json` are refused.
+  - An error leaves stdout empty and exits with status 2.
+- **Warnings in the data files.** Each warning of a calculation (geometry reading, ignored isotopes, a distorted rotor group, a requested isotope with no natural abundance) is still printed on stderr and is also listed, in emission order, in an optional top-level `warnings` list of the JSON file and in a `# warnings:` header line of the CSV. Both appear only when there are warnings, `from_json` and `read_csv` read them back (`Record.warnings`), and the schema version is unchanged.
 - **Element data.** Isotope masses come from AME2020, natural abundances from NIST SRD 144 and van der Waals radii from the CRC Handbook, in `rotmoments/data/elements.json` (built by `tools/element-data/build.py`; sources in its README). Masses and the set of isotopes are unchanged. Atoms are read as symbols in any case, atomic numbers, `D`, `T` and leading mass numbers (`13C`).
 - **Warnings.** `IsotopeWarning` for a requested isotope with no natural abundance (printed once per run); `GeometryWarning` messages print as `warning: ...`.
 
@@ -59,6 +65,7 @@ Rotational constants agree with v4.2.1 at the printed precision (physical consta
 
 ### Fixed
 
+- **Invalid rotors.** A rotor that fails validation (wrong first atom, disconnected, linear, overlapping, ...) exits with an error message and status 2 instead of a Python traceback.
 - **Isotope indices.** Negative atom indices in the isotope options wrapped around to the end of the molecule. They, and indices past the last atom, now raise an error.
 
 ## Unreleased (changes since v4.2.1)
