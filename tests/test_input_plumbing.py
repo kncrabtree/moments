@@ -164,3 +164,22 @@ def test_cli_isotope_without_natural_abundance_warns_once(tmp_path):
     proc = cli(tmp_path, 'ac.xyz', '-c', '3-6,3-2,0-13', '-q', '-s', '-bo', 'all.csv')
     assert proc.returncode == 0
     assert proc.stderr.count('H-6 has no natural abundance (atom H3)') == 1
+
+
+@pytest.mark.parametrize('rotor_args', [('-r', '0,1,2,3'), ('-r', '1'), ('-r', '1,4,5,6', '-r', '4,5,6,7'), ('-r', '0,2')])
+def test_cli_invalid_rotor_exits_2_without_traceback(tmp_path, rotor_args):
+    proc = cli(tmp_path, str(XYZ), *rotor_args, '-s', '-d', '-q')
+    assert proc.returncode == 2
+    assert proc.stdout == ''
+    assert 'Traceback' not in proc.stderr and 'error:' in proc.stderr
+    assert '0-based' not in proc.stderr
+
+
+def test_cli_invalid_rotor_one_based_says_labels_are_0_based(tmp_path):
+    proc = cli(tmp_path, str(XYZ), '-r', '1,2,3,4', '--one-based', '-s', '-d', '-q')
+    assert proc.returncode == 2 and 'Traceback' not in proc.stderr and '(atom labels are 0-based)' in proc.stderr
+
+
+def test_cli_invalid_rotor_in_batch_exits_2(tmp_path):
+    proc = cli(tmp_path, str(XYZ), '-r', '0,1,2,3', '-a', 'H', '-s', '-d', '-q')
+    assert proc.returncode == 2 and 'Traceback' not in proc.stderr

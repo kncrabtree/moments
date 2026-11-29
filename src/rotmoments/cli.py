@@ -418,9 +418,10 @@ def main(argv=None):
     written = []
 
     def calculate(**kw):
-        """moments_calc on the run's geometry; with --one-based, a
-        rotor-validation error says that its atom labels are 0-based. Each
-        IsotopeWarning and RotorSymmetryWarning is printed once per run."""
+        """moments_calc on the run's geometry. A ValueError (rotor validation)
+        exits through parser.error; with --one-based it says that its atom
+        labels are 0-based. Each IsotopeWarning and RotorSymmetryWarning is
+        printed once per run."""
         try:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter('always',IsotopeWarning)
@@ -436,9 +437,7 @@ def main(argv=None):
                         else:
                             warnings.showwarning(w.message,w.category,w.filename,w.lineno)
         except ValueError as e:
-            if not args.one_based:
-                raise
-            parser.error(f'{e} (atom labels are 0-based)')
+            parser.error(f'{e} (atom labels are 0-based)' if args.one_based else str(e))
 
     #name the resolved 0-based atoms when labels or one-based numbers were typed
     notes = []
