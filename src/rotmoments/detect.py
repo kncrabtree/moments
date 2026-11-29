@@ -6,9 +6,11 @@ not the periodicity of the torsional potential, which also depends on the symmet
 (reported as the estimate V).
 """
 import dataclasses
+import json
 import math
 import warnings
 from collections import defaultdict
+from pathlib import Path
 
 import numpy as np
 import numpy.linalg as la
@@ -574,3 +576,54 @@ def format_rotor_search(search, name, one_based=False):
     if cmd:
         lines.append(f'combined: {cmd}')
     return '\n'.join(lines)
+
+
+SEARCH_SCHEMA = 'rotmoments-rotor-search/1'
+#units of the numeric candidate fields; every other number is an atom position or a count
+SEARCH_UNITS = {'symmetry_deviation': 'A', 'symmetry_angle': 'deg', 'axis_bond_angle': 'deg',
+                'i_alpha': 'amu A^2', 'F0': 'MHz', 'F': 'MHz'}
+
+
+def _json_number(x):
+    """x, or the string 'inf', '-inf' or 'nan' for a non-finite float (as in the result schemas)."""
+    return x if not isinstance(x, float) or math.isfinite(x) else str(x)
+
+
+def search_to_json(search, geometry=None, molname=None, isotopes=None, one_based=False, warnings=()):
+    """JSON text of a RotorSearch, schema rotmoments-rotor-search/1.
+
+    Every atom number and list position in the fields is 0-based. The `spec` of a candidate and
+    rejection and `combined_command` are paste-ready text, numbered from 1 with one_based and from
+    0 otherwise (`metadata.spec_base`). `geometry` (a Geometry) fills the input description in
+    `metadata`, `isotopes` ({atom: mass number}, as given to find_rotors) names the isotopologue and
+    `warnings` (strings) is written, only when not empty, as a top-level list."""
+    from . import __version__
+    from .tidy import isotopologue_label
+    syms = search.symbols
+
+    def candidate(c):
+        d = dataclasses.asdict(c)
+        d['atoms'] = list(c.atoms)
+        d['contains'], d['within'], d['notes'] = list(c.contains), list(c.within), list(c.notes)
+        d['equivalent'] = [{'candidate': j, 'operation': op} for j, op in c.equivalent]
+        d['spec'] = rotor_spec(syms, c.atoms, one_based)
+        return {k: _json_number(x) for k, x in d.items()}
+
+    meta = {'version': __version__, 'molecule': molname}
+    if geometry is not None:
+        atoms = geometry.atoms()
+        for i, mn in (isotopes or {}).items():
+            atoms[i] = Atom(atoms[i].symbol, mn)
+        meta.update({'molecule': molname or geometry.name, 'input_file': Path(geometry.path).name,
+                     'input_format': geometry.format, 'input_frame': geometry.frame,
+                     'input_units': geometry.units, 'isotopologue': isotopologue_label(atoms)})
+    meta.update({'folds': None if search.folds is None else list(search.folds), 'spec_base': int(bool(one_based))})
+    doc = {'schema': SEARCH_SCHEMA, 'metadata': meta, 'units': dict(SEARCH_UNITS), 'symbols': list(syms),
+           'candidates': [candidate(c) for c in search.candidates],
+           'other_folds': [candidate(c) for c in search.other_folds],
+           'rejected': [{'atoms': list(a), 'reason': r, 'spec': rotor_spec(syms, a, one_based)}
+                        for a, r in search.rejected],
+           'combined': list(search.combined), 'combined_command': combined_command(search, one_based)}
+    if warnings:
+        doc['warnings'] = list(warnings)
+    return json.dumps(doc, indent=2, allow_nan=False) + '\n'
