@@ -15,7 +15,7 @@ Schema 1 files, whose single rotor has unprefixed keys and the metadata field
 import csv
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -131,15 +131,21 @@ class Record:
         input_frame, input_units, isotopologue, atoms, rotors; rotors is a list with one dict per
         rotor, empty if none)
     values: {key: float}, ordered, in canonical units
+    warnings: the warnings issued while the calculation was set up and run, as
+        strings in emission order; empty when there were none. They are written
+        only when present: a top-level "warnings" list in JSON, a
+        "# warnings:" line in the CSV header
     """
     metadata: dict
     values: dict
+    warnings: list = field(default_factory=list)
 
     def __eq__(self, other):
         """Equal metadata and values; NaN equals NaN at the same key."""
         if not isinstance(other, Record):
             return NotImplemented
-        return (self.metadata == other.metadata and self.values.keys() == other.values.keys()
+        return (self.metadata == other.metadata and list(self.warnings) == list(other.warnings)
+                and self.values.keys() == other.values.keys()
                 and all(x == other.values[k] or (x != x and other.values[k] != other.values[k])
                         for k, x in self.values.items()))
 
@@ -252,12 +258,12 @@ def to_record(result):
     values = {k: float(x) for k, x in v.items()}
     for k in values:
         param_info(k)
-    return Record(metadata, values)
+    return Record(metadata, values, list(getattr(result, 'warnings', ())))
 
 
 def _record(obj):
     if isinstance(obj, pd.DataFrame):
-        return Record(obj.attrs['metadata'], obj['value'].to_dict())
+        return Record(obj.attrs['metadata'], obj['value'].to_dict(), list(obj.attrs.get('warnings', ())))
     return to_record(obj)
 
 
@@ -270,7 +276,8 @@ def _records(obj):
 
 def to_table(obj):
     """DataFrame of a Result or Record: index 'key', columns value (float),
-    unit and description; the metadata is in df.attrs['metadata']."""
+    unit and description; the metadata is in df.attrs['metadata'] and, when
+    there are any, the warnings in df.attrs['warnings']."""
     rec = _record(obj)
     keys = list(rec.values)
     df = pd.DataFrame({'value': np.fromiter(rec.values.values(), dtype=np.float64, count=len(keys)),
@@ -278,6 +285,8 @@ def to_table(obj):
                        'description': [rec.description(k) for k in keys]},
                       index=pd.Index(keys, name='key'))
     df.attrs['metadata'] = rec.metadata
+    if rec.warnings:
+        df.attrs['warnings'] = list(rec.warnings)
     return df
 
 
@@ -316,9 +325,12 @@ def output_paths(name, formats):
 # ---- JSON
 
 def _record_doc(rec):
-    return {'schema': SCHEMA, 'metadata': rec.metadata,
-            'parameters': {k: {'value': x if np.isfinite(x) else str(x), 'unit': rec.unit(k)}
-                           for k, x in rec.values.items()}}
+    doc = {'schema': SCHEMA, 'metadata': rec.metadata,
+           'parameters': {k: {'value': x if np.isfinite(x) else str(x), 'unit': rec.unit(k)}
+                          for k, x in rec.values.items()}}
+    if rec.warnings:
+        doc['warnings'] = list(rec.warnings)
+    return doc
 
 
 def to_json(obj, path=None):
@@ -354,6 +366,12 @@ def _parse_value(key, x):
     raise ValueError(f'invalid value for {key!r}: {x!r}')
 
 
+def _check_warnings(w):
+    if not isinstance(w, list) or not all(isinstance(x, str) for x in w):
+        raise ValueError(f'warnings must be a list of strings, not {w!r}')
+    return w
+
+
 def _from_doc(doc, schema):
     """Record of one document of the given schema; schema 1 is upgraded."""
     if schema not in (SCHEMA, SCHEMA_V1):
@@ -366,7 +384,8 @@ def _from_doc(doc, schema):
         k = _upgrade_key(k) if old else k
         _check_unit(k, e['unit'])
         values[k] = _parse_value(k, e['value'])
-    return Record(_upgrade_metadata(doc['metadata']) if old else doc['metadata'], values)
+    return Record(_upgrade_metadata(doc['metadata']) if old else doc['metadata'], values,
+                  _check_warnings(doc.get('warnings', [])))
 
 
 def from_json(text_or_path):
@@ -429,12 +448,16 @@ def write_csv(obj, path):
     with open(path, 'w', newline='') as f:
         if batch:
             df = batch_table(recs)
-            f.write(_header([('schema', BATCH_SCHEMA), *df.attrs['metadata'].items()]))
+            #one header serves every column: the warnings of all records, each once, in order
+            union = list(dict.fromkeys(w for r in recs for w in r.warnings))
+            f.write(_header([('schema', BATCH_SCHEMA), *df.attrs['metadata'].items(),
+                             *([('warnings', union)] if union else [])]))
             df.to_csv(f, lineterminator='\n')
         else:
             rec = recs[0]
             f.write(_header([('schema', SCHEMA), *((k, rec.metadata[k]) for k in SINGLE_FIELDS
-                                                           if k in rec.metadata or k not in OPTIONAL_FIELDS)]))
+                                                           if k in rec.metadata or k not in OPTIONAL_FIELDS),
+                             *([('warnings', rec.warnings)] if rec.warnings else [])]))
             w = csv.writer(f, lineterminator='\n')
             w.writerow(['key', 'value', 'unit', 'description'])
             for k, x in rec.values.items():
@@ -453,6 +476,7 @@ def read_csv(path):
         meta[k] = json.loads(v)
         n += 1
     schema = meta.pop('schema', None)
+    warn = meta.pop('warnings', []) if schema in (SCHEMA, SCHEMA_V1) else []
     head, *body = csv.reader(lines[n:])
     if schema in (SCHEMA, SCHEMA_V1):
         old = schema == SCHEMA_V1
@@ -463,7 +487,7 @@ def read_csv(path):
             k = _upgrade_key(k) if old else k
             _check_unit(k, unit)
             values[k] = float(x)
-        return Record(_upgrade_metadata(meta) if old else meta, values)
+        return Record(_upgrade_metadata(meta) if old else meta, values, _check_warnings(warn))
     if schema in (BATCH_SCHEMA, BATCH_SCHEMA_V1):
         old = schema == BATCH_SCHEMA_V1
         labels = head[2:]

@@ -293,9 +293,12 @@ def main(argv=None):
                                      one_based=args.one_based)
         except ValueError as e:
             parser.error(str(e))
+    #the warnings of the run itself, recorded in every calculation's output
+    run_warnings = []
     for w in caught:
         if issubclass(w.category,GeometryWarning):
             print(f'warning: {w.message}',file=sys.stderr)
+            run_warnings.append(str(w.message))
         else:
             warnings.showwarning(w.message,w.category,w.filename,w.lineno)
 
@@ -385,8 +388,10 @@ def main(argv=None):
         stated = [f'{a.symbol}{i}-{a.mass_number}' for i,a in enumerate(geometry.atoms())
                   if a.special_isotope and a.mass_number != a.element_dict['default']]
         if stated:
-            print(f'warning: -t uses the most abundant isotope of every atom as the parent; ignoring the '
-                  f'isotopes in the input file ({", ".join(stated)})',file=sys.stderr)
+            msg = (f'-t uses the most abundant isotope of every atom as the parent; ignoring the '
+                   f'isotopes in the input file ({", ".join(stated)})')
+            print(f'warning: {msg}',file=sys.stderr)
+            run_warnings.append(msg)
         geometry = dataclasses.replace(geometry,mass_numbers=(None,)*geometry.natoms)
     atoms = geometry.atoms()
     batch_list = []
@@ -427,7 +432,7 @@ def main(argv=None):
                 warnings.simplefilter('always',IsotopeWarning)
                 warnings.simplefilter('always',RotorSymmetryWarning)
                 try:
-                    return moments_calc(geometry,**kw)
+                    return moments_calc(geometry,run_warnings=run_warnings,**kw)
                 finally:
                     for w in caught:
                         if issubclass(w.category,(IsotopeWarning,RotorSymmetryWarning)):

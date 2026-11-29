@@ -12,14 +12,17 @@ import numpy.linalg as la
 from .elements import Atom, IsotopeWarning, elements, unabundant_isotopes
 from .inertia import abc, amuMHz, com, distance, vec_align
 from .inertia import bohr as bohr_radius
-from .geometry import Geometry, read_geometry
+from .geometry import Geometry, GeometryWarning, read_geometry
 from .plot import plot_result, save_figures
 from .render import DEFAULT_OVERLAYS
 from .report import print_files_written, print_result
 from .rotor import (MIN_AXIS_OFFSET, MIN_I_ALPHA, MIN_NORMALIZED_I_RED, line_angle_a, rotor_axis_definitions, rotor_kinetics, torsion_coupling, vec_angle, xiam_angles,
                     xiam_model_coupling)
-from .rotortypes import UNMATCHED, adjacency, match_rotor_type, symmetry_diagnostic, unmatched_axis, warn_symmetry
-from .tidy import output_paths, to_json, to_table, write_csv
+from .rotortypes import UNMATCHED, RotorSymmetryWarning, adjacency, match_rotor_type, symmetry_diagnostic, unmatched_axis, warn_symmetry
+from .tidy import output_paths, to_json, to_record, to_table, write_csv
+
+#the warnings a calculation records in its output files
+RECORDED_WARNINGS = (GeometryWarning, IsotopeWarning, RotorSymmetryWarning)
 
 #(A - C)/A below this makes a top spherical for Ray's kappa
 SPHERICAL_TOL = 1e-9
@@ -602,7 +605,7 @@ def compute(xyzfile,rotor_atoms=None,isotopes=None,bohr=False,molname=None,rotor
                   input_nframes=int(geometry.nframes),coupling=coupling)
 
 
-def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False,plot_shading='flat',command=None,one_based=False,distances=None,written=None,notes=()):
+def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=False,plot3d=False,nooutfile=False,outfile=None,plotfile=None,bohr=False,molname=None,rotor_axis_def='auto',formats=('csv','json'),frame=None,input_format=None,plot_layout=None,plot_oblique=False,plot_formats=('png',),plot_preset='double',plot_labels='auto',plot_overlays=DEFAULT_OVERLAYS,plot_index_base=0,plot_dpi=300,plot_transparent=False,plot_shading='flat',command=None,one_based=False,distances=None,written=None,notes=(),run_warnings=()):
     """
     Computes spectroscopic parameters from atomic coordinates
     with any number of internal rotors.
@@ -677,6 +680,10 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
         only for at most 15 atoms (the bond list is always printed)
     notes : sequence of str
         Lines printed under the input summary in the header of the report
+    run_warnings : sequence of str
+        Warnings of the run before this calculation (reading the input, the
+        isotope threshold); they head the record's warnings, followed by the
+        warnings compute issues here. The warnings are re-issued unchanged
     written : list
         Receives the paths of the files written, and the report then leaves
         listing them to the caller. Default None: the report ends with the
@@ -736,14 +743,24 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
     input_path = xyzfile.path if isinstance(xyzfile,Geometry) else xyzfile
     outfile_default = str(Path(input_path).with_suffix(''))+"-moments.csv" if outfile is None else outfile
     csv_path,json_file = output_paths(outfile_default,formats)
-    result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def,frame=frame,input_format=input_format)
+    #the warnings are re-issued after the recording block closes, for the caller's own handling
+    caught = []
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            result = compute(xyzfile,rotor_atoms=rotor_atoms,isotopes=isotopes,bohr=bohr,molname=molname,rotor_axis_def=rotor_axis_def,frame=frame,input_format=input_format)
+    finally:
+        for w in caught:
+            warnings.warn_explicit(w.message,w.category,w.filename,w.lineno)
+    record = to_record(result)
+    record.warnings = [*run_warnings,*(str(w.message) for w in caught if issubclass(w.category,RECORDED_WARNINGS))]
     if not quiet:
         print_result(result,command,one_based,distances,notes)
     figs,axes = [],[]
     if not noplots:
         figs,axes = plot_result(result,plot3d,layout=plot_layout,oblique=plot_oblique,preset=plot_preset,
                                 labels=plot_labels,index_base=plot_index_base,overlays=plot_overlays,shading=plot_shading)
-    df = to_table(result)
+    df = to_table(record)
 
     paths = []
     if not noplots:
@@ -753,10 +770,10 @@ def moments_calc(xyzfile,rotor_atoms=None,isotopes=None,quiet=False,noplots=Fals
 
     if not nooutfile:
         if csv_path:
-            write_csv(result,csv_path)
+            write_csv(record,csv_path)
             paths.append(csv_path)
         if json_file:
-            to_json(result,json_file)
+            to_json(record,json_file)
             paths.append(json_file)
     if written is not None:
         written.extend(paths)
