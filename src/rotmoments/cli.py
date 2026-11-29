@@ -124,7 +124,7 @@ def main(argv=None):
     opt_group.add_argument('--distances',dest='distances',action='store_true',help='Print the full interatomic distance matrix in the report. Without it the matrix is printed only for molecules of at most 15 atoms; the bonded distances are always printed')
     opt_group.add_argument('-q','--quiet',dest='quiet',action='store_true',help='Do not print text; only write output files (see also --json)')
     opt_group.add_argument('-3d','--3d-plots',dest='plot3d',action='store_true',help='Tilt every plot panel (azimuth -15, elevation 20 degrees) instead of the exact plane views. The panels are written as separate files {base}-ab, -ac and -bc unless --plot-layout says otherwise')
-    opt_group.add_argument('--json',dest='json',action='store_true',help='Print the result as one JSON document on stdout and nothing else: schema rotmoments-result/2 for one calculation (the same text as the -f json file), rotmoments-batch/2 for a batch, rotmoments-rotor-search/1 with --find-rotors. Implies -q. Warnings are also listed in the document, and requested --xiam, --belgi and --erham blocks are embedded under fit_blocks (batch: one block per isotopologue label). Writes no data files, plots or fit-block files unless an option names them: -o, -f or -bo for data files; -p, -3d, -bf or a plot option for plots; --xiam-out, --belgi-out or --erham-out PATH for fit blocks (- is not accepted with --json). -d and -s still win. Warnings and errors go to stderr; on an error stdout is empty and the exit status is 2')
+    opt_group.add_argument('--json',dest='json',action='store_true',help='Print the result as one JSON document on stdout and nothing else: schema rotmoments-result/2 for one calculation (the same text as the -f json file), rotmoments-batch/2 for a batch, rotmoments-rotor-search/1 with --find-rotors. Implies -q. Warnings are also listed in the document, and requested --xiam, --belgi and --erham blocks are embedded under fit_blocks (batch: one block per isotopologue label). Writes no data files, plots or fit-block files unless an option names them: -o, -f or -bo for data files; -p, -3d, -bf or a plot option for plots; --xiam-out, --belgi-out or --erham-out PATH for fit blocks (- is not accepted with --json); -bf also writes its per-calculation fit-block files. -d and -s still win. Warnings and errors go to stderr; on an error stdout is empty and the exit status is 2')
     opt_group.add_argument('-s','--no-plots',dest='noplots',action='store_true',help='Do not generate atomic coordinate plots')
     opt_group.add_argument('-d','--no-csv',dest='nocsv',action='store_true',help='Do not write data files (csv, json)')
     opt_group.add_argument('-f','--format',dest='formats',default=None,help='Comma-separated data file formats to write: csv, json, or csv,json (default)')
@@ -605,28 +605,32 @@ def main(argv=None):
             print_batch_table(table)
 
         #a batch document embeds one block per isotopologue label, each the text of that calculation's own
-        #-bf file: the joined file text of a batch cannot be split by a program
+        #-bf file: the joined file text of a batch cannot be split by a program. -bf names its per-calculation
+        #files, so they are written with --json too, like the -bf data files and plots
         labels = [d.attrs['metadata']['isotopologue'] for d in out_dfs]
         bstem = str(Path(boutfile).with_suffix(''))
         if want_xiam:
             rep = xiam_representation(out_dfs[0],args.xiam_kinetics,args.xiam_tops) if args.xiam_rep == 'auto' else args.xiam_rep
             each = [xiam_block(d,rep,args.xiam_kinetics,args.xiam_tops) for d in out_dfs]
-            if fit_output('xiam',args.xiam_out,bstem+'-xiam.txt',
-                          xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),dict(zip(labels,each))) and ofbase:
+            fit_output('xiam',args.xiam_out,bstem+'-xiam.txt',
+                       xiam_blocks(out_dfs,args.xiam_rep,args.xiam_kinetics,args.xiam_tops),dict(zip(labels,each)))
+            if ofbase:
                 for n,text in enumerate(each):
                     emit_text(text,str(p / f'{ofname}{n+1}-xiam.txt'))
 
         if want_belgi:
             each = [belgi_block(d,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame) for d in out_dfs]
-            if fit_output('belgi',args.belgi_out,bstem+'-belgi.txt',
-                          belgi_blocks(out_dfs,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),dict(zip(labels,each))) and ofbase:
+            fit_output('belgi',args.belgi_out,bstem+'-belgi.txt',
+                       belgi_blocks(out_dfs,args.belgi_variant,args.belgi_rotor,args.belgi_c1_frame),dict(zip(labels,each)))
+            if ofbase:
                 for n,text in enumerate(each):
                     emit_text(text,str(p / f'{ofname}{n+1}-belgi.txt'))
 
         if want_erham:
             each = [erham_block(d,args.erham_tops,args.erham_iscd,args.erham_n) for d in out_dfs]
-            if fit_output('erham',args.erham_out,bstem+'-erham.txt',
-                          erham_blocks(out_dfs,args.erham_tops,args.erham_iscd,args.erham_n),dict(zip(labels,each))) and ofbase:
+            fit_output('erham',args.erham_out,bstem+'-erham.txt',
+                       erham_blocks(out_dfs,args.erham_tops,args.erham_iscd,args.erham_n),dict(zip(labels,each)))
+            if ofbase:
                 for n,text in enumerate(each):
                     emit_text(text,str(p / f'{ofname}{n+1}-erham.txt'))
         document = out_dfs

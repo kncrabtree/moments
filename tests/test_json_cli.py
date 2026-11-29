@@ -129,6 +129,13 @@ def test_batch_with_bf_writes_only_the_per_calculation_files(ac, capsys):
     assert not list(ac.glob('*.csv'))
 
 
+def test_batch_with_bf_writes_the_per_calculation_fit_blocks(ac, capsys):
+    d = json.loads(run(capsys, 'ac.xyz', *ROTOR, '-a', 'H', '--json', '--xiam', '-bf', 'out', '-s').out)
+    for n, label in enumerate(['Parent', 'H3-2', 'H4-2', 'H5-2', 'H6-2'], 1):
+        assert (ac / 'out' / f'ac{n}-xiam.txt').read_text() == d['fit_blocks']['xiam'][label]
+    assert not list(ac.glob('ac-*-xiam.txt')) and not (ac / 'ac-all-xiam.txt').exists()
+
+
 def test_find_rotors_document(capsys):
     out = run(capsys, str(ROT / 'toluene.xyz'), '--find-rotors', '--json').out
     d = json.loads(out)
