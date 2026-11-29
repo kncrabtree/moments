@@ -4833,6 +4833,14 @@ if __name__ == '__main__':
     if rotor_atoms is not None:
         rotor_atoms = np.asarray(rotor_atoms.split(','),dtype=np.int64)
         
+    def calculate(*a,**kw):
+        """moments_calc; an invalid input (rotor validation raises ValueError)
+        exits with a message and status 2 instead of a traceback."""
+        try:
+            return moments_calc(*a,**kw)
+        except ValueError as e:
+            parser.error(str(e))
+
     batch_mode = args.autosubs is not None or args.manualsubs is not None or args.explicitsubs is not None or args.combosubs is not None or args.thresholdsubs is not None
     
     if not batch_mode:
@@ -4845,7 +4853,7 @@ if __name__ == '__main__':
                 i = l.split('-')
                 isotopes[int(i[0])]=int(i[1])
 
-        moments_calc(args.filename,
+        calculate(args.filename,
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=args.rotor_axis_def,
                      isotopes=isotopes,
@@ -4962,7 +4970,7 @@ if __name__ == '__main__':
         if pfbase:
             pf = str(p / f'{Path(pfbase).stem}1')
 
-        df,figs,_ = moments_calc(args.filename,
+        df,figs,_ = calculate(args.filename,
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=args.rotor_axis_def,
                      isotopes=None,
@@ -4980,7 +4988,7 @@ if __name__ == '__main__':
         for n,i in enumerate(isotopes):
             of = str(p / f'{Path(ofbase).stem}{n+2}.csv') if ofbase else None
             pf = str(p / f'{Path(pfbase).stem}{n+2}') if pfbase else None
-            df,figs,_ = moments_calc(args.filename,
+            df,figs,_ = calculate(args.filename,
                      rotor_atoms=rotor_atoms,
                      rotor_axis_def=args.rotor_axis_def,
                      isotopes=i,
